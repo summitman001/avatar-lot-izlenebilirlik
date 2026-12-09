@@ -7,13 +7,15 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from oracle.decimal_utils import dstr, qty3, ratio4
 
 from . import anomaly
+from . import intake
 from . import ocr as ocr_module
 from .config import OCR, THRESHOLDS
 from .models.base import CUTTING, PRODUCTION
@@ -146,6 +148,115 @@ def predict_cutting(req: CuttingRequest, request: Request) -> CuttingResponse:
         expected_fire_ratio=dstr(pred.notes.get("expected_fire_ratio", ratio4(pred.fire_kg / carcass))),
         parts=[CuttingPartOut(part=p, kg=dstr(kg), ratio=dstr(ratio4(kg / carcass))) for p, kg in pred.parts_kg.items()],
     )
+
+
+# ---------------------------------------------------------------------------
+# Hayvan girisi parcalama tahmini (sozlesme: docs/hayvan-girisi-gorev-dosyasi.md Bolum 4.5).
+# Durumsuzdur: tedarikci gecmisi istekte gelir. Karkas degerleri soguk esdegeridir.
+# Su an stub yanit verir; model yuklenmesine (ModelService) DAYANMAZ.
+# ---------------------------------------------------------------------------
+
+PositiveKg = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=3)]
+PartKg = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=3)]
+
+
+class IntakeHistoryParts(BaseModel):
+    but: PartKg
+    kol: PartKg
+    sirt: PartKg
+    kaburga: PartKg
+    gerdan: PartKg
+    kiyma: PartKg
+    fire: PartKg
+
+
+class IntakeCuttingHistory(BaseModel):
+    carcass_kg: PositiveKg
+    parts: IntakeHistoryParts
+
+
+class IntakeDressingHistory(BaseModel):
+    live_kg: PositiveKg
+    carcass_kg: PositiveKg
+
+
+class IntakeRequest(BaseModel):
+    species: Literal["lamb"]
+    mode: Literal["live", "carcass"]
+    live_weight_kg: Decimal | None = Field(default=None, gt=0, le=1500, max_digits=10, decimal_places=3)
+    carcass_weight_kg: Decimal | None = Field(default=None, gt=0, le=1000, max_digits=10, decimal_places=3)
+    sex: Literal["male", "female"] | None = None
+    age_class: Literal["young", "yearling", "adult"] | None = None
+    fat_class: Literal["lean", "medium", "fat"] | None = None
+    supplier_cutting_history: list[IntakeCuttingHistory] = Field(default_factory=list, max_length=intake.MAX_HISTORY)
+    supplier_dressing_history: list[IntakeDressingHistory] = Field(default_factory=list, max_length=intake.MAX_HISTORY)
+
+    @model_validator(mode="after")
+    def _mode_weights(self) -> "IntakeRequest":
+        if self.mode == "carcass":
+            # Sozlesme: kesilmis modda live_weight_kg yok sayilir.
+            if self.carcass_weight_kg is None:
+                raise ValueError("carcass modunda carcass_weight_kg zorunlu")
+        else:
+            if self.live_weight_kg is None:
+                raise ValueError("live modunda live_weight_kg zorunlu")
+            if self.carcass_weight_kg is not None:
+                raise ValueError("live modunda carcass_weight_kg gonderilmez")
+        return self
+
+
+class IntakeModelOut(BaseModel):
+    name: str
+    version: str
+    coverage: str
+    synthetic: bool
+
+
+class IntakeRangeOut(BaseModel):
+    low: str
+    mid: str
+    high: str
+
+
+class IntakeCarcassOut(IntakeRangeOut):
+    source: Literal["given", "predicted"]
+
+
+class IntakePartOut(BaseModel):
+    part: str
+    low: str
+    mid: str
+    high: str
+
+
+class IntakeHistoryUsedOut(BaseModel):
+    cutting: int
+    dressing: int
+
+
+class IntakeResponse(BaseModel):
+    model: IntakeModelOut
+    carcass: IntakeCarcassOut
+    dressing_ratio: IntakeRangeOut | None
+    parts: list[IntakePartOut]
+    unknown_fields: list[str]
+    supplier_history_used: IntakeHistoryUsedOut
+    warnings: list[str]
+
+
+@app.post("/predict/intake", response_model=IntakeResponse)
+def predict_intake(req: IntakeRequest) -> IntakeResponse:
+    result = intake.predict_stub(
+        intake.IntakeInput(
+            mode=req.mode,
+            live_weight_kg=req.live_weight_kg if req.mode == "live" else None,
+            carcass_weight_kg=req.carcass_weight_kg,
+            observations={f: getattr(req, f) for f in intake.OBSERVATION_FIELDS},
+            cutting_history_count=len(req.supplier_cutting_history),
+            dressing_history_count=len(req.supplier_dressing_history),
+        )
+    )
+    return IntakeResponse.model_validate(result)
 
 
 class AnomalyRequest(BaseModel):
