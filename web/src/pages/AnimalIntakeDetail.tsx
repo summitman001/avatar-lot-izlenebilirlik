@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { IntakeForecast } from '../components/IntakeForecast'
+import { IntakePrintForecast } from '../components/IntakePrintForecast'
 import { NewAnimalIntakeModal } from '../components/NewAnimalIntakeModal'
 import { PageHeader } from '../components/Page'
 import {
@@ -226,6 +227,8 @@ export default function AnimalIntakeDetail() {
           <Stat label="Yağlılık" value={a.fat_class ? FAT_CLASS_LABEL[a.fat_class] : '—'} />
           <Stat label="Not" value={a.note ?? '—'} />
         </SimpleGrid>
+
+        {a.status !== 'cancelled' && <IntakePrintForecast intake={a} />}
 
         {(a.lot_id || a.purchase_receipt_id || a.cutting_order_id) && (
           <>

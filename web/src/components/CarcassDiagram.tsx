@@ -18,12 +18,12 @@ function rangeLabel(p: ForecastPart): string {
 /** Kasap şeması: bölge üstünde parça adı ve beklenen kg aralığı. Aynı değerler tabloda da vardır. */
 export function CarcassDiagram({
   parts,
-  active,
+  active = null,
   onActive,
 }: {
   parts: ForecastPart[]
-  active: string | null
-  onActive: (part: CarcassRegionKey | null) => void
+  active?: string | null
+  onActive?: (part: CarcassRegionKey | null) => void
 }) {
   const dark = useComputedColorScheme('light') === 'dark'
   const shades = dark ? DARK_SHADES : LIGHT_SHADES
@@ -58,8 +58,8 @@ export function CarcassDiagram({
             className="carcass-region"
             style={{ '--carcass-tone': `var(--mantine-color-brand-${shade})` } as CSSProperties}
             data-faded={(highlighted && r.id !== active) || undefined}
-            onMouseEnter={() => onActive(r.id as CarcassRegionKey)}
-            onMouseLeave={() => onActive(null)}
+            onMouseEnter={() => onActive?.(r.id as CarcassRegionKey)}
+            onMouseLeave={() => onActive?.(null)}
           >
             <path d={r.d} />
             <text className="carcass-name" x={x} y={y - 3}>{r.label}</text>
