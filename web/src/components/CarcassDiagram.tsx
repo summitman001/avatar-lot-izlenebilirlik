@@ -1,0 +1,72 @@
+import { useComputedColorScheme } from '@mantine/core'
+import type { CSSProperties } from 'react'
+import lamb from '../assets/carcass/lamb.json'
+import type { CarcassRegionKey, ForecastPart } from '../lib/api'
+import { num } from '../lib/format'
+
+// Ağır parça koyu, hafif parça bir ton açık; hepsinin üstünde yazı kontrastı en az 4.5:1.
+// Koyu temada kart zaten siyah olduğundan ton kemik beyazından başlar.
+const LIGHT_SHADES = [5, 6, 7]
+const DARK_SHADES = [3, 2, 1]
+
+// Dar bölgelere sığsın: birim panel başlığındadır, 100 kg ve üstünde ondalık yazılmaz.
+function rangeLabel(p: ForecastPart): string {
+  const digits = Number(p.kg_high) >= 100 ? 0 : 1
+  return `${num(p.kg_low, digits, digits)}–${num(p.kg_high, digits, digits)}`
+}
+
+/** Kasap şeması: bölge üstünde parça adı ve beklenen kg aralığı. Aynı değerler tabloda da vardır. */
+export function CarcassDiagram({
+  parts,
+  active,
+  onActive,
+}: {
+  parts: ForecastPart[]
+  active: string | null
+  onActive: (part: CarcassRegionKey | null) => void
+}) {
+  const dark = useComputedColorScheme('light') === 'dark'
+  const shades = dark ? DARK_SHADES : LIGHT_SHADES
+  const byKey = new Map<string, ForecastPart>(parts.map((p) => [p.part, p]))
+  const mids = lamb.regions.map((r) => Number(byKey.get(r.id)?.kg_mid ?? 0))
+  const min = Math.min(...mids)
+  const span = Math.max(...mids) - min
+  const highlighted = lamb.regions.some((r) => r.id === active)
+
+  return (
+    <svg
+      className="carcass"
+      viewBox={lamb.viewBox.join(' ')}
+      role="img"
+      aria-label={`Kuzu parça şeması. ${lamb.regions
+        .map((r) => {
+          const p = byKey.get(r.id)
+          return `${r.label}: ${p ? `${rangeLabel(p)} kg` : '—'}`
+        })
+        .join(', ')}`}
+    >
+      <g className="carcass-decor">
+        {lamb.decor.map((decor) => <path key={decor.d} d={decor.d} />)}
+      </g>
+      {lamb.regions.map((r, i) => {
+        const part = byKey.get(r.id)
+        const shade = shades[span > 0 ? Math.min(2, Math.floor(((mids[i] - min) / span) * 3)) : 2]
+        const [x, y] = r.labelAt
+        return (
+          <g
+            key={r.id}
+            className="carcass-region"
+            style={{ '--carcass-tone': `var(--mantine-color-brand-${shade})` } as CSSProperties}
+            data-faded={(highlighted && r.id !== active) || undefined}
+            onMouseEnter={() => onActive(r.id as CarcassRegionKey)}
+            onMouseLeave={() => onActive(null)}
+          >
+            <path d={r.d} />
+            <text className="carcass-name" x={x} y={y - 3}>{r.label}</text>
+            <text className="carcass-kg" x={x} y={y + 14}>{part ? rangeLabel(part) : '—'}</text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
