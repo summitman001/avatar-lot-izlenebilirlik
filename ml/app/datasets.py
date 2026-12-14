@@ -11,6 +11,8 @@ ML_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(os.environ.get("ML_DATA_DIR", ML_ROOT / "data" / "out"))
 PRODUCTION_CSV = "production_orders.csv"
 CUTTING_CSV = "cutting_records.csv"
+INTAKE_CUTTING_CSV = "intake_cutting.csv"
+DRESSING_CSV = "dressing.csv"
 
 TEST_FRACTION = 0.2
 CUTTING_SPLIT_SEED = 42
@@ -39,6 +41,24 @@ def load_production(data_dir: Path | None = None) -> pd.DataFrame:
 
 def load_cutting(data_dir: Path | None = None) -> pd.DataFrame:
     return pd.read_csv(ensure_data(data_dir) / CUTTING_CSV, dtype=str)
+
+
+def ensure_intake_data(data_dir: Path | None = None) -> Path:
+    """Hayvan girisi CSV'leri; yalniz egitim ve degerlendirme kullanir, servis acilisinda cagrilmaz."""
+    data_dir = data_dir or DATA_DIR
+    if not all((data_dir / name).exists() for name in (INTAKE_CUTTING_CSV, DRESSING_CSV)):
+        from data import generate_intake
+
+        generate_intake.main(["--out", str(data_dir)])
+    return data_dir
+
+
+def load_intake_cutting(data_dir: Path | None = None) -> pd.DataFrame:
+    return pd.read_csv(ensure_intake_data(data_dir) / INTAKE_CUTTING_CSV, dtype=str)
+
+
+def load_dressing(data_dir: Path | None = None) -> pd.DataFrame:
+    return pd.read_csv(ensure_intake_data(data_dir) / DRESSING_CSV, dtype=str)
 
 
 def split_time_ordered(df: pd.DataFrame, test_fraction: float = TEST_FRACTION) -> tuple[pd.DataFrame, pd.DataFrame]:

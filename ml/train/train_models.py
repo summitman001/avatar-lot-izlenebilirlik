@@ -9,7 +9,6 @@ sadece servise konacak NIHAI modeli (tum veriyle) uretir.
 from __future__ import annotations
 
 import argparse
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -42,9 +41,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--data-dir", type=Path, default=None)
     args = parser.parse_args(argv)
     meta = train_and_save(args.data_dir)
-    model_store.MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    meta_path = model_store.MODELS_DIR / "metadata.json"
-    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    meta_path = model_store.update_metadata(meta)
     for key, m in meta.items():
         print(f"egitildi: {key} -> {m['path']} (n_train={m['n_train']})")
     print(f"yazildi: {meta_path}")

@@ -259,3 +259,133 @@ Gercek isletme verisiyle yeniden egitim icin minimum gereksinimler:
   sapmanin (bu raporun EKP/verim hata metrikleri gibi) SUREKLI izlenmesi -- boylece
   model zamanla (`train.train_models` yeniden calistirilarak) gercek veriyle
   guncellenebilir.
+
+## 9. Hayvan girisi tahmini
+
+`POST /predict/intake`, bir kuzunun karkasindan (veya canli agirligindan) yedi parcanin kg
+**araligini** tahmin eder. Sozlesme ve hesap kurallari: `docs/hayvan-girisi-gorev-dosyasi.md`
+Bolum 4.5 ve 6.1. Bu bolumdeki tum veriler sentetiktir; bolum 7'deki sinirliliklar burada da
+gecerlidir.
+
+Sayilari yeniden uretmek icin (`ml/` icinde):
+
+```
+python -m data.generate_intake     # veri
+python -m train.train_intake       # modeller, 9.2'deki tablo
+python -m train.intake_learning    # 9.3 ve 9.4'teki tablolar
+```
+
+### 9.1 Veri ureteci varsayimlari
+
+`ml/data/generate_intake.py`, 400 hayvan, seed `20261209`. **Asagidaki sayilar olcum degil,
+varsayimdir.**
+
+| Degisken | Dagilim |
+|---|---|
+| Tedarikci | S1..S5, esit olasilik |
+| Cinsiyet | male 0,5 / female 0,5 |
+| Yas sinifi | young 0,7 / yearling 0,2 / adult 0,1 |
+| Yaglilik | lean 0,3 / medium 0,5 / fat 0,2 |
+| Canli agirlik, young | N(45, 6), 30-60 kg |
+| Canli agirlik, yearling | N(55, 7), 40-75 kg |
+| Canli agirlik, adult | N(65, 8), 45-90 kg |
+
+Randiman = 0,48 + etkiler + N(0, 0,015):
+
+| Etki | Deger |
+|---|---|
+| Yaglilik | lean -0,02 / medium 0 / fat +0,02 |
+| Yas sinifi | young 0 / yearling +0,01 / adult +0,015 |
+| Cinsiyet | male +0,005 / female -0,005 |
+| Tedarikci | S1 +0,01 / S2 0 / S3 -0,01 / S4 +0,005 / S5 -0,005 |
+
+Parca orani = temel oran + etkiler + N(0, 0,004); sonra toplam 1'e normalize edilir:
+
+| | but | kol | sirt | kaburga | gerdan | kiyma | fire |
+|---|---|---|---|---|---|---|---|
+| Temel oran | 0,310 | 0,170 | 0,105 | 0,120 | 0,085 | 0,100 | 0,110 |
+| lean | +0,010 | +0,010 | 0 | 0 | 0 | -0,010 | -0,010 |
+| fat | -0,010 | -0,010 | 0 | 0 | 0 | +0,010 | +0,010 |
+| yearling | -0,003 | 0 | 0 | +0,003 | 0 | 0 | 0 |
+| adult | -0,005 | 0 | 0 | +0,005 | 0 | 0 | 0 |
+| male | +0,005 | 0 | 0 | -0,005 | 0 | 0 | 0 |
+| female | -0,005 | 0 | 0 | +0,005 | 0 | 0 | 0 |
+| S1 | +0,005 | 0 | 0 | 0 | 0 | -0,005 | 0 |
+| S3 | -0,005 | 0 | 0 | 0 | 0 | +0,005 | 0 |
+| S4 | +0,003 | 0 | 0 | 0 | 0 | -0,003 | 0 |
+| S5 | -0,003 | 0 | 0 | 0 | 0 | +0,003 | 0 |
+
+### 9.2 Modeller, hata ve kapsama
+
+- `intake_ridge`: karkas kg, cinsiyet, yas sinifi, yaglilik -> yedi parcanin orani (cok ciktili
+  Ridge).
+- `dressing_ridge`: canli kg ve ayni gozlemler -> randiman (Ridge).
+- Tedarikci model girdisi DEGILDIR; etkisi yalnizca istekte gelen gecmisten ogrenilir (9.3).
+
+Olcum 5-fold CV iledir. `q`, araligin yari genisligidir (split conformal, 0,80 kantili). Kapsama,
+her katmanda **diger katmanlarin** hatalarindan hesaplanan `q` ile olculur; ayni hatalarla
+olculseydi tanim geregi 0,80 cikardi. Hedef 0,80 +/- 0,05.
+
+| Hedef (oran) | MAE | Sabit ortalamanin MAE'si | q | Kapsama |
+|---|---|---|---|---|
+| but | 0,0044 | 0,0084 | 0,0068 | 0,807 |
+| kol | 0,0030 | 0,0071 | 0,0050 | 0,805 |
+| sirt | 0,0030 | 0,0030 | 0,0050 | 0,802 |
+| kaburga | 0,0031 | 0,0056 | 0,0049 | 0,802 |
+| gerdan | 0,0031 | 0,0031 | 0,0051 | 0,800 |
+| kiyma | 0,0043 | 0,0074 | 0,0068 | 0,800 |
+| fire | 0,0032 | 0,0070 | 0,0052 | 0,792 |
+| randiman | 0,0143 | 0,0195 | 0,0228 | 0,802 |
+
+**Sirt ve gerdanda model sabit ortalamayi GECEMEZ.** Uretecte bu iki parcaya hicbir etki tanimli
+degildir; ogrenilecek bir sey yoktur.
+
+### 9.3 Tedarikci gecmisinden ogrenme
+
+Egitimde kullanilmayan hayvanlarla olculdu (ayni uretec, seed `20261210`). Her satir 40 tekrar x 50
+test hayvanidir; test hayvanlarinin gozlemleri bilinir. Yanlilik =
+|ortalama tahmin - ortalama gercek|. Parca genisligi ve kapsamasi yedi parcanin ortalamasidir.
+
+S1, ortalamadan sapan bir tedarikcidir (but +0,005, kiyma -0,005, randiman +0,01):
+
+| Gecmis (n) | Parca genisligi | Parca kapsamasi | But kapsamasi | But yanliligi | Randiman genisligi | Randiman kapsamasi | Randiman yanliligi |
+|---|---|---|---|---|---|---|---|
+| 0 | 0,0111 | 0,778 | 0,66 | 0,0050 | 0,0456 | 0,789 | 0,0097 |
+| 5 | 0,0111 | 0,791 | 0,78 | 0,0028 | 0,0456 | 0,816 | 0,0046 |
+| 10 | 0,0109 | 0,792 | 0,83 | 0,0019 | 0,0447 | 0,815 | 0,0032 |
+| 20 | 0,0109 | 0,803 | 0,85 | 0,0011 | 0,0453 | 0,827 | 0,0015 |
+
+Kontrol olarak, hicbir etkisi olmayan S2'de gecmis tahmini bozmaz: n=0'dan n=20'ye but yanliligi
+0,0001 -> 0,0002, parca kapsamasi 0,845 -> 0,812.
+
+- **Gecmis tahminin ortasini duzeltir, araligi belirgin daraltmaz.** 20 kayitta but yanliligi
+  yaklasik beste birine iner, ortalama genislik ise yalnizca %2 azalir.
+- **Neden daralmiyor:** gecmis kayitlarinda cinsiyet, yas ve yaglilik yoktur. Tedarikcinin kendi
+  hatasi bu etkileri de tasir ve cogu parcada `q`'dan buyuk cikar; aralik bu yuzden `q` ile
+  sinirlanir (sinir olmasa genislerdi). Belirgin daralma icin gecmise gozlem alanlari eklenmelidir.
+
+### 9.4 Aralik hangi durumda ne kadar genis
+
+1000 ayrilmis hayvan, tum tedarikciler, gecmis yok:
+
+| Mod | Gozlemler | Ortalama parca araligi | Parca kapsamasi |
+|---|---|---|---|
+| Kesilmis | biliniyor | 0,26 kg | 0,810 |
+| Kesilmis | hepsi Bilmiyorum | 0,69 kg | 0,948 |
+| Canli | biliniyor | 0,59 kg | 0,935 |
+| Canli | hepsi Bilmiyorum | 1,48 kg | 0,997 |
+
+**0,80 hedefi yalnizca karkas ve gozlemler biliniyorken tutar.** Diger durumlarda aralik gereginden
+genistir: "Bilmiyorum" tum degerlerin en uc noktalarini alir, canli modda da karkas ve parca
+belirsizlikleri en kotu durumda birlestirilir. Yanittaki `coverage = 0.80` bu durumlarda alt sinir
+gibi okunmalidir.
+
+### 9.5 Sinirliliklar
+
+1. **Yeni ve ortalamadan sapan tedarikcide ilk tahminler fazla iyimserdir.** S1'de gecmis yokken but
+   ve kiyma kapsamasi 0,66-0,67'dir; 5 kayitla 0,78-0,81'e cikar.
+2. **Egitim araligi disindaki agirliklar guvenilmez.** Model 13,1-42,0 kg karkas ve 30,0-87,5 kg canli
+   agirlikla egitildi. Bu araligin disinda en yakin sinirdaki oranlar kullanilir; sinirlama olmadan
+   1000 kg karkasta kiyma orani negatif cikiyordu. Yanit bu durumu ayrica bildirmez.
+3. **Kapsama, uretecin dagilimlari icin gecerlidir.** Gercek kesimlerde hem hata hem kapsama yeniden
+   olculmelidir.

@@ -18,30 +18,42 @@ const FIELD_LABEL: Record<string, string> = {
   cost_basis: 'maliyet esası', expected_ratio: 'beklenen oran', reference_sale_price: 'referans satış fiyatı',
   unit_weight_kg: 'birim ağırlık', default_sale_price: 'varsayılan satış fiyatı', shelf_life_days: 'raf ömrü',
   material_category: 'hammadde kategorisi', code: 'kod', name: 'ad', email: 'e-posta', note: 'not',
+  weighed_at: 'tartım zamanı', slaughtered_at: 'kesim zamanı', live_weight_kg: 'canlı ağırlık',
+  carcass_weight_kg: 'karkas ağırlığı', carcass_state: 'karkas durumu', price_basis: 'fiyat esası',
+  transport_cost: 'nakliye ücreti', slaughter_cost: 'kesimhane ücreti', invoice_no: 'fatura no',
+  cut_type: 'kesim tipi', sex: 'cinsiyet', age_class: 'yaş sınıfı', fat_class: 'yağlılık',
+  species: 'tür', mode: 'mod',
 }
 
 const STATUS_LABEL: Record<string, string> = {
   active: 'aktif', blocked: 'bloke', recalled: 'geri çağrılmış', consumed: 'tükenmiş', draft: 'taslak',
-  materials_sent: 'hammadde sevk edilmiş', received: 'teslim alınmış', closed: 'kapalı', open: 'açık',
+  materials_sent: 'hammadde sevk edilmiş', received: 'teslim alınmış', slaughtered: 'kesildi',
+  closed: 'kapalı', cancelled: 'iptal', open: 'açık',
   extracted: 'öneri bekliyor', confirmed: 'onaylanmış', discarded: 'iptal edilmiş',
 }
 
 // Sunucu ve ML mesajlari ASCII yazilir; ekranda Turkce harflerle gosterilir.
 const WORDS: Record<string, string> = {
-  acik: 'açık', alinamaz: 'alınamaz', alinmis: 'alınmış', alis: 'alış', cagirma: 'çağırma', degisim: 'değişim', dusurur: 'düşürür',
-  kaynagi: 'kaynağı', kayitlarca: 'kayıtlarca', numarasi: 'numarası', once: 'önce', saklanir: 'saklanır', alisin: 'alışın', alanlari: 'alanları', artti: 'arttı', asagida: 'aşağıda',
+  acik: 'açık', alinamaz: 'alınamaz', alinir: 'alınır', alinmis: 'alınmış', alis: 'alış', birakilamaz: 'bırakılamaz',
+  cagirma: 'çağırma', canli: 'canlı', degisim: 'değişim', degistirilemez: 'değiştirilemez', dusurur: 'düşürür',
+  kaynagi: 'kaynağı', kayitlarca: 'kayıtlarca', kesilmemis: 'kesilmemiş', kesilmis: 'kesilmiş',
+  numarasi: 'numarası', olusmadi: 'oluşmadı', olusmus: 'oluşmuş', once: 'önce', parcasi: 'parçası',
+  recetesi: 'reçetesi', recetesinde: 'reçetesinde', saklanir: 'saklanır', secilmez: 'seçilmez',
+  tartim: 'tartım', tedarikcisinden: 'tedarikçisinden', yapilir: 'yapılır', zamanindan: 'zamanından',
+  alisin: 'alışın', alanlari: 'alanları', artti: 'arttı', asagida: 'aşağıda',
   asiyor: 'aşıyor', ayni: 'aynı', baska: 'başka', belgeye: 'belgeye', birakilan: 'bırakılan', bulunamadi: 'bulunamadı',
   buyuk: 'büyük', cikti: 'çıktı', ciktilari: 'çıktıları', degil: 'değil', dagitim: 'dağıtım', dis: 'dış', dusuk: 'düşük',
-  edilen: 'edilen', edilenden: 'edilenden', edilmemis: 'edilmemiş', edilmis: 'edilmiş', fisinin: 'fişinin', gecersiz: 'geçersiz',
-  Gercek: 'Gerçek', giris: 'giriş', girisi: 'girişi', guven: 'güven', hic: 'hiç', hicbir: 'hiçbir', iceriyor: 'içeriyor',
+  edilen: 'edilen', edilenden: 'edilenden', edilmemis: 'edilmemiş', edilmis: 'edilmiş', fis: 'fiş', fisi: 'fişi',
+  fisin: 'fişin', fisinin: 'fişinin', fiste: 'fişte', gecersiz: 'geçersiz',
+  Gercek: 'Gerçek', giris: 'giriş', girisi: 'girişi', guven: 'güven', henuz: 'henüz', hic: 'hiç', hicbir: 'hiçbir', iceriyor: 'içeriyor',
   icin: 'için', imkansiz: 'imkânsız', islenemez: 'işlenemez', kapali: 'kapalı', kapanis: 'kapanış', kapatilamaz: 'kapatılamaz',
-  kayit: 'kayıt', kaydi: 'kaydı', kullaniliyor: 'kullanılıyor', miktari: 'miktarı', musteri: 'müşteri', musteriye: 'müşteriye',
+  kayit: 'kayıt', kaydi: 'kaydı', kullaniliyor: 'kullanılıyor', kullanilamiyor: 'kullanılamıyor', miktari: 'miktarı', musteri: 'müşteri', musteriye: 'müşteriye',
   okunamadi: 'okunamadı', olmali: 'olmalı', olusturulamadi: 'oluşturulamadı', onaylanmis: 'onaylanmış', ortalamasindan: 'ortalamasından',
   parca: 'parça', Parcalama: 'Parçalama', parcalama: 'parçalama', parcalanamaz: 'parçalanamaz', recetede: 'reçetede', satilan: 'satılan',
   satilmamis: 'satılmamış', satir: 'satır', satirda: 'satırda', satiri: 'satırı', satis: 'satış', sifirdan: 'sıfırdan',
   siparis: 'sipariş', siparise: 'siparişe', stogu: 'stoğu', stogunu: 'stoğunu', tanimli: 'tanımlı', tasinabilir: 'taşınabilir',
   tedarikci: 'tedarikçi', toplami: 'toplamı', tum: 'tüm', tutari: 'tutarı', uretici: 'üretici', uretim: 'üretim', uretimle: 'üretimle', urun: 'ürün',
-  uyarilar: 'uyarılar', uyusmazlik: 'uyuşmazlık', uyusmuyor: 'uyuşmuyor', veritabani: 'veritabanı', yalnizca: 'yalnızca', yuksek: 'yüksek',
+  uyarilar: 'uyarılar', uyusmazlik: 'uyuşmazlık', uyusmuyor: 'uyuşmuyor', veritabani: 'veritabanı', yalniz: 'yalnız', yalnizca: 'yalnızca', yuksek: 'yüksek',
 }
 
 const WARNING_LABEL: Record<string, string> = {
@@ -81,7 +93,7 @@ export function humanizeMessage(raw: string): string {
     .replace(WARNING_RE, (c) => WARNING_LABEL[c])
     .replace(/ != /g, ' ≠ ')
     .replace(/durum: (\w+)/g, (s, st: string) => (STATUS_LABEL[st] ? `durum: ${STATUS_LABEL[st]}` : s))
-    .replace(/\b(\w+) durumunda/g, (s, st: string) => (STATUS_LABEL[st] ? `${STATUS_LABEL[st]} durumunda` : s))
+    .replace(/\b(\w+) durumunda(ki)?/g, (s, st: string, ki?: string) => (STATUS_LABEL[st] ? `${STATUS_LABEL[st]} durumunda${ki ?? ''}` : s))
     .replace(/([\d.]+) sigma\b/g, (_, z: string) => `${trNumber(z)} standart sapma`)
     .replace(FIELD_RE, (f) => FIELD_LABEL[f])
     .replace(WORD_RE, (w) => WORDS[w])

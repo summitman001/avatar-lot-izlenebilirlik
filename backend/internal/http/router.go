@@ -178,6 +178,16 @@ func NewRouter(d Deps) nethttp.Handler {
 		r.Post("/recalls/{id}/reopen", h.reopenRecall)
 		r.Get("/recalls/{id}/contact-list", h.recallContactList)
 
+		r.Get("/animal-intakes", h.listAnimalIntakes)
+		r.Post("/animal-intakes", h.createAnimalIntake)
+		r.Get("/animal-intakes/{id}", h.getAnimalIntake)
+		r.Patch("/animal-intakes/{id}", h.patchAnimalIntake)
+		r.Post("/animal-intakes/{id}/receive", h.receiveAnimalIntake)
+		r.Post("/animal-intakes/{id}/slaughter", h.slaughterAnimalIntake)
+		r.Post("/animal-intakes/{id}/cancel", h.cancelAnimalIntake)
+		r.Post("/animal-intakes/{id}/cutting-order", h.createCuttingOrderFromIntake)
+		r.Get("/animal-intakes/{id}/forecast", h.forecastAnimalIntake)
+
 		r.Get("/stock-transfers", h.listStockTransfers)
 		r.Post("/stock-transfers", h.createStockTransfer)
 		r.Get("/stock-transfers/{id}", h.getStockTransfer)

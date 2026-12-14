@@ -778,3 +778,45 @@ a.mantine-Card-root:hover {
     transition-duration: 1ms !important;
   }
 }
+
+.inline-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@media print {
+  /* Koyu temada da kâğıda koyu yazı basılsın. */
+  html:root[data-mantine-color-scheme='dark'] {
+    --mantine-color-body: #fff;
+    --mantine-color-text: #000;
+    --mantine-color-anchor: #000;
+    --mantine-color-dimmed: #555;
+    --app-ink: #000;
+    --app-th-bg: #fff;
+    --app-border: #d0d7de;
+    --table-striped-color: transparent;
+  }
+  body {
+    background: #fff !important;
+  }
+  .app-header,
+  .app-nav,
+  .no-print {
+    display: none !important;
+  }
+  .mantine-AppShell-main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .intake-print-card {
+    background: #fff !important;
+    box-shadow: none !important;
+    border: 1px solid #d0d7de !important;
+  }
+  .intake-print-card .mantine-Badge-root {
+    background: none;
+    border-color: #000;
+    color: #000;
+  }
+}
