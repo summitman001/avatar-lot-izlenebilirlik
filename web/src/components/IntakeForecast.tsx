@@ -2,47 +2,13 @@ import {
   Alert, Badge, Card, Group, Loader, Paper, SimpleGrid, Stack, Table, Text, useComputedColorScheme,
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
+import lamb from '../assets/carcass/lamb.json'
 import { PART_LABEL, formatUnknownFieldsHint, scalePct } from '../lib/animalIntake'
 import {
   ApiError, apiGet,
-  type AnimalIntake, type AnimalIntakeForecast, type CarcassRegionKey, type ForecastPart,
+  type AnimalIntake, type AnimalIntakeForecast, type ForecastPart,
 } from '../lib/api'
 import { money, num, pct, qty, unitCost } from '../lib/format'
-
-interface CarcassSchemaRegion {
-  id: CarcassRegionKey
-  label: string
-  d: string
-  labelAt: [number, number]
-}
-
-interface CarcassSchema {
-  species: string
-  viewBox: [number, number, number, number]
-  outline: string
-  regions: CarcassSchemaRegion[]
-  decor: { d: string }[]
-}
-
-// Geçici dikdörtgen kasap şeması (Bölüm 9: Kişi 3'ün web/src/assets/carcass/lamb.json dosyası
-// PR-2 ile main'e girince `import lamb from '../assets/carcass/lamb.json'` ile değiştirilir).
-const TEMP_LAMB_SCHEMA: CarcassSchema = {
-  species: 'lamb',
-  viewBox: [0, 0, 640, 300],
-  outline: 'M116 74 L548 74 Q568 74 568 96 L568 214 Q568 234 548 234 L116 234 Q96 234 96 214 L96 96 Q96 74 116 74 Z',
-  regions: [
-    { id: 'gerdan', label: 'Gerdan', d: 'M100 80 L194 80 L194 228 L100 228 Z', labelAt: [147, 150] },
-    { id: 'kol', label: 'Kol', d: 'M198 80 L296 80 L296 228 L198 228 Z', labelAt: [247, 150] },
-    { id: 'sirt', label: 'Sırt', d: 'M300 80 L446 80 L446 152 L300 152 Z', labelAt: [373, 114] },
-    { id: 'kaburga', label: 'Kaburga', d: 'M300 156 L446 156 L446 228 L300 228 Z', labelAt: [373, 190] },
-    { id: 'but', label: 'But', d: 'M450 80 L562 80 L562 228 L450 228 Z', labelAt: [506, 150] },
-  ],
-  decor: [
-    { d: 'M52 110 L96 100 L96 168 L52 156 Q40 132 52 110 Z' },
-    { d: 'M216 234 L238 234 L234 282 L216 282 Z' },
-    { d: 'M504 234 L526 234 L522 282 L504 282 Z' },
-  ],
-}
 
 // Bölgenin orta ağırlığına göre marka renginin tonunu seçer.
 function regionTone(midKg: number, minKg: number, maxKg: number, dark: boolean): { fill: string; ink: string } {
@@ -96,12 +62,12 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
 
   const f = data!
   const partByKey = new Map<string, ForecastPart>(f.parts.map((p) => [p.part, p]))
-  const regionMids = TEMP_LAMB_SCHEMA.regions.map((r) => Number(partByKey.get(r.id)?.kg_mid ?? '0'))
+  const regionMids = lamb.regions.map((r) => Number(partByKey.get(r.id)?.kg_mid ?? '0'))
   const minMid = Math.min(...regionMids)
   const maxMid = Math.max(...regionMids)
   const profitMid = Number(f.totals.profit.mid)
   const isLivePreSlaughter = f.inputs.weight_basis === 'live' && f.dressing_ratio != null
-  const [vbX, vbY, vbW, vbH] = TEMP_LAMB_SCHEMA.viewBox
+  const [vbX, vbY, vbW, vbH] = lamb.viewBox
 
   return (
     <Card withBorder>
@@ -177,7 +143,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
             role="img"
             aria-label="Kuzu karkas parçalama tahmini şeması"
           >
-            {TEMP_LAMB_SCHEMA.decor.map((dec, idx) => (
+            {lamb.decor.map((dec, idx) => (
               <path
                 key={idx}
                 d={dec.d}
@@ -187,12 +153,12 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
               />
             ))}
             <path
-              d={TEMP_LAMB_SCHEMA.outline}
+              d={lamb.outline}
               fill="none"
               stroke="var(--app-border)"
               strokeWidth={2}
             />
-            {TEMP_LAMB_SCHEMA.regions.map((reg) => {
+            {lamb.regions.map((reg) => {
               const part = partByKey.get(reg.id)
               const tone = regionTone(Number(part?.kg_mid ?? '0'), minMid, maxMid, dark)
               const rangeLabel = part ? `${num(part.kg_low, 1, 1)}–${num(part.kg_high, 1, 1)} kg` : '—'
