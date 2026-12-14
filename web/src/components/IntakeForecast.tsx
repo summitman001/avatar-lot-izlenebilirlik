@@ -23,15 +23,20 @@ const PART_ICON: Record<IntakePartKey, string> = {
   but: butIcon, kol: kolIcon, sirt: sirtIcon, kaburga: kaburgaIcon, gerdan: gerdanIcon, kiyma: kiymaIcon, fire: fireIcon,
 }
 
-export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
-  // Şema ile tablo aynı parçayı birlikte vurgular.
-  const [active, setActive] = useState<string | null>(null)
-
-  const { data, isLoading, error } = useQuery({
+/** Ekrandaki panel ile yazdırılan fiş aynı sorguyu paylaşır. */
+export function useIntakeForecast(intake: AnimalIntake) {
+  return useQuery({
     queryKey: ['animal-intake-forecast', intake.id, intake.updated_at],
     queryFn: () => apiGet<AnimalIntakeForecast>(`/animal-intakes/${intake.id}/forecast`),
     retry: false,
   })
+}
+
+export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
+  // Şema ile tablo aynı parçayı birlikte vurgular.
+  const [active, setActive] = useState<string | null>(null)
+
+  const { data, isLoading, error } = useIntakeForecast(intake)
 
   if (isLoading) {
     return (
