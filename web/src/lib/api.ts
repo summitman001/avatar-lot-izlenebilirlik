@@ -83,11 +83,15 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
 // apiFileURL: sunucuda saklanan bir dosyayi (ornek: yuklenen fatura goruntusu) dogrudan gosterir.
 export const apiFileURL = (path: string): string => API_URL + path
 
+export type CutType = 'but' | 'kol' | 'sirt' | 'kaburga' | 'gerdan' | 'kiyma' | 'fire' | 'sucuk' | 'other'
+
 export interface Item {
   id: string
   code: string
   name: string
   item_type: 'raw' | 'finished' | 'cut_part' | 'by_product' | 'waste'
+  cut_type: CutType | null
+  material_category?: string | null
   base_uom: 'kg' | 'adet'
   unit_weight_kg: Decimal | null
   default_sale_price: Decimal | null
@@ -920,4 +924,145 @@ export interface AnomalyAlertSummary {
   warning: number
   info: number
   total: number
+}
+
+// ---------------------------------------------------------------------------
+// Hayvan girişi ve parçalama tahmini (docs/hayvan-girisi-gorev-dosyasi.md, Bölüm 4.4)
+// ---------------------------------------------------------------------------
+
+export type AnimalIntakeMode = 'live' | 'carcass'
+export type AnimalIntakeStatus = 'draft' | 'received' | 'slaughtered' | 'cancelled'
+export type AnimalSpecies = 'lamb'
+export type PriceBasis = 'per_kg' | 'per_head'
+export type CarcassState = 'hot' | 'cold'
+export type AnimalSex = 'male' | 'female'
+export type AgeClass = 'young' | 'yearling' | 'adult'
+export type FatClass = 'lean' | 'medium' | 'fat'
+export type WeightBasis = 'carcass_given' | 'live' | 'carcass_measured'
+export type IntakePartKey = 'but' | 'kol' | 'sirt' | 'kaburga' | 'gerdan' | 'kiyma' | 'fire'
+export type CarcassRegionKey = 'gerdan' | 'kol' | 'sirt' | 'kaburga' | 'but'
+
+export interface AnimalIntake {
+  id: string
+  intake_no: string
+  mode: AnimalIntakeMode
+  status: AnimalIntakeStatus
+  species: AnimalSpecies
+  supplier_id: string
+  supplier_name: string
+  invoice_no: string | null
+  weighed_at: string
+  slaughtered_at: string | null
+  live_weight_kg: Decimal | null
+  carcass_weight_kg: Decimal | null
+  carcass_state: CarcassState | null
+  price_basis: PriceBasis
+  unit_price: Decimal
+  total_price: Decimal
+  transport_cost: Decimal | null
+  slaughter_cost: Decimal | null
+  total_cost: Decimal
+  sex: AnimalSex | null
+  age_class: AgeClass | null
+  fat_class: FatClass | null
+  lot_id: string | null
+  lot_no: string | null
+  purchase_receipt_id: string | null
+  purchase_doc_no: string | null
+  cutting_order_id: string | null
+  cutting_order_no: string | null
+  note: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateAnimalIntakeRequest {
+  id?: string | null
+  mode: AnimalIntakeMode
+  species: AnimalSpecies
+  supplier_id: string
+  invoice_no?: string | null
+  weighed_at: string
+  live_weight_kg?: string | null
+  carcass_weight_kg?: string | null
+  carcass_state?: CarcassState | null
+  price_basis: PriceBasis
+  unit_price: string
+  transport_cost?: string | null
+  slaughter_cost?: string | null
+  sex?: AnimalSex | null
+  age_class?: AgeClass | null
+  fat_class?: FatClass | null
+  note?: string | null
+}
+
+export type PatchAnimalIntakeRequest = Partial<Omit<CreateAnimalIntakeRequest, 'id' | 'mode'>>
+
+export interface ReceiveAnimalIntakeRequest {
+  warehouse_id?: string | null
+}
+
+export interface SlaughterAnimalIntakeRequest {
+  carcass_weight_kg: string
+  carcass_state: CarcassState
+  slaughtered_at: string
+  slaughter_cost?: string | null
+  warehouse_id: string
+}
+
+export interface ForecastRange {
+  low: Decimal
+  mid: Decimal
+  high: Decimal
+}
+
+export interface ForecastInputs {
+  mode: AnimalIntakeMode
+  species: AnimalSpecies
+  weight_basis: WeightBasis
+  live_weight_kg: Decimal | null
+  carcass_weight_kg: Decimal | null
+  carcass_state: CarcassState | null
+  carcass_weight_cold_kg: Decimal | null
+  sex: AnimalSex | null
+  age_class: AgeClass | null
+  fat_class: FatClass | null
+  supplier_id: string
+  supplier_name: string
+}
+
+export interface ForecastPart {
+  part: IntakePartKey
+  region: CarcassRegionKey | null
+  item_id: string
+  item_code: string
+  item_name: string
+  kg_low: Decimal
+  kg_mid: Decimal
+  kg_high: Decimal
+  sale_price: Decimal
+  allocated_cost: Decimal
+  cost_per_kg: Decimal
+}
+
+export interface ForecastTotals {
+  total_cost: Decimal
+  effective_cost_per_kg: ForecastRange
+  revenue: ForecastRange
+  profit: ForecastRange
+  margin_pct_mid: Decimal
+}
+
+export interface AnimalIntakeForecast {
+  intake_id: string
+  computed_at: string
+  inputs: ForecastInputs
+  unknown_fields: ('sex' | 'age_class' | 'fat_class')[]
+  supplier_history: { cutting: number; dressing: number }
+  carcass: ForecastRange & { source: 'given' | 'predicted' | 'measured' }
+  dressing_ratio: ForecastRange | null
+  parts: ForecastPart[]
+  totals: ForecastTotals
+  model: { name: string; version: string; coverage: Decimal; synthetic: boolean }
+  warnings: string[]
 }

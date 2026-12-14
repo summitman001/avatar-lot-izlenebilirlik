@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { NewItemModal } from '../components/NewItemModal'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { CUT_TYPE_LABEL } from '../lib/animalIntake'
 import { apiGet, type Item, type List } from '../lib/api'
 import { num, unitCost } from '../lib/format'
 
@@ -24,6 +25,7 @@ export default function Products() {
   const [type, setType] = useState<string | null>(null)
   const [debouncedQ] = useDebouncedValue(q, 300)
   const [opened, { open, close }] = useDisclosure(false)
+  const [editItem, setEditItem] = useState<Item | null>(null)
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['items', debouncedQ, type],
@@ -41,6 +43,7 @@ export default function Products() {
       <PageHeader eyebrow="Hammadde, mamul ve parçaların ana kaydı" title="Ürünler"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Ürün</Button>} />
       <NewItemModal opened={opened} onClose={close} />
+      <NewItemModal opened={editItem !== null} item={editItem ?? undefined} onClose={() => setEditItem(null)} />
       <Group justify="space-between" mb="md">
         <FilterChips value={type} onChange={setType} allCount={items?.length}
           options={(Object.keys(TYPE_LABEL) as Item['item_type'][]).map((t) => (
@@ -57,11 +60,13 @@ export default function Products() {
               <Table.Th>Kod</Table.Th>
               <Table.Th>Ad</Table.Th>
               <Table.Th>Tür</Table.Th>
+              <Table.Th>Kesim tipi</Table.Th>
               <Table.Th>Birim</Table.Th>
               <Table.Th ta="right">Birim ağırlık (kg)</Table.Th>
               <Table.Th ta="right">Varsayılan satış fiyatı</Table.Th>
               <Table.Th ta="right">Raf ömrü (gün)</Table.Th>
               <Table.Th>Durum</Table.Th>
+              <Table.Th></Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -70,6 +75,7 @@ export default function Products() {
                 <Table.Td>{it.code}</Table.Td>
                 <Table.Td>{it.name}</Table.Td>
                 <Table.Td>{TYPE_LABEL[it.item_type]}</Table.Td>
+                <Table.Td>{it.cut_type ? CUT_TYPE_LABEL[it.cut_type] : '—'}</Table.Td>
                 <Table.Td>{it.base_uom}</Table.Td>
                 {/* Decimal'ler string olarak gösterilir; Number'a çevrilmez. */}
                 <Table.Td ta="right">{num(it.unit_weight_kg)}</Table.Td>
@@ -79,6 +85,9 @@ export default function Products() {
                   <Text span size="sm" fw={600} c={it.is_active ? 'green' : 'dimmed'}>
                     {it.is_active ? 'Aktif' : 'Pasif'}
                   </Text>
+                </Table.Td>
+                <Table.Td ta="right">
+                  <Button size="xs" variant="subtle" onClick={() => setEditItem(it)}>Düzenle</Button>
                 </Table.Td>
               </Table.Tr>
             ))}
