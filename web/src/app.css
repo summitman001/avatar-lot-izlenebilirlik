@@ -862,6 +862,11 @@ a.mantine-Card-root:hover {
   }
 }
 
+/* Yalnız yazdırılan fişte görünür. */
+.intake-print-forecast {
+  display: none;
+}
+
 @media print {
   /* Koyu temada da kâğıda koyu yazı basılsın. */
   html:root[data-mantine-color-scheme='dark'] {
@@ -895,5 +900,32 @@ a.mantine-Card-root:hover {
     background: none;
     border-color: #000;
     color: #000;
+  }
+  /* Şemayla birlikte fiş tek A4 sayfada kalsın. */
+  .intake-print-card .mantine-SimpleGrid-root {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .intake-print-card .mantine-Table-th,
+  .intake-print-card .mantine-Table-td {
+    padding-block: 5px;
+  }
+  .intake-print-forecast {
+    display: block;
+    break-inside: avoid;
+    margin-bottom: 12px;
+  }
+  /* Kâğıtta çizgili şema: dolgu toner harcamaz, tarayıcı arka planı basmasa da okunur. */
+  .intake-print-forecast .carcass {
+    max-width: 450px;
+    margin-block: -18px -6px;
+  }
+  .intake-print-forecast .carcass path {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  .intake-print-forecast .carcass text {
+    fill: #000;
   }
 }
