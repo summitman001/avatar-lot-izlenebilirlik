@@ -13,6 +13,8 @@ import pandas as pd
 
 PRODUCTION = "production"
 CUTTING = "cutting"
+INTAKE_CUTTING = "intake_cutting"
+DRESSING = "dressing"
 
 
 @dataclass(frozen=True)
