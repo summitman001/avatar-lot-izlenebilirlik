@@ -45,11 +45,17 @@ import java.time.LocalDate
 /** Stok haritasında bir kesimin rengi. */
 enum class CutState { NONE, OK, CRITICAL, BLOCKED }
 
-/** Bir kesim tipindeki stok: satılabilir kg, renk durumu ve lotları (FEFO sırasında, bloke olanlar dahil). */
-data class CutStock(val kg: BigDecimal, val state: CutState, val lots: List<LotView>)
+/** Bir kesim tipindeki stok: satılabilir kg, birim ağırlıksız adet toplamı, renk durumu ve lotları (FEFO sırasında). */
+data class CutStock(
+    val kg: BigDecimal,
+    val state: CutState,
+    val lots: List<LotView>,
+    val unweighedCount: BigDecimal = BigDecimal.ZERO,
+)
 
 /**
- * Stok haritası hesabı (görev dosyası 8.2), her kesim tipi için satışa uygun lotlardan ([LotView.forSale]):
+ * Stok haritası hesabı (görev dosyası 8.2), her kesim tipi için satışa uygun lotlardan ([LotView.forSale]) ve
+ * fire stoğundan (waste + cut_type=fire):
  *  - satılabilir lotlardan biri kritik SKT'de (geçmiş dahil) → CRITICAL (turuncu)
  *  - satılabilir lot var → OK (mavi)
  *  - yalnız bloke/geri çağrılmış lot var → BLOCKED (kırmızı)
@@ -57,7 +63,9 @@ data class CutStock(val kg: BigDecimal, val state: CutState, val lots: List<LotV
  * Sonuçta [Cut]'taki her tip bulunur; bilinmeyen veya boş cut_type'lı lotlar sayılmaz.
  */
 fun aggregateByCut(lots: List<LotView>, today: LocalDate): Map<String, CutStock> {
-    val byCut = lots.filter { it.forSale }.groupBy { it.cutType }
+    val byCut = lots
+        .filter { it.forSale || (it.itemType == "waste" && it.cutType == "fire" && it.available.signum() > 0) }
+        .groupBy { it.cutType }
     return Cut.entries.associate { cut ->
         val group = byCut[cut.key].orEmpty().sortedWith(fefoOrder)
         val sellable = group.filter { it.sellable }
@@ -67,11 +75,12 @@ fun aggregateByCut(lots: List<LotView>, today: LocalDate): Map<String, CutStock>
             group.isNotEmpty() -> CutState.BLOCKED
             else -> CutState.NONE
         }
-        cut.key to CutStock(sellable.sumOf { it.kg() }, state, group)
+        val kg = sellable.sumOf { it.kg() }
+        val unweighed = sellable.filter { it.baseUom != "kg" && it.unitWeightKg == null }.sumOf { it.available }
+        cut.key to CutStock(kg, state, group, unweighed)
     }
 }
 
-// shortcut: birim ağırlığı bilinmeyen adetli ürün 0 kg sayılır; böyle ürün çıkarsa haritada adet de gösterilmeli.
 private fun LotView.kg(): BigDecimal = if (baseUom == "kg") available else unitWeightKg?.let { available * it } ?: BigDecimal.ZERO
 
 @Composable
@@ -85,9 +94,12 @@ private fun CutState.colors(): Pair<Color, Color> = MaterialTheme.colorScheme.ru
 }
 
 @Composable
-private fun CutStock.valueText(): String = when (state) {
-    CutState.NONE -> stringResource(R.string.map_no_stock)
-    CutState.BLOCKED -> stringResource(R.string.status_blocked)
+private fun CutStock.valueText(): String = when {
+    state == CutState.NONE -> stringResource(R.string.map_no_stock)
+    state == CutState.BLOCKED -> stringResource(R.string.status_blocked)
+    kg.signum() > 0 && unweighedCount.signum() > 0 -> "${trKg(kg)} + ${trQty(unweighedCount, "adet")}"
+    kg.signum() > 0 -> trKg(kg)
+    unweighedCount.signum() > 0 -> trQty(unweighedCount, "adet")
     else -> trKg(kg)
 }
 
@@ -98,7 +110,7 @@ private fun CutStock.valueText(): String = when (state) {
  */
 @Composable
 fun StockMapScreen(vm: LotsViewModel = hiltViewModel()) {
-    val lots by vm.all.collectAsStateWithLifecycle()
+    val lots by vm.stockMapLots.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val stock = remember(lots, today) { aggregateByCut(lots, today) }
     val schema = rememberLambSchema()

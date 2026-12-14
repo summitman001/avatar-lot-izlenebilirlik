@@ -24,11 +24,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -171,19 +173,29 @@ private fun Problem(text: String, onRetry: () -> Unit) {
 // ---------------------------------------------------------------------------
 
 /** Hayvan girişi fişleri (yalnız görüntüleme; fiş web'den açılır). Fişe dokununca parçalama tahmini açılır. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IntakesScreen(onOpen: (String) -> Unit, vm: IntakesViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     RemoteContent(state, vm::retry) { intakes ->
-        if (intakes.isEmpty()) {
-            EmptyState(R.drawable.ic_weight, stringResource(R.string.intakes_empty))
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(intakes, key = { it.id }) { IntakeRow(it) { onOpen(it.id) } }
+        PullToRefreshBox(isRefreshing = false, onRefresh = vm::retry, modifier = Modifier.fillMaxSize()) {
+            if (intakes.isEmpty()) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    EmptyState(R.drawable.ic_weight, stringResource(R.string.intakes_empty))
+                    OutlinedButton(onClick = vm::retry) { Text(stringResource(R.string.refresh)) }
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(intakes, key = { it.id }) { IntakeRow(it) { onOpen(it.id) } }
+                }
             }
         }
     }
@@ -257,10 +269,15 @@ private fun IntakeStatusPill(status: String) {
 // Parçalama tahmini
 // ---------------------------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IntakeForecastScreen(vm: IntakeForecastViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    RemoteContent(state, vm::retry) { ForecastContent(it) }
+    RemoteContent(state, vm::retry) {
+        PullToRefreshBox(isRefreshing = false, onRefresh = vm::retry, modifier = Modifier.fillMaxSize()) {
+            ForecastContent(it)
+        }
+    }
 }
 
 /** Üstte maliyet, ciro ve kâr aralığı; sonra rozetler, kasap şeması (bölgede kg aralığı) ve parça listesi. */
@@ -353,8 +370,15 @@ private fun Totals(f: ForecastDto, live: Boolean) {
                 if (profitMid.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
         }
+        val marginMid = BigDecimal(t.marginPctMid)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TotalTile(stringResource(R.string.forecast_margin), "%${trDecimal(BigDecimal(t.marginPctMid), 2)}", null, Modifier.weight(1f))
+            TotalTile(
+                stringResource(R.string.forecast_margin),
+                trPct(marginMid, 2),
+                null,
+                Modifier.weight(1f),
+                if (marginMid.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
             Spacer(Modifier.weight(1f))
         }
     }
@@ -439,7 +463,11 @@ private fun PartRow(p: ForecastPartDto) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(R.string.forecast_part_prices, trDecimal(BigDecimal(p.salePrice), 2), trDecimal(BigDecimal(p.costPerKg), 2)),
+                if (p.part == "fire") {
+                    stringResource(R.string.forecast_part_fire_sub)
+                } else {
+                    stringResource(R.string.forecast_part_prices, trDecimal(BigDecimal(p.salePrice), 2), trDecimal(BigDecimal(p.costPerKg), 2))
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = StatusColors.neutral,
             )

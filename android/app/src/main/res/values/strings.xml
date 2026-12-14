@@ -159,6 +159,7 @@
     <string name="forecast_carcass_estimate">Tahmini karkas %1$s (randıman %2$s)</string>
     <string name="forecast_parts_title">Parça tahmini</string>
     <string name="forecast_part_prices">Satış %1$s · maliyet %2$s €/kg</string>
+    <string name="forecast_part_fire_sub">Fire · satış fiyatı yok</string>
     <string name="forecast_total_cost">Toplam maliyet</string>
     <string name="forecast_cost_per_kg">Karkas kg maliyeti</string>
     <string name="forecast_revenue">Beklenen ciro</string>

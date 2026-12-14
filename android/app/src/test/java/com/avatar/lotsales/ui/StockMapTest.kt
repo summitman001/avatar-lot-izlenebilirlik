@@ -42,6 +42,8 @@ class StockMapTest {
             lot("gerdan-empty", "gerdan", "0.000"), // bakiyesi yok: satisa uygun degil
             lot("kol-raw", "kol", "5.000", itemType = "raw"), // cihazdan satilamaz
             lot("sucuk", "sucuk", "10.000", uom = "adet", unitWeight = "1.000"),
+            lot("sucuk-unweighed", "sucuk", "10.000", uom = "adet", unitWeight = null),
+            lot("fire-waste", "fire", "3.000", itemType = "waste"),
             lot("no-cut", null, "9.000"),
         ),
         today,
@@ -54,7 +56,7 @@ class StockMapTest {
 
     @Test
     fun noStock() {
-        listOf("gerdan", "kol", "kaburga", "fire", "other").forEach {
+        listOf("gerdan", "kol", "kaburga", "other").forEach {
             assertEquals(it, CutState.NONE, map.getValue(it).state)
             assertEquals(it, 0, map.getValue(it).kg.signum())
         }
@@ -85,8 +87,19 @@ class StockMapTest {
     }
 
     @Test
-    fun countedItemsUseUnitWeight() {
-        assertEquals(0, BigDecimal("10.000").compareTo(map.getValue("sucuk").kg))
-        assertEquals(CutState.OK, map.getValue("sucuk").state)
+    fun countedItemsUseUnitWeightAndTrackUnweighed() {
+        val sucuk = map.getValue("sucuk")
+        assertEquals(0, BigDecimal("10.000").compareTo(sucuk.kg))
+        assertEquals(0, BigDecimal("10.000").compareTo(sucuk.unweighedCount))
+        assertEquals(CutState.OK, sucuk.state)
+    }
+
+    @Test
+    fun wasteFireIsIncludedWhileRawCutIsExcluded() {
+        val fire = map.getValue("fire")
+        assertEquals(CutState.OK, fire.state)
+        assertEquals(0, BigDecimal("3.000").compareTo(fire.kg))
+        assertEquals(1, fire.lots.size)
+        assertEquals(CutState.NONE, map.getValue("kol").state)
     }
 }

@@ -24,3 +24,7 @@ fun trQty(value: BigDecimal, uom: String): String = "${trFormat("#,##0.###", val
 fun trKgRange(low: BigDecimal, high: BigDecimal): String = "${trDecimal(low, 1)}–${trDecimal(high, 1)} kg"
 
 fun trEuro(value: BigDecimal): String = "${trDecimal(value, 2)} €"
+
+/** "-%4,10" veya "%10,09" (web format.ts ile ayni). */
+fun trPct(value: BigDecimal, decimals: Int = 2): String =
+    if (value.signum() < 0) "-%${trDecimal(value.abs(), decimals)}" else "%${trDecimal(value, decimals)}"

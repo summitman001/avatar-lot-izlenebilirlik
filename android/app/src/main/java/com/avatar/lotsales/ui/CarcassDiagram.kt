@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -27,8 +29,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.avatar.lotsales.data.net.AppJson
 import kotlinx.serialization.Serializable
 
@@ -60,8 +63,10 @@ fun rememberLambSchema(): CarcassSchema {
 data class RegionStyle(val fill: Color, val content: Color, val value: String?)
 
 private class ParsedRegion(val region: CarcassRegion, val path: Path) {
-    /** Yazinin sigacagi genislik (sema birimi): bolgenin %90'i; dar bolgede deger alt satira kayar. */
-    val labelWidth = path.getBounds().width * 0.9f
+    /** Yazinin sigacagi alan (sema birimi): bolgenin %88'i. */
+    val bounds = path.getBounds()
+    val labelWidth = bounds.width * 0.88f
+    val labelHeight = bounds.height * 0.88f
 
     // Dokunma testi: android.graphics.Region, semanin kendi birimlerinde (viewBox).
     private val hit = android.graphics.Region().also { r ->
@@ -95,6 +100,7 @@ fun CarcassDiagram(
     val measurer = rememberTextMeasurer()
     val c = MaterialTheme.colorScheme
     val (vbW, vbH) = schema.viewBox[2] to schema.viewBox[3]
+    val currentOnSelect by rememberUpdatedState(onSelect)
     Canvas(
         modifier
             .fillMaxWidth()
@@ -102,10 +108,10 @@ fun CarcassDiagram(
             .semantics { contentDescription = description }
             .then(
                 if (onSelect == null) Modifier
-                else Modifier.pointerInput(regions) {
+                else Modifier.pointerInput(regions, vbW) {
                     detectTapGestures { o ->
                         val s = size.width / vbW
-                        regions.firstOrNull { it.contains(o.x / s, o.y / s) }?.let { onSelect(it.region.id) }
+                        regions.firstOrNull { it.contains(o.x / s, o.y / s) }?.let { currentOnSelect?.invoke(it.region.id) }
                     }
                 },
             ),
@@ -120,20 +126,61 @@ fun CarcassDiagram(
                 drawPath(it.path, c.onSurface, style = Stroke(width = 6f, join = StrokeJoin.Round))
             }
         }
-        // Yazilar piksel uzayinda: semanin olceginden bagimsiz okunur boyutta.
+        // Yazilar piksel uzayinda: dar ekran ve buyuk sistem yazisi tercihinde bolge disina tasmasin.
+        val titlePx = (22f * s).coerceIn(9.dp.toPx(), 13.dp.toPx())
         regions.forEach { r ->
             val st = style(r.region.id)
             val maxWidth = (r.labelWidth * s).toInt().coerceAtLeast(1)
-            val title = measurer.measure(
+            val maxHeight = (r.labelHeight * s).coerceAtLeast(1f)
+            var tSize = titlePx
+            var title = measurer.measure(
                 r.region.label,
-                TextStyle(color = st.content, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                TextStyle(color = st.content, fontSize = tSize.toSp(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 constraints = Constraints(maxWidth = maxWidth),
             )
-            val value = st.value?.let {
-                measurer.measure(it, TextStyle(color = st.content, fontSize = 11.sp, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = maxWidth))
+            var vSize = (tSize * 0.84f).coerceAtLeast(8.dp.toPx())
+            var value = st.value?.let {
+                measurer.measure(
+                    it,
+                    TextStyle(color = st.content, fontSize = vSize.toSp(), textAlign = TextAlign.Center),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = maxWidth),
+                )
+            }
+            val totalH = title.size.height + (value?.size?.height ?: 0)
+            if (totalH > maxHeight && totalH > 0) {
+                val ratio = (maxHeight / totalH).coerceIn(0.65f, 1f)
+                tSize *= ratio
+                vSize *= ratio
+                title = measurer.measure(
+                    r.region.label,
+                    TextStyle(color = st.content, fontSize = tSize.toSp(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = maxWidth),
+                )
+                value = st.value?.let {
+                    measurer.measure(
+                        it,
+                        TextStyle(color = st.content, fontSize = vSize.toSp(), textAlign = TextAlign.Center),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = maxWidth),
+                    )
+                }
             }
             val cx = r.region.labelAt[0] * s
-            val top = r.region.labelAt[1] * s - (title.size.height + (value?.size?.height ?: 0)) / 2f
+            val finalH = title.size.height + (value?.size?.height ?: 0)
+            val minTop = r.bounds.top * s
+            val maxTop = (r.bounds.bottom * s - finalH).coerceAtLeast(minTop)
+            val top = (r.region.labelAt[1] * s - finalH / 2f).coerceIn(minTop, maxTop)
             drawText(title, topLeft = Offset(cx - title.size.width / 2f, top))
             value?.let { drawText(it, topLeft = Offset(cx - it.size.width / 2f, top + title.size.height)) }
         }

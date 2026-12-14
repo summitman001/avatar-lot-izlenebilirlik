@@ -111,6 +111,14 @@ class LotsViewModel @Inject constructor(repo: LotRepository) : ViewModel() {
         .map { lots -> lots.filter { it.forSale }.sortedWith(fefoOrder) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Stok haritası lotları: satılabilir lotlara ek olarak fire (waste) stoğu olan lotlar da dahil edilir. */
+    val stockMapLots = repo.observeLots()
+        .map { lots ->
+            lots.filter { it.forSale || (it.itemType == "waste" && it.cutType == "fire" && it.available.signum() > 0) }
+                .sortedWith(fefoOrder)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val lots = combine(all, query, filter) { lots, q, f ->
         val today = LocalDate.now()
         lots.filter {
