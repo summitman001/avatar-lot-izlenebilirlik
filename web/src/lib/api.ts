@@ -58,6 +58,7 @@ export async function apiSend<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', pa
 }
 
 export const apiPost = <T>(path: string, body?: unknown) => apiSend<T>('POST', path, body)
+export const apiPut = <T>(path: string, body?: unknown) => apiSend<T>('PUT', path, body)
 export const apiPatch = <T>(path: string, body?: unknown) => apiSend<T>('PATCH', path, body)
 export const apiDelete = (path: string) => apiSend<void>('DELETE', path)
 
@@ -97,8 +98,24 @@ export interface Item {
   default_sale_price: Decimal | null
   /** raf ömrü (gün); lot SKT'si verilmezse lot tarihinden türetilir */
   shelf_life_days: number | null
+  /** Faz 3: mal kabulde önerilen lot numarasının öneki (LAMM, DANA, SUC); boşsa kodun ilk parçası */
+  lot_prefix?: string | null
+  /** Faz 3: true ise mal kabulde lot numarası zorunlu */
+  lot_tracked?: boolean
   is_active: boolean
   created_at: string
+}
+
+// GET /lots/suggest-no?item_id= (sayaç tüketmez, yalnızca öneri)
+export interface LotNoSuggestion {
+  lot_no: string
+  prefix: string
+}
+
+// GET/PUT /settings (Faz 3)
+export interface AppSettings {
+  cutting_default_allocation_method: CuttingAllocationMethod
+  cutting_weight_tolerance_kg: Decimal
 }
 
 export interface LotPurchase {
@@ -452,6 +469,37 @@ export interface ProductionCostReport {
   margin_pct: Decimal | null
   warnings: string[]
   prediction: ProductionPrediction | null
+  // Faz 3: Herstellkosten = malzeme + hizmet + üretici giderleri (stok maliyeti);
+  // Selbstkosten = Herstellkosten + genel giderler (yalnızca rapor, stoğa yansımaz).
+  producer_expense_lines?: CostReportLine[]
+  producer_expense_total?: Decimal
+  herstellkosten_total?: Decimal
+  herstellkosten_unit?: Decimal
+  herstellkosten_display?: Decimal
+  overhead_lines?: CostReportLine[]
+  overhead_total?: Decimal
+  overhead_unit?: Decimal
+  overhead_display?: Decimal
+  selbstkosten_total?: Decimal
+  selbstkosten_unit?: Decimal
+  selbstkosten_display?: Decimal
+  drying_loss_kg?: Decimal | null
+  net_profit_unit?: Decimal | null
+  net_profit_total?: Decimal | null
+  net_margin_pct?: Decimal | null
+}
+
+export type ExpenseGroup = 'producer' | 'overhead'
+
+// GET/POST/PUT/DELETE /production-orders/{id}/expenses (Faz 3)
+export interface ProductionExpense {
+  id: string
+  production_order_id: string
+  expense_group: ExpenseGroup
+  category: string
+  description: string
+  amount: Decimal
+  created_at: string
 }
 
 export interface StockMovement {
@@ -590,7 +638,7 @@ export interface CuttingRecipe {
   created_at: string
 }
 
-export type CuttingAllocationMethod = 'quantity' | 'value'
+export type CuttingAllocationMethod = 'quantity' | 'value' | 'manual'
 export type CuttingOrderStatus = 'draft' | 'closed'
 
 export interface CuttingResultPart {
@@ -630,6 +678,17 @@ export interface CuttingResult {
   total_allocated: Decimal
   alternative_basis: CuttingAlternativeBasis | null
   warnings: string[]
+  // Faz 3 parti metrikleri (formüller: docs/faz3-eksikler-gorev-dosyasi.md 3.1)
+  total_sale_value?: Decimal
+  gross_profit?: Decimal
+  markup_pct?: Decimal | null
+  margin_pct?: Decimal | null
+  yield_pct?: Decimal
+  fire_kg?: Decimal
+  fire_pct?: Decimal
+  effective_sellable_unit_cost?: Decimal | null
+  /** yalnızca manual: alış maliyeti − dağıtılan toplam; 0 değilse emir kapatılamaz */
+  allocation_diff?: Decimal | null
 }
 
 export interface CuttingOutputLine {
@@ -647,11 +706,26 @@ export interface CuttingOutputLine {
   output_lot_no: string | null
   allocated_cost: Decimal | null
   unit_cost: Decimal | null
+  /** Faz 3: manual yöntemde elle girilen birim maliyet (€/kg) */
+  manual_unit_cost?: Decimal | null
 }
 
 export interface CuttingAllocationPreview {
   quantity: CuttingResult | null
   value: CuttingResult | null
+  manual?: CuttingResult | null
+}
+
+// Faz 3: çoklu giriş lotu (cutting_input). input_lot_id birincil (ilk) lotu tutmaya devam eder.
+export interface CuttingInputLine {
+  lot_id: string
+  lot_no: string
+  item_code: string
+  item_name: string
+  input_weight_kg: Decimal
+  unit_cost: Decimal
+  computed_cost: Decimal
+  declared_cost: Decimal | null
 }
 
 export interface CuttingPredictionView {
@@ -688,6 +762,7 @@ export interface CuttingOrder {
   balance_diff_kg: Decimal | null
   closable: boolean
   warnings: string[]
+  inputs?: CuttingInputLine[]
   outputs?: CuttingOutputLine[]
   allocation?: CuttingAllocationPreview
   ml_prediction?: CuttingPredictionView | null
@@ -819,6 +894,9 @@ export interface TraceBackwardNode {
   process_type: string | null
   process_id: string | null
   order_no: string | null
+  // Faz 3: hammadde lotunun alış faturası ve belge numarası
+  purchase_invoice_no?: string | null
+  purchase_doc_no?: string | null
 }
 
 export interface TraceBackwardResponse {
@@ -859,6 +937,8 @@ export interface RecallLot {
   depth: number
   path: string
   status: Lot['status']
+  qty_on_hand?: Decimal
+  uom?: 'kg' | 'adet'
 }
 
 export interface RecallCustomerView {
@@ -878,6 +958,7 @@ export interface RecallCustomerView {
   downstream_note?: string
   has_violation: boolean
   downstream: DownstreamDistribution[]
+  shipment_nos?: string[]
 }
 
 export interface Recall {
@@ -1065,4 +1146,130 @@ export interface AnimalIntakeForecast {
   totals: ForecastTotals
   model: { name: string; version: string; coverage: Decimal; synthetic: boolean }
   warnings: string[]
+}
+
+// ---------------------------------------------------------------------------
+// Raporlar (Faz 3): GET /reports/*
+// ---------------------------------------------------------------------------
+
+export interface LotProfitabilityRow {
+  cutting_order_id: string
+  order_no: string
+  cut_at: string
+  animal_type: string
+  input_lot_nos: string[]
+  supplier_names: string[]
+  allocation_method: CuttingAllocationMethod
+  input_weight_kg: Decimal
+  sellable_kg: Decimal
+  fire_kg: Decimal
+  yield_pct: Decimal
+  purchase_cost: Decimal
+  total_sale_value: Decimal
+  gross_profit: Decimal
+  markup_pct: Decimal | null
+  margin_pct: Decimal | null
+  effective_sellable_unit_cost: Decimal | null
+}
+
+export interface LotProfitabilityReport {
+  items: LotProfitabilityRow[]
+  summary: {
+    order_count: number
+    total_input_kg: Decimal
+    total_sellable_kg: Decimal
+    total_purchase_cost: Decimal
+    total_sale_value: Decimal
+    total_gross_profit: Decimal
+    avg_markup_pct: Decimal | null
+    avg_yield_pct: Decimal | null
+  }
+}
+
+export interface YieldComparisonRow {
+  cutting_order_id: string
+  order_no: string
+  cut_at: string
+  animal_type: string
+  input_item_code: string
+  input_lot_nos: string[]
+  supplier_names: string[]
+  input_weight_kg: Decimal
+  sellable_kg: Decimal
+  fire_kg: Decimal
+  yield_pct: Decimal
+  fire_pct: Decimal
+  diff_from_avg_pct: Decimal
+}
+
+export interface YieldComparisonReport {
+  items: YieldComparisonRow[]
+  summary: {
+    order_count: number
+    avg_yield_pct: Decimal | null
+    min_yield_pct: Decimal | null
+    max_yield_pct: Decimal | null
+    avg_fire_pct: Decimal | null
+  }
+}
+
+export interface ProductionCostRow {
+  production_order_id: string
+  order_no: string
+  status: ProductionOrderStatus
+  product_code: string
+  product_name: string
+  producer_name: string
+  output_lot_no: string | null
+  received_qty: Decimal | null
+  input_kg_total: Decimal
+  output_kg: Decimal | null
+  yield_input_pct: Decimal | null
+  material_cost: Decimal
+  service_cost: Decimal
+  producer_expense_total: Decimal
+  herstellkosten_total: Decimal
+  herstellkosten_display: Decimal | null
+  overhead_total: Decimal
+  overhead_display: Decimal | null
+  selbstkosten_total: Decimal
+  selbstkosten_display: Decimal | null
+}
+
+export interface ProductionCostsReport {
+  items: ProductionCostRow[]
+  summary: {
+    order_count: number
+    total_received_qty: Decimal
+    total_material_cost: Decimal
+    total_producer_cost: Decimal
+    total_herstellkosten: Decimal
+    total_overhead: Decimal
+    total_selbstkosten: Decimal
+  }
+}
+
+export interface InventoryValuationRow {
+  lot_id: string
+  lot_no: string
+  item_code: string
+  item_name: string
+  item_type: Item['item_type']
+  warehouse_code: string
+  uom: 'kg' | 'adet'
+  qty_on_hand: Decimal
+  unit_cost: Decimal
+  total_value: Decimal
+  expiry_date: string | null
+  status: Lot['status']
+}
+
+export interface InventoryValuationReport {
+  as_of: string | null
+  items: InventoryValuationRow[]
+  summary: {
+    lot_count: number
+    total_value: Decimal
+    by_item_type: { item_type: Item['item_type']; lot_count: number; total_value: Decimal }[]
+  }
 }

@@ -9,12 +9,12 @@ import {
   ApiError, apiGet, apiPost, type CuttingOrder, type CuttingRecipe, type List, type Lot,
 } from '../lib/api'
 import { qty } from '../lib/format'
+import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
 
 const STATUS: Record<CuttingOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
   closed: { label: 'Kapandı', color: 'brand' },
 }
-const METHOD_LABEL: Record<CuttingOrder['allocation_method'], string> = { quantity: 'Miktar (kg)', value: 'Değer (€)' }
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -68,7 +68,7 @@ export default function CuttingOrders() {
                     <Badge color="gold" variant="light" ml="xs">denge tutmuyor</Badge>
                   )}
                 </Table.Td>
-                <Table.Td>{METHOD_LABEL[o.allocation_method]}</Table.Td>
+                <Table.Td>{ALLOCATION_METHOD_LABEL[o.allocation_method]}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

@@ -6,7 +6,7 @@ import { useHotkeys, useLocalStorage } from '@mantine/hooks'
 import {
   IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconFileInvoice,
   IconLayoutDashboard, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMeat, IconMoon, IconRoute, IconScale, IconSearch, IconShoppingCart, IconStack2,
-  IconRecycle, IconSun, IconTruckDelivery,
+  IconRecycle, IconSettings, IconSun, IconTruckDelivery,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState, type MouseEvent } from 'react'
@@ -34,6 +34,7 @@ import Reprocess from './pages/Reprocess'
 import Recalls from './pages/Recalls'
 import SalesOrderDetail from './pages/SalesOrderDetail'
 import SalesOrders from './pages/SalesOrders'
+import Settings from './pages/Settings'
 import StockMovements from './pages/StockMovements'
 import Traceability from './pages/Traceability'
 
@@ -54,6 +55,7 @@ const MENU = [
   { path: '/geri-cagirma', label: 'Geri Çağırma', icon: IconArrowBackUp },
   { path: '/tahminler', label: 'Tahminler', icon: IconChartLine },
   { path: '/uyarilar', label: 'Uyarılar', icon: IconAlertTriangle },
+  { path: '/ayarlar', label: 'Ayarlar', icon: IconSettings },
 ]
 
 function ApiStatus() {
@@ -274,6 +276,7 @@ export default function App() {
             <Route path="/izlenebilirlik" element={<Traceability />} />
             <Route path="/geri-cagirma" element={<Recalls />} />
             <Route path="/geri-cagirma/:id" element={<RecallDetail />} />
+            <Route path="/ayarlar" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>

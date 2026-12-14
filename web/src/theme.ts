@@ -1,5 +1,5 @@
 import {
-  Badge, Button, Card, Checkbox, createTheme, defaultVariantColorsResolver, Modal, NumberInput, Stepper, Table, ThemeIcon, Tooltip,
+  Badge, Button, Card, Checkbox, createTheme, defaultVariantColorsResolver, Modal, NumberInput, Radio, Stepper, Table, ThemeIcon, Tooltip,
   type CSSVariablesResolver, type MantineColorsTuple, type VariantColorsResolver,
 } from '@mantine/core'
 import type { ClipboardEvent } from 'react'
@@ -93,6 +93,7 @@ export const theme = createTheme({
   components: {
     Card: Card.extend({ defaultProps: { radius: 'lg', padding: 'lg' } }),
     Checkbox: Checkbox.extend({ defaultProps: { iconColor: 'var(--mantine-primary-color-contrast)' } }),
+    Radio: Radio.extend({ defaultProps: { iconColor: 'var(--mantine-primary-color-contrast)' } }),
     Stepper: Stepper.extend({ vars: () => ({ root: { '--stepper-icon-color': 'var(--mantine-primary-color-contrast)' } }) }),
     // miw: tablo hücresinde rozet en dar sütun olarak "Krit…" diye kırpılmasın, yazısı kadar yer kaplasın.
     Badge: Badge.extend({ defaultProps: { tt: 'none', fw: 600, radius: 'sm', miw: 'max-content' } }),

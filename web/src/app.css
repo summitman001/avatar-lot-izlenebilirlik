@@ -161,8 +161,12 @@ a:not([class]):hover {
   min-height: 0;
 }
 
+/* Kısa ekranda satırlar 28px'e kadar daralır; yine sığmazsa liste kendi içinde kayar (tema düğmelerinin üstüne taşmaz).
+   Kaydırma çubuğu gizli: dar rayda ikonları kaydırırdı; tekerlek, dokunma ve Tab ile kayar. */
 .app-rail-main {
   flex: 1 1 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .app-rail-foot {
