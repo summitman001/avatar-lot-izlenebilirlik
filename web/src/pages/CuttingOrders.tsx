@@ -3,7 +3,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import {
   ApiError, apiGet, apiPost, type CuttingOrder, type CuttingRecipe, type List, type Lot,
@@ -35,7 +35,10 @@ export default function CuttingOrders() {
   return (
     <>
       <PageHeader eyebrow="Karkası parçalara ayır, maliyeti parçalara dağıt" title="Parçalama"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Parçalama Emri</Button>} />
+        actions={<>
+          <Button component={Link} to="/parcalama/receteler" variant="default">Reçeteler</Button>
+          <Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Parçalama Emri</Button>
+        </>} />
       <Group mb="md">
         <FilterChips value={status} onChange={setStatus} allCount={data?.items.length}
           options={(Object.keys(STATUS) as CuttingOrder['status'][]).map((s) => (

@@ -62,6 +62,7 @@ export default function Products() {
               <Table.Th>Tür</Table.Th>
               <Table.Th>Kesim tipi</Table.Th>
               <Table.Th>Birim</Table.Th>
+              <Table.Th>Lot öneki</Table.Th>
               <Table.Th ta="right">Birim ağırlık (kg)</Table.Th>
               <Table.Th ta="right">Varsayılan satış fiyatı</Table.Th>
               <Table.Th ta="right">Raf ömrü (gün)</Table.Th>
@@ -77,6 +78,7 @@ export default function Products() {
                 <Table.Td>{TYPE_LABEL[it.item_type]}</Table.Td>
                 <Table.Td>{it.cut_type ? CUT_TYPE_LABEL[it.cut_type] : '—'}</Table.Td>
                 <Table.Td>{it.base_uom}</Table.Td>
+                <Table.Td>{it.lot_prefix ?? '—'}{it.lot_tracked === false && <Text span size="xs" c="dimmed"> (takipsiz)</Text>}</Table.Td>
                 {/* Decimal'ler string olarak gösterilir; Number'a çevrilmez. */}
                 <Table.Td ta="right">{num(it.unit_weight_kg)}</Table.Td>
                 <Table.Td ta="right">{unitCost(it.default_sale_price)}</Table.Td>

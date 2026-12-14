@@ -11,7 +11,7 @@ import { NewItemModal } from '../components/NewItemModal'
 import { FilterChips, PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import {
   ApiError, apiGet, apiPost, type CreatePurchaseReceiptRequest, type Item, type List,
-  type PurchaseReceiptListItem, type Supplier, type Warehouse,
+  type LotNoSuggestion, type PurchaseReceiptListItem, type Supplier, type Warehouse,
 } from '../lib/api'
 import { money } from '../lib/format'
 
@@ -101,6 +101,8 @@ export default function Purchases() {
 interface LineForm {
   key: number
   lotNo: string
+  /** lot no sunucunun önerisi mi (kullanıcı yazınca false; ürün değişince öneri temizlenir) */
+  lotSuggested: boolean
   itemId: string | null
   warehouseId: string | null
   qty: number | ''
@@ -109,8 +111,11 @@ interface LineForm {
 }
 
 let nextKey = 1
+
+// "LAMM-2026-0007" -> "LAMM-2026-0008" (hane sayısı korunur).
+const bumpLotNo = (no: string) => no.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(n.length, '0'))
 function emptyLine(): LineForm {
-  return { key: nextKey++, lotNo: '', itemId: null, warehouseId: null, qty: '', unitPrice: '', declaredLineTotal: '' }
+  return { key: nextKey++, lotNo: '', lotSuggested: false, itemId: null, warehouseId: null, qty: '', unitPrice: '', declaredLineTotal: '' }
 }
 
 function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
@@ -169,6 +174,27 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
   const updateLine = (key: number, patch: Partial<LineForm>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
+  // Lot takipli ürün seçilince sıradaki lot no önerilir (sunucu sayaç tüketmez). Elle yazılan no ezilmez.
+  // Aynı fişte aynı no ikinci kez önerilecekse sayı artırılır; lot no kayıtta benzersiz olmalı.
+  const pickItem = async (key: number, itemId: string | null, item = items.data?.items.find((i) => i.id === itemId)) => {
+    setLines((ls) => ls.map((l) => (l.key !== key ? l
+      : l.lotSuggested ? { ...l, itemId, lotNo: '', lotSuggested: false } : { ...l, itemId })))
+    if (!item?.lot_tracked) return
+    let s: LotNoSuggestion
+    try {
+      s = await apiGet<LotNoSuggestion>('/lots/suggest-no', { item_id: item.id })
+    } catch {
+      return // öneri alınamazsa kullanıcı elle yazar; lot no zaten zorunlu alan
+    }
+    setLines((ls) => ls.map((l) => {
+      if (l.key !== key || l.itemId !== item.id || (l.lotNo && !l.lotSuggested)) return l
+      const taken = new Set(ls.filter((x) => x.key !== key).map((x) => x.lotNo))
+      let no = s.lot_no
+      while (taken.has(no) && /\d$/.test(no)) no = bumpLotNo(no)
+      return { ...l, lotNo: no, lotSuggested: true }
+    }))
+  }
+
   return (
     <Modal opened={opened} onClose={() => { reset(); onClose() }} title="Yeni Alış" size={1120}>
       {formError && <Alert color="red" mb="sm">{formError}</Alert>}
@@ -190,7 +216,9 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
       </Group>
 
       <Text fw={500} mb="xs">Satırlar</Text>
-      <Text size="xs" c="dimmed" mb="xs">Miktar, seçilen ürünün biriminde girilir (ürün kaydındaki kg veya adet).</Text>
+      <Text size="xs" c="dimmed" mb="xs">
+        Miktar, seçilen ürünün biriminde girilir (ürün kaydındaki kg veya adet). Lot takipli üründe lot no otomatik önerilir; değiştirebilirsiniz.
+      </Text>
       <Table.ScrollContainer minWidth={980} type="native">
         <Table mb="sm">
           <Table.Thead>
@@ -208,10 +236,10 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
             {lines.map((l) => (
               <Table.Tr key={l.key}>
                 <Table.Td>
-                  <TextInput placeholder="KZ-2026-NNN" value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value })} w={130} />
+                  <TextInput placeholder="Lot no" value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value, lotSuggested: false })} w={150} />
                 </Table.Td>
                 <Table.Td>
-                  <Select placeholder="Ürün" searchable data={itemOptions} value={l.itemId} onChange={(v) => updateLine(l.key, { itemId: v })} w={190}
+                  <Select placeholder="Ürün" searchable data={itemOptions} value={l.itemId} onChange={(v) => pickItem(l.key, v)} w={190}
                     nothingFoundMessage="Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin" />
                   <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>+ Yeni ürün</Button>
                 </Table.Td>
@@ -240,7 +268,7 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
         </Table>
       </Table.ScrollContainer>
       <NewItemModal opened={newItemForLine !== null} onClose={() => setNewItemForLine(null)}
-        onCreated={(it) => { if (newItemForLine !== null) updateLine(newItemForLine, { itemId: it.id }) }} />
+        onCreated={(it) => { if (newItemForLine !== null) pickItem(newItemForLine, it.id, it) }} />
       <Button size="compact-sm" variant="subtle" mb="md" leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, emptyLine()])}>
         Satır Ekle
       </Button>

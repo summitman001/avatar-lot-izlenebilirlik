@@ -216,6 +216,12 @@ a:not([class]):hover {
   outline-offset: -2px;
 }
 
+/* Açık anahtarın topu ray renginin karşıtı: koyu temada ray kemik beyazı olduğundan beyaz top kaybolurdu. */
+.mantine-Switch-input:checked + * > .mantine-Switch-thumb {
+  --switch-thumb-bg: var(--mantine-primary-color-contrast);
+  --switch-thumb-bd: var(--mantine-primary-color-contrast);
+}
+
 .theme-btn[data-active] {
   background: var(--side-hover);
   color: var(--side-text);

@@ -18,6 +18,7 @@ import AnimalIntakes from './pages/AnimalIntakes'
 import AnomalyAlertsPage from './pages/AnomalyAlerts'
 import CuttingOrderDetail from './pages/CuttingOrderDetail'
 import CuttingOrders from './pages/CuttingOrders'
+import CuttingRecipes from './pages/CuttingRecipes'
 import Dashboard from './pages/Dashboard'
 import InvoiceImportDetail from './pages/InvoiceImportDetail'
 import InvoiceImports from './pages/InvoiceImports'
@@ -270,6 +271,7 @@ export default function App() {
             <Route path="/dis-uretim" element={<ProductionOrders />} />
             <Route path="/dis-uretim/:id" element={<ProductionOrderDetail />} />
             <Route path="/parcalama" element={<CuttingOrders />} />
+            <Route path="/parcalama/receteler" element={<CuttingRecipes />} />
             <Route path="/parcalama/:id" element={<CuttingOrderDetail />} />
             <Route path="/satis-sevkiyat" element={<SalesOrders />} />
             <Route path="/satis-sevkiyat/:id" element={<SalesOrderDetail />} />

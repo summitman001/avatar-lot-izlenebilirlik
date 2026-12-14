@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Select, Stack, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, Select, Stack, Switch, TextInput } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { CUT_TYPE_OPTIONS } from '../lib/animalIntake'
@@ -19,7 +19,8 @@ const CATEGORY_OPTIONS = [
 ]
 
 // Yeni ürün her formdan açılabilir; Products sayfasından mevcut ürünün kesim tipi de düzenlenir.
-// Hammadde kategorisi dış üretim maliyetinde kullanıldığı için hammaddede sorulur.
+// Hammadde kategorisi dış üretime sevk edilebilmek için gerekir; hammadde, parça ve yan üründe sorulur (Faz 3).
+const HAS_CATEGORY: Item['item_type'][] = ['raw', 'cut_part', 'by_product']
 export function NewItemModal({ opened, onClose, onCreated, initialName, item }: {
   opened: boolean
   onClose: () => void
@@ -47,6 +48,8 @@ function ItemForm({ opened, item, initialName, onSaved }: {
   const [cutType, setCutType] = useState<CutType | null>(item?.cut_type ?? null)
   const [baseUom, setBaseUom] = useState<Item['base_uom']>(item?.base_uom ?? 'kg')
   const [category, setCategory] = useState<string | null>(item ? item.material_category ?? null : 'meat')
+  const [lotPrefix, setLotPrefix] = useState(item?.lot_prefix ?? '')
+  const [lotTracked, setLotTracked] = useState(item?.lot_tracked ?? true)
 
   useEffect(() => {
     if (!opened) return
@@ -56,6 +59,8 @@ function ItemForm({ opened, item, initialName, onSaved }: {
     setCutType(item?.cut_type ?? null)
     setBaseUom(item?.base_uom ?? 'kg')
     setCategory(item ? item.material_category ?? null : 'meat')
+    setLotPrefix(item?.lot_prefix ?? '')
+    setLotTracked(item?.lot_tracked ?? true)
   }, [opened, item, initialName])
 
   const save = useMutation({
@@ -66,7 +71,9 @@ function ItemForm({ opened, item, initialName, onSaved }: {
         item_type: itemType,
         cut_type: cutType,
         base_uom: baseUom,
-        material_category: itemType === 'raw' ? category : null,
+        material_category: HAS_CATEGORY.includes(itemType) ? category : null,
+        lot_prefix: lotPrefix.trim() || null,
+        lot_tracked: lotTracked,
         unit_weight_kg: item?.unit_weight_kg ?? null,
         default_sale_price: item?.default_sale_price ?? null,
         shelf_life_days: item?.shelf_life_days ?? null,
@@ -100,9 +107,16 @@ function ItemForm({ opened, item, initialName, onSaved }: {
       <Select label="Birim" description="Alış ve stok miktarları bu birimle girilir" allowDeselect={false}
         data={[{ value: 'kg', label: 'kg' }, { value: 'adet', label: 'adet' }]} value={baseUom}
         onChange={(v) => v && setBaseUom(v as Item['base_uom'])} />
-      {itemType === 'raw' && (
-        <Select label="Hammadde kategorisi" allowDeselect={false} data={CATEGORY_OPTIONS} value={category} onChange={(v) => v && setCategory(v)} />
+      {HAS_CATEGORY.includes(itemType) && (
+        <Select label="Hammadde kategorisi" description="Seçilmezse dış üretime hammadde olarak gönderilemez"
+          placeholder="Yok" clearable data={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
       )}
+      <Group align="flex-start" grow>
+        <TextInput label="Lot öneki" description="Boşsa kodun ilk parçası" placeholder="ör. LAMM" maxLength={20}
+          value={lotPrefix} onChange={(e) => setLotPrefix(e.currentTarget.value.toUpperCase())} />
+        <Switch mt={30} label="Lot takipli" description="Mal kabulde lot no önerilir"
+          checked={lotTracked} onChange={(e) => setLotTracked(e.currentTarget.checked)} />
+      </Group>
       <Button disabled={!code.trim() || !name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
         {item ? 'Kaydet' : 'Oluştur'}
       </Button>
