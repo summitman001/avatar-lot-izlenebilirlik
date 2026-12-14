@@ -125,8 +125,9 @@ private val TileShape = RoundedCornerShape(18.dp)
 private val RowShape = RoundedCornerShape(16.dp)
 
 /**
- * Lotlar sekmesinin ilk ekranı: 2x2 özet kartı, senkron kartı ve lot listesini açan buton. Lot ayrıntıları
- * yalnız istenirse ([LotListScreen]) görünür; en acil lot butonun altında tek satırla hatırlatılır.
+ * Lotlar sekmesinin ilk ekranı: 2x2 özet kartı, senkron kartı, lot listesini ve stok haritasını açan butonlar.
+ * Lot ayrıntıları yalnız istenirse ([LotListScreen]) görünür; en acil lot butonların altında tek satırla
+ * hatırlatılır. Parçalama tahminleri lotlardan bağımsızdır, en altta her zaman açılabilir.
  */
 @Composable
 fun LotsScreen(
@@ -134,6 +135,8 @@ fun LotsScreen(
     vm: LotsViewModel = hiltViewModel(),
     sync: SyncUi = SyncUi(),
     onRefresh: () -> Unit = {},
+    onOpenStockMap: () -> Unit = {},
+    onOpenIntakes: () -> Unit = {},
 ) {
     val all by vm.all.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
@@ -150,8 +153,20 @@ fun LotsScreen(
             EmptyState(R.drawable.ic_inventory_2, stringResource(R.string.lots_empty))
         } else {
             OpenListButton(all.size, onOpenList)
+            SecondaryButton(R.drawable.ic_cut_but, R.string.lots_open_stock_map, onOpenStockMap)
             MostUrgentHint(all, today)
         }
+        SecondaryButton(R.drawable.ic_weight, R.string.lots_open_intakes, onOpenIntakes)
+    }
+}
+
+/** Tonlu (ikincil) tam genişlik buton: stok haritası, parçalama tahminleri. */
+@Composable
+private fun SecondaryButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+    BouncyButton(onClick = onClick, tonal = true, modifier = Modifier.fillMaxWidth()) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -515,14 +530,19 @@ private fun LotRow(
     }
 }
 
-/** Baş harfler (marka mavisi) ya da bloke lotta kilit. Görsel süs: ekran okuyucudan gizli. */
+/** Kesim simgesi ya da baş harfler (marka mavisi); bloke lotta kilit. Görsel süs: ekran okuyucudan gizli. */
 @Composable
-private fun LotIcon(lot: LotView) {
+internal fun LotIcon(lot: LotView) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
+    val cutIcon = cutIconRes(lot.cutType)
     if (lot.sellable) {
         Box(Modifier.size(40.dp).background(c.primaryContainer, shape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-            Text(initials(lot.itemName), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = c.primary)
+            if (cutIcon != null) {
+                Icon(painterResource(cutIcon), null, Modifier.size(22.dp), tint = c.primary)
+            } else {
+                Text(initials(lot.itemName), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = c.primary)
+            }
         }
     } else {
         Box(Modifier.size(40.dp).background(c.errorContainer, shape), contentAlignment = Alignment.Center) {
@@ -533,7 +553,7 @@ private fun LotIcon(lot: LotView) {
 
 /** Kritik: kalan gün (turuncu) / SKT geçti (kırmızı); bloke-geri çağrıldı (kırmızı); diğerleri "Aktif" (yeşil). */
 @Composable
-private fun StatusPill(lot: LotView, expiry: Expiry) {
+internal fun StatusPill(lot: LotView, expiry: Expiry) {
     val c = MaterialTheme.colorScheme
     val (text, bg, fg) = when {
         !lot.sellable -> Triple(stringResource(statusLabel(lot.lot.status)), c.errorContainer, c.onErrorContainer)

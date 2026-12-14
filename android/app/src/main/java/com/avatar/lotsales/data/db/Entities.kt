@@ -26,6 +26,8 @@ data class ItemEntity(
     @ColumnInfo(name = "base_uom") val baseUom: String,
     @ColumnInfo(name = "unit_weight_kg") val unitWeightKg: BigDecimal?,
     @ColumnInfo(name = "default_sale_price") val defaultSalePrice: BigDecimal?,
+    /** Kesim tipi (but, kol, ... sucuk, other); kesim parcasi olmayan urunde null. Simge ve stok haritasi icin. */
+    @ColumnInfo(name = "cut_type") val cutType: String? = null,
 )
 
 @Entity(tableName = "customers")

@@ -31,6 +31,8 @@ import java.math.BigDecimal
  *  - ayni op_id ikinci kez gelirse duplicate;
  *  - bloke lot satisi LOT_BLOCKED_AT_SALE, yetersiz bakiye NEGATIVE_STOCK_OFFLINE ile flagged (yine kaydedilir);
  *  - satis/iade lotun depo bakiyesini degistirir ve pull akisina bakiyeli lot upsert'i ekler.
+ * Hayvan girisi fisleri ve tahminleri sabit dosyalardan okunur (fakeapi/animal-intakes.json,
+ * fakeapi/intake-forecasts.json; tahminler ML stub'inin ciktisidir). "error" govdeli tahmin 409 doner (iptal fis).
  * Durum bellekte tutulur, uygulama yeniden baslayinca sifirlanir.
  */
 class FakeApiInterceptor(private val readAsset: (String) -> String) : Interceptor {
@@ -49,10 +51,15 @@ class FakeApiInterceptor(private val readAsset: (String) -> String) : Intercepto
             }.toMutableMap()
         }.toMutableMap()
     }
+    private val intakeForecasts by lazy { AppJson.parseToJsonElement(readAsset("fakeapi/intake-forecasts.json")).jsonObject }
     private val firstStatus = mutableMapOf<String, String>() // op_id -> ilk sonuc (yalniz kaydedilenler)
     private val soldLines = mutableMapOf<String, SoldLine>() // sales_line id -> satis bilgisi
 
     private data class SoldLine(val lotId: String, val warehouseId: String, val qty: BigDecimal, var returned: BigDecimal)
+
+    private companion object {
+        const val NOT_FOUND = """{"error":{"code":"not_found","message":"FakeApi: rota yok"}}"""
+    }
 
     @Synchronized
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -66,13 +73,18 @@ class FakeApiInterceptor(private val readAsset: (String) -> String) : Intercepto
                 200 to pushBody(AppJson.decodeFromString(PushRequest.serializer(), buf.readUtf8()))
             }
             req.method == "GET" && path.endsWith("/health") -> 200 to """{"status":"ok"}"""
-            else -> 404 to """{"error":{"code":"not_found","message":"FakeApi: rota yok"}}"""
+            req.method == "GET" && path.endsWith("/animal-intakes") -> 200 to readAsset("fakeapi/animal-intakes.json")
+            req.method == "GET" && path.endsWith("/forecast") && "/animal-intakes/" in path ->
+                intakeForecasts[path.substringAfter("/animal-intakes/").substringBefore("/")]?.jsonObject
+                    ?.let { (if ("error" in it) 409 else 200) to it.toString() }
+                    ?: (404 to NOT_FOUND)
+            else -> 404 to NOT_FOUND
         }
         return Response.Builder()
             .request(req)
             .protocol(Protocol.HTTP_1_1)
             .code(code)
-            .message(if (code == 200) "OK" else "Not Found")
+            .message(when (code) { 200 -> "OK"; 409 -> "Conflict"; else -> "Not Found" })
             .body(body.toResponseBody("application/json; charset=utf-8".toMediaType()))
             .build()
     }
