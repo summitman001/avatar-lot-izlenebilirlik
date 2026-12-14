@@ -6,11 +6,12 @@ fonksiyonu kullanir.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
 
-from app.intake import OBSERVATION_FIELDS, RatioPredictor
+from app.intake import OBSERVATION_FIELDS, IntakeInput, IntakePredictor, RatioPredictor
 from data import generate_intake
 
 HOLDOUT_SEED = 20261210
@@ -50,3 +51,47 @@ def measure(
         coverage=((low <= truth) & (truth <= high)).mean(axis=0),
         bias=np.abs(mid.mean(axis=0) - truth.mean(axis=0)),
     )
+
+
+def measure_modes(predictor: IntakePredictor, n_test: int = 1000) -> list[tuple[str, str, float, float]]:
+    """(mod, gozlemler, ortalama parca araligi genisligi kg, parca kapsamasi); gecmissiz, tum tedarikciler."""
+    animals = generate_intake.generate(HOLDOUT_SEED, n_test)
+    results = []
+    for mode in ("carcass", "live"):
+        for label, fields in (("biliniyor", OBSERVATION_FIELDS), ("bilmiyorum", ())):
+            widths, covered = [], []
+            for a in animals:
+                body = predictor.predict(
+                    IntakeInput(
+                        mode=mode,
+                        live_weight_kg=Decimal(a["live_kg"]) if mode == "live" else None,
+                        carcass_weight_kg=Decimal(a["carcass_kg"]) if mode == "carcass" else None,
+                        observations={name: a[name] for name in fields},
+                    )
+                )
+                for p in body["parts"]:
+                    low, high, truth = float(p["low"]), float(p["high"]), float(a[f"{p['part']}_kg"])
+                    widths.append(high - low)
+                    covered.append(low <= truth <= high)
+            results.append((mode, label, float(np.mean(widths)), float(np.mean(covered))))
+    return results
+
+
+def main() -> None:
+    """Rapor bolum 9'daki tablolar: python -m train.intake_learning"""
+    predictor = IntakePredictor.load()
+    for supplier in ("S1", "S2"):
+        animals = holdout(supplier)
+        for task in ("cutting", "dressing"):
+            ratio_predictor = getattr(predictor, task)
+            for n in (0, 5, 10, 20):
+                r = measure(ratio_predictor, animals, n, repeats=40, n_test=50)
+                print(f"{supplier} {task} n={n}: ortalama genislik={r.width.mean():.4f} kapsama={r.coverage.mean():.3f}")
+                for name, w, c, b in zip(ratio_predictor.model.targets, r.width, r.coverage, r.bias):
+                    print(f"    {name}: genislik={w:.4f} kapsama={c:.2f} yanlilik={b:.4f}")
+    for mode, label, width, coverage in measure_modes(predictor):
+        print(f"{mode} / gozlemler {label}: ortalama genislik={width:.2f} kg kapsama={coverage:.3f}")
+
+
+if __name__ == "__main__":
+    main()
