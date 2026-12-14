@@ -1,20 +1,26 @@
 """Hayvan girisi parcalama tahmini (/predict/intake).
 
-Sozlesme: docs/hayvan-girisi-gorev-dosyasi.md Bolum 4.5. Bu surum SAHTE (stub) yanittir: sabit
-oranlarla calisir, egitilmis modele ve tedarikci gecmisine bakmaz. Diger ekip uyeleri gercek
-model gelene kadar bu yanita gore gelistirir; gercek modelde sayilar degisir, sekil degismez.
+Sozlesme: docs/hayvan-girisi-gorev-dosyasi.md Bolum 4.5; hesap: Bolum 6.1 adim 4-8.
 
-Tum degerler Decimal ile hesaplanir; disariya kg 3, oran 4 ondalikli string verilir.
+Oranlar float ile hesaplanir; karkas ve parca kg degerleri Decimal'dir. Disariya kg 3, oran
+4 ondalikli string verilir.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from itertools import product
+
+import numpy as np
+import pandas as pd
 
 from oracle.decimal_utils import dstr, qty3, ratio4
 from oracle.rounding import distribute
 
+from . import model_store
+from .conformal import finite_sample_quantile
 from .datasets import CUTTING_PARTS
+from .models.intake_ridge import OBSERVATION_VALUES, DressingRidge, IntakeCuttingRidge
 
 # Parca sirasi sozlesmede sabittir ve mevcut parcalama gorevindekiyle aynidir.
 INTAKE_PARTS: tuple[str, ...] = tuple(CUTTING_PARTS)
@@ -25,26 +31,12 @@ OBSERVATION_FIELDS: tuple[str, ...] = ("sex", "age_class", "fat_class")
 INTAKE_COVERAGE = Decimal("0.80")
 MAX_HISTORY = 50
 
+# Tedarikci gecmisinden ogrenme: n kayitta duzeltmenin n/(n+k) kadari uygulanir; tedarikcinin
+# kendi hatasi ancak yeterli kayit olunca kullanilir.
+LEARNING_K = 5
+OWN_ERROR_MIN_HISTORY = 10
+
 SYNTHETIC_WARNING = "Model sentetik veriyle eğitildi; aralıklar gerçek kesimlerle daralacak."
-
-STUB_MODEL_NAME = "intake_stub"
-STUB_MODEL_VERSION = "0.1.0"
-
-# Stub parca oranlari (toplami 1).
-BASE_RATIO: dict[str, Decimal] = {
-    "but": Decimal("0.31"),
-    "kol": Decimal("0.17"),
-    "sirt": Decimal("0.105"),
-    "kaburga": Decimal("0.12"),
-    "gerdan": Decimal("0.085"),
-    "kiyma": Decimal("0.10"),
-    "fire": Decimal("0.11"),
-}
-
-# Stub randiman araligi (canli mod) ve parca araligi carpanlari.
-STUB_DRESSING = (Decimal("0.46"), Decimal("0.48"), Decimal("0.50"))
-STUB_PART_LOW = Decimal("0.94")
-STUB_PART_HIGH = Decimal("1.06")
 
 
 @dataclass(frozen=True)
@@ -53,60 +45,150 @@ class IntakeInput:
     live_weight_kg: Decimal | None
     carcass_weight_kg: Decimal | None  # soguk esdegeri; donusturmeyi backend yapar
     observations: dict[str, str | None] = field(default_factory=dict)
-    cutting_history_count: int = 0
-    dressing_history_count: int = 0
+    cutting_history: list[tuple[Decimal, dict[str, Decimal]]] = field(default_factory=list)  # (karkas, parcalar)
+    dressing_history: list[tuple[Decimal, Decimal]] = field(default_factory=list)  # (canli, karkas)
 
 
-def _range(low: Decimal, mid: Decimal, high: Decimal, fmt) -> dict[str, str]:
-    return {"low": dstr(fmt(low)), "mid": dstr(fmt(mid)), "high": dstr(fmt(high))}
+@dataclass(frozen=True)
+class RatioRange:
+    """Hedef basina oran araligi (parcalar icin 7, randiman icin 1 eleman)."""
+
+    low: np.ndarray
+    mid: np.ndarray
+    high: np.ndarray
 
 
-def _parts(carcass_low: Decimal, carcass_mid: Decimal, carcass_high: Decimal) -> list[dict[str, str]]:
-    # Ortalar toplami tam olarak carcass_mid olur; yuvarlama artigi en buyuk parcaya (but) eklenir.
-    mids = distribute(carcass_mid, [BASE_RATIO[p] for p in INTAKE_PARTS], 3)
-    out = []
-    for p, mid in zip(INTAKE_PARTS, mids):
-        low = qty3(BASE_RATIO[p] * carcass_low * STUB_PART_LOW)
-        high = qty3(BASE_RATIO[p] * carcass_high * STUB_PART_HIGH)
-        # Cok kucuk karkaslarda yuvarlama artigi ortayi sinirin disina itebilir; low <= mid <= high korunur.
-        out.append({"part": p, "low": dstr(min(low, mid)), "mid": dstr(mid), "high": dstr(max(high, mid))})
-    return out
+def _combinations(
+    observations: dict[str, str | None], frequencies: dict[str, dict[str, float]]
+) -> tuple[list[dict[str, str]], np.ndarray]:
+    """Bilinen alanlar sabit, bos alanlarin tum degerleri; agirlik = marjinal frekanslarin carpimi."""
+    options = []
+    for name, values in OBSERVATION_VALUES.items():
+        known = observations.get(name)
+        options.append([(known, 1.0)] if known is not None else [(v, frequencies[name][v]) for v in values])
+    combos = list(product(*options))
+    rows = [dict(zip(OBSERVATION_VALUES, (value for value, _ in combo))) for combo in combos]
+    return rows, np.array([np.prod([weight for _, weight in combo]) for combo in combos])
 
 
-def predict_stub(inp: IntakeInput) -> dict[str, object]:
-    """Sozlesme Bolum 4.5'teki stub davranisi."""
-    if inp.mode == "carcass":
-        if inp.carcass_weight_kg is None:
-            raise ValueError("carcass modunda carcass_weight_kg zorunlu")
-        c = qty3(inp.carcass_weight_kg)
-        carcass_low = carcass_mid = carcass_high = c
-        carcass = {**_range(c, c, c, qty3), "source": "given"}
-        dressing = None
-    elif inp.mode == "live":
+class RatioPredictor:
+    """Bir oran modelini "Bilmiyorum" destegi, tedarikci gecmisi ve aralikla sarar."""
+
+    def __init__(self, model, quantiles: dict[str, float], sums_to_one: bool) -> None:
+        self.model = model
+        self.quantiles = np.array([quantiles[name] for name in model.targets])
+        self.sums_to_one = sums_to_one
+
+    def _ratios(self, weights: list[float], rows: list[dict[str, str]]) -> np.ndarray:
+        """(agirlik, kombinasyon, hedef) boyutlu model ortalari."""
+        df = pd.DataFrame([{self.model.weight_column: w, **row} for w in weights for row in rows])
+        return self.model.predict_ratios(df).reshape(len(weights), len(rows), len(self.model.targets))
+
+    def _learn(self, history: list[tuple[float, np.ndarray]]) -> tuple[np.ndarray, np.ndarray]:
+        """Gecmisten orta duzeltmesi ve aralik yari genisligi."""
+        n = len(history)
+        if n == 0:
+            return np.zeros_like(self.quantiles), self.quantiles
+        # Gecmis kayitlarinda gozlem alani yoktur: hepsi "Bilmiyorum" kabul edilir.
+        rows, weights = _combinations({}, self.model.frequencies)
+        predicted = np.einsum("c,nck->nk", weights, self._ratios([w for w, _ in history], rows))
+        residuals = np.array([actual for _, actual in history]) - predicted
+        shift = residuals.mean(axis=0) * n / (n + LEARNING_K)
+        if n < OWN_ERROR_MIN_HISTORY:
+            return shift, self.quantiles
+        own = np.array([finite_sample_quantile(np.abs(column), INTAKE_COVERAGE) for column in (residuals - shift).T])
+        return shift, np.minimum(self.quantiles, np.maximum(0.5 * self.quantiles, own))
+
+    def predict(
+        self, weight: float, observations: dict[str, str | None], history: list[tuple[float, np.ndarray]]
+    ) -> RatioRange:
+        rows, weights = _combinations(observations, self.model.frequencies)
+        shift, half_width = self._learn(history)
+        ratios = self._ratios([weight], rows)[0] + shift
+        mid = np.clip(weights @ ratios, 0.0, 1.0)
+        # Normalizasyon orta ve sinirlara ayni olcekle uygulanir; yoksa orta, araligin disina kayabilir.
+        scale = 1.0 / mid.sum() if self.sums_to_one else 1.0
+        mid = mid * scale
+        low = np.clip(ratios.min(axis=0) * scale - half_width, 0.0, 1.0)
+        high = np.clip(ratios.max(axis=0) * scale + half_width, 0.0, 1.0)
+        return RatioRange(low=np.minimum(low, mid), mid=mid, high=np.maximum(high, mid))
+
+
+def _dec(x: float) -> Decimal:
+    return Decimal(repr(float(x)))
+
+
+def _range(values: tuple[Decimal, Decimal, Decimal]) -> dict[str, str]:
+    return dict(zip(("low", "mid", "high"), map(dstr, values)))
+
+
+class IntakePredictor:
+    def __init__(self, cutting: RatioPredictor, dressing: RatioPredictor) -> None:
+        self.cutting = cutting
+        self.dressing = dressing
+
+    @classmethod
+    def load(cls) -> "IntakePredictor":
+        """Commitlenmis modeller ve metadata.json'daki kantiller (python -m train.train_intake)."""
+        metadata = model_store.load_metadata()
+
+        def predictor(info, sums_to_one: bool) -> RatioPredictor:
+            model = model_store.load(info.task, info.name)
+            entry = metadata.get(f"{info.task}__{info.name}")
+            if model is None or entry is None:
+                raise RuntimeError(f"egitilmis model yok: {info.task}/{info.name} (python -m train.train_intake)")
+            return RatioPredictor(model, entry["residual_quantiles"], sums_to_one)
+
+        return cls(predictor(IntakeCuttingRidge.info, True), predictor(DressingRidge.info, False))
+
+    def _carcass(self, inp: IntakeInput) -> tuple[tuple[Decimal, Decimal, Decimal], dict[str, str] | None]:
+        """Karkas low/mid/high ve canli modda randiman araligi."""
+        if inp.mode == "carcass":
+            if inp.carcass_weight_kg is None:
+                raise ValueError("carcass modunda carcass_weight_kg zorunlu")
+            carcass = qty3(inp.carcass_weight_kg)
+            return (carcass, carcass, carcass), None
+        if inp.mode != "live":
+            raise ValueError(f"bilinmeyen mod: {inp.mode!r}")
         if inp.live_weight_kg is None:
             raise ValueError("live modunda live_weight_kg zorunlu")
-        live = inp.live_weight_kg
-        d_low, d_mid, d_high = STUB_DRESSING
-        carcass_low, carcass_mid, carcass_high = qty3(live * d_low), qty3(live * d_mid), qty3(live * d_high)
-        carcass = {**_range(carcass_low, carcass_mid, carcass_high, qty3), "source": "predicted"}
-        dressing = _range(d_low, d_mid, d_high, ratio4)
-    else:
-        raise ValueError(f"bilinmeyen mod: {inp.mode!r}")
+        history = [(float(live), np.array([float(carcass / live)])) for live, carcass in inp.dressing_history]
+        r = self.dressing.predict(float(inp.live_weight_kg), inp.observations, history)
+        # Karkas, yanitta gosterilen (yuvarlanmis) randimanla hesaplanir: ekrandaki sayilar birbirini tutar.
+        dressing = tuple(ratio4(_dec(v[0])) for v in (r.low, r.mid, r.high))
+        return tuple(qty3(inp.live_weight_kg * d) for d in dressing), _range(dressing)
 
-    return {
-        "model": {
-            "name": STUB_MODEL_NAME,
-            "version": STUB_MODEL_VERSION,
-            "coverage": dstr(INTAKE_COVERAGE),
-            "synthetic": True,
-        },
-        "carcass": carcass,
-        "dressing_ratio": dressing,
-        "parts": _parts(carcass_low, carcass_mid, carcass_high),
-        "unknown_fields": [f for f in OBSERVATION_FIELDS if inp.observations.get(f) is None],
-        "supplier_history_used": {
-            "cutting": inp.cutting_history_count,
-            "dressing": inp.dressing_history_count,
-        },
-        "warnings": [SYNTHETIC_WARNING],
-    }
+    def predict(self, inp: IntakeInput) -> dict[str, object]:
+        (carcass_low, carcass_mid, carcass_high), dressing = self._carcass(inp)
+        history = [
+            (float(carcass), np.array([float(parts[p] / carcass) for p in INTAKE_PARTS]))
+            for carcass, parts in inp.cutting_history
+        ]
+        r = self.cutting.predict(float(carcass_mid), inp.observations, history)
+
+        # Ortalar toplami tam olarak carcass_mid olur; yuvarlama artigi en buyuk parcaya eklenir.
+        mids = distribute(carcass_mid, [_dec(v) for v in r.mid], 3)
+        parts = []
+        for i, part in enumerate(INTAKE_PARTS):
+            low, high = qty3(_dec(r.low[i]) * carcass_low), qty3(_dec(r.high[i]) * carcass_high)
+            # Cok kucuk karkaslarda yuvarlama artigi ortayi sinirin disina itebilir.
+            parts.append({"part": part, **_range((min(low, mids[i]), mids[i], max(high, mids[i])))})
+
+        info = IntakeCuttingRidge.info
+        return {
+            "model": {
+                "name": info.name,
+                "version": info.version,
+                "coverage": dstr(INTAKE_COVERAGE),
+                "synthetic": True,
+            },
+            "carcass": {
+                **_range((carcass_low, carcass_mid, carcass_high)),
+                "source": "given" if inp.mode == "carcass" else "predicted",
+            },
+            "dressing_ratio": dressing,
+            "parts": parts,
+            "unknown_fields": [f for f in OBSERVATION_FIELDS if inp.observations.get(f) is None],
+            "supplier_history_used": {"cutting": len(inp.cutting_history), "dressing": len(inp.dressing_history)},
+            "warnings": [SYNTHETIC_WARNING],
+        }

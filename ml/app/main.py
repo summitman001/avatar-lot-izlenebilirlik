@@ -25,6 +25,7 @@ from .service import ModelService, frame
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.service = ModelService().bootstrap()
+    app.state.intake = intake.IntakePredictor.load()
     yield
 
 
@@ -153,7 +154,7 @@ def predict_cutting(req: CuttingRequest, request: Request) -> CuttingResponse:
 # ---------------------------------------------------------------------------
 # Hayvan girisi parcalama tahmini (sozlesme: docs/hayvan-girisi-gorev-dosyasi.md Bolum 4.5).
 # Durumsuzdur: tedarikci gecmisi istekte gelir. Karkas degerleri soguk esdegeridir.
-# Su an stub yanit verir; model yuklenmesine (ModelService) DAYANMAZ.
+# Modelleri ModelService'ten ayridir (intake.IntakePredictor) ve /models listesinde yer almaz.
 # ---------------------------------------------------------------------------
 
 PositiveKg = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=3)]
@@ -245,15 +246,18 @@ class IntakeResponse(BaseModel):
 
 
 @app.post("/predict/intake", response_model=IntakeResponse)
-def predict_intake(req: IntakeRequest) -> IntakeResponse:
-    result = intake.predict_stub(
+def predict_intake(req: IntakeRequest, request: Request) -> IntakeResponse:
+    predictor = getattr(request.app.state, "intake", None)
+    if predictor is None:
+        raise HTTPException(status_code=503, detail="modeller yuklenmedi")
+    result = predictor.predict(
         intake.IntakeInput(
             mode=req.mode,
-            live_weight_kg=req.live_weight_kg if req.mode == "live" else None,
+            live_weight_kg=req.live_weight_kg,
             carcass_weight_kg=req.carcass_weight_kg,
             observations={f: getattr(req, f) for f in intake.OBSERVATION_FIELDS},
-            cutting_history_count=len(req.supplier_cutting_history),
-            dressing_history_count=len(req.supplier_dressing_history),
+            cutting_history=[(h.carcass_kg, h.parts.model_dump()) for h in req.supplier_cutting_history],
+            dressing_history=[(h.live_kg, h.carcass_kg) for h in req.supplier_dressing_history],
         )
     )
     return IntakeResponse.model_validate(result)
