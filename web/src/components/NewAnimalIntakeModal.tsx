@@ -10,7 +10,7 @@ import fatSvg from '../assets/fat/fat.svg?raw'
 import leanSvg from '../assets/fat/lean.svg?raw'
 import mediumSvg from '../assets/fat/medium.svg?raw'
 import {
-  AGE_CLASS_LABEL, CARCASS_STATE_LABEL, INTAKE_MODE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL,
+  AGE_CLASS_LABEL, CARCASS_STATE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL,
   computeIntakePreview, localDateTimeToUtcIso, toLocalDateTimeInput,
 } from '../lib/animalIntake'
 import {
@@ -73,6 +73,7 @@ function AnimalIntakeForm({
   const narrow = useMediaQuery('(max-width: 48em)')
   const isEdit = !!intake
 
+  // Hayvan hep kesilmiş (karkas) alınır; canlı alanlar yalnızca API ile açılmış canlı fişi düzenlerken görünür.
   const [mode, setMode] = useState<AnimalIntakeMode>('carcass')
   const [supplierId, setSupplierId] = useState<string | null>(null)
   const [invoiceNo, setInvoiceNo] = useState('')
@@ -242,17 +243,6 @@ function AnimalIntakeForm({
   return (
     <Stack gap="sm">
       {formError && <Alert color="red">{formError}</Alert>}
-
-      <SegmentedControl
-        fullWidth
-        disabled={isEdit}
-        value={mode}
-        onChange={(v) => setMode(v as AnimalIntakeMode)}
-        data={[
-          { value: 'carcass', label: INTAKE_MODE_LABEL.carcass },
-          { value: 'live', label: INTAKE_MODE_LABEL.live },
-        ]}
-      />
 
       {isEdit && !canEditBase && (
         <Text size="xs" c="dimmed">
