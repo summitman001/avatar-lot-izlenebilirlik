@@ -5,7 +5,7 @@ import {
 import { useHotkeys, useLocalStorage } from '@mantine/hooks'
 import {
   IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconFileInvoice,
-  IconLayoutDashboard, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMeat, IconMoon, IconRoute, IconSearch, IconShoppingCart, IconStack2,
+  IconLayoutDashboard, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMeat, IconMoon, IconRoute, IconScale, IconSearch, IconShoppingCart, IconStack2,
   IconRecycle, IconSun, IconTruckDelivery,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -13,6 +13,8 @@ import { useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink as RouterLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { API_URL, apiGet, type AnomalyAlertSummary } from './lib/api'
+import AnimalIntakeDetail from './pages/AnimalIntakeDetail'
+import AnimalIntakes from './pages/AnimalIntakes'
 import AnomalyAlertsPage from './pages/AnomalyAlerts'
 import CuttingOrderDetail from './pages/CuttingOrderDetail'
 import CuttingOrders from './pages/CuttingOrders'
@@ -42,6 +44,7 @@ const MENU = [
   { path: '/lotlar', label: 'Lotlar', icon: IconStack2 },
   { path: '/stok-hareketleri', label: 'Stok Hareketleri', icon: IconArrowsExchange },
   { path: '/alislar', label: 'Alışlar', icon: IconTruckDelivery },
+  { path: '/hayvan-girisi', label: 'Hayvan Girişi', icon: IconScale },
   { path: '/fatura-okuma', label: 'Fatura Okuma', icon: IconFileInvoice },
   { path: '/dis-uretim', label: 'Dış Üretim', icon: IconBuildingFactory2 },
   { path: '/parcalama', label: 'Parçalama', icon: IconMeat },
@@ -257,6 +260,8 @@ export default function App() {
             <Route path="/yeniden-isleme" element={<Reprocess />} />
             <Route path="/alislar" element={<Purchases />} />
             <Route path="/alislar/:id" element={<PurchaseReceiptDetail />} />
+            <Route path="/hayvan-girisi" element={<AnimalIntakes />} />
+            <Route path="/hayvan-girisi/:id" element={<AnimalIntakeDetail />} />
             <Route path="/fatura-okuma" element={<InvoiceImports />} />
             <Route path="/fatura-okuma/:id" element={<InvoiceImportDetail />} />
             <Route path="/tahminler" element={<Predictions />} />

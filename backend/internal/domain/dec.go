@@ -19,16 +19,28 @@ type Qty struct{ decimal.Decimal }
 // Amount: tutar ve birim maliyet, DECIMAL(14,4). JSON'da her zaman 4 ondalikli string ("18.1588").
 type Amount struct{ decimal.Decimal }
 
+// Money: kurus hassasiyetli tutar, DECIMAL(14,2). JSON'da her zaman 2 ondalikli string ("287.50").
+type Money struct{ decimal.Decimal }
+
 const (
 	QtyScale    = 3
 	AmountScale = 4
+	MoneyScale  = 2
 )
 
 func NewQty(d decimal.Decimal) Qty       { return Qty{d} }
 func NewAmount(d decimal.Decimal) Amount { return Amount{d} }
+func NewMoney(d decimal.Decimal) Money   { return Money{d} }
 
 func (q Qty) MarshalJSON() ([]byte, error)    { return json.Marshal(q.StringFixed(QtyScale)) }
 func (a Amount) MarshalJSON() ([]byte, error) { return json.Marshal(a.StringFixed(AmountScale)) }
+func (m Money) MarshalJSON() ([]byte, error)  { return json.Marshal(m.StringFixed(MoneyScale)) }
+
+func (m *Money) UnmarshalJSON(b []byte) error {
+	d, err := decodeDecimal(b, MoneyScale)
+	m.Decimal = d
+	return err
+}
 
 func (q *Qty) UnmarshalJSON(b []byte) error {
 	d, err := decodeDecimal(b, QtyScale)

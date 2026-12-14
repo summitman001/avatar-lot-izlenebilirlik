@@ -104,6 +104,82 @@ func (c *Client) PredictCutting(ctx context.Context, in CuttingPredictionInput) 
 	return &out, nil
 }
 
+// IntakePredictionInput POST /predict/intake istegi (docs/hayvan-girisi-gorev-dosyasi.md, Bolum 4.5).
+// Karkas degerleri soguk esdegeridir; bos gozlem alanlari null gider ("Bilmiyorum").
+type IntakePredictionInput struct {
+	Species                 string                  `json:"species"`
+	Mode                    string                  `json:"mode"` // live | carcass
+	LiveWeightKg            *string                 `json:"live_weight_kg"`
+	CarcassWeightKg         *string                 `json:"carcass_weight_kg"`
+	Sex                     *string                 `json:"sex"`
+	AgeClass                *string                 `json:"age_class"`
+	FatClass                *string                 `json:"fat_class"`
+	SupplierCuttingHistory  []IntakeCuttingHistory  `json:"supplier_cutting_history"`
+	SupplierDressingHistory []IntakeDressingHistory `json:"supplier_dressing_history"`
+}
+
+// IntakeCuttingHistory tedarikcinin kapanmis bir parcalama emri: girdi karkasi ve parca basina fiili kg.
+type IntakeCuttingHistory struct {
+	CarcassKg string            `json:"carcass_kg"`
+	Parts     map[string]string `json:"parts"`
+}
+
+// IntakeDressingHistory tedarikcinin kesilmis bir canli fisi: canli ve (soguk esdegeri) karkas kg.
+type IntakeDressingHistory struct {
+	LiveKg    string `json:"live_kg"`
+	CarcassKg string `json:"carcass_kg"`
+}
+
+type IntakeRange struct {
+	Low  string `json:"low"`
+	Mid  string `json:"mid"`
+	High string `json:"high"`
+}
+
+type IntakeCarcass struct {
+	IntakeRange
+	Source string `json:"source"` // given | predicted
+}
+
+type IntakePartRange struct {
+	Part string `json:"part"`
+	IntakeRange
+}
+
+type IntakeModelInfo struct {
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Coverage  string `json:"coverage"`
+	Synthetic bool   `json:"synthetic"`
+}
+
+// IntakePrediction POST /predict/intake yaniti.
+type IntakePrediction struct {
+	Model               IntakeModelInfo   `json:"model"`
+	Carcass             IntakeCarcass     `json:"carcass"`
+	DressingRatio       *IntakeRange      `json:"dressing_ratio"`
+	Parts               []IntakePartRange `json:"parts"`
+	UnknownFields       []string          `json:"unknown_fields"`
+	SupplierHistoryUsed map[string]int    `json:"supplier_history_used"`
+	Warnings            []string          `json:"warnings"`
+}
+
+// PredictIntake POST /predict/intake cagirir: hayvan giris fisinden karkas (canlida) ve parca
+// araliklarini doner. Cagiran taraf (repo/animal_intake.go) hata durumunda 503 doner.
+func (c *Client) PredictIntake(ctx context.Context, in IntakePredictionInput) (*IntakePrediction, error) {
+	if in.SupplierCuttingHistory == nil {
+		in.SupplierCuttingHistory = []IntakeCuttingHistory{}
+	}
+	if in.SupplierDressingHistory == nil {
+		in.SupplierDressingHistory = []IntakeDressingHistory{}
+	}
+	var out IntakePrediction
+	if err := c.post(ctx, "/predict/intake", in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // DetectAnomalyInput ml/app/anomaly.py AnomalyRequest ile ayni alanlar. Tum alanlar opsiyoneldir;
 // hangileri doluysa o kural calisir (bkz. docs/anomaly-integration.md). Decimal-guvenli: hepsi string.
 type DetectAnomalyInput struct {

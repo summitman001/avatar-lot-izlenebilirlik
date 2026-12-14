@@ -1,0 +1,473 @@
+import {
+  Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Modal, NumberInput,
+  SegmentedControl, Select, SimpleGrid, Stack, Table, Text, TextInput,
+} from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
+import { IconPrinter } from '@tabler/icons-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { IntakeForecast } from '../components/IntakeForecast'
+import { NewAnimalIntakeModal } from '../components/NewAnimalIntakeModal'
+import { PageHeader } from '../components/Page'
+import {
+  AGE_CLASS_LABEL, CARCASS_STATE_LABEL, FAT_CLASS_LABEL, INTAKE_MODE_LABEL, INTAKE_STATUS,
+  PRICE_BASIS_LABEL, SEX_LABEL, SPECIES_LABEL, localDateTimeToUtcIso, toLocalDateTimeInput,
+} from '../lib/animalIntake'
+import {
+  ApiError, apiGet, apiPost,
+  type AnimalIntake, type CarcassState, type CuttingOrder, type List, type Warehouse,
+} from '../lib/api'
+import { money, qty, unitCost } from '../lib/format'
+
+function errMsg(e: unknown): string {
+  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+}
+
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed">{label}</Text>
+      <Text fw={600}>{value}</Text>
+    </div>
+  )
+}
+
+export default function AnimalIntakeDetail() {
+  const { id = '' } = useParams()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+
+  const [editOpened, editHandlers] = useDisclosure(false)
+  const [receiveOpened, receiveHandlers] = useDisclosure(false)
+  const [slaughterOpened, slaughterHandlers] = useDisclosure(false)
+  const [cancelOpened, cancelHandlers] = useDisclosure(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const intakeQuery = useQuery({
+    queryKey: ['animal-intake', id],
+    queryFn: () => apiGet<AnimalIntake>(`/animal-intakes/${id}`),
+  })
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['animal-intake', id] })
+    qc.invalidateQueries({ queryKey: ['animal-intake-forecast', id] })
+    qc.invalidateQueries({ queryKey: ['animal-intakes'] })
+  }
+
+  const receiveLive = useMutation({
+    mutationFn: () => apiPost<AnimalIntake>(`/animal-intakes/${id}/receive`, {}),
+    onSuccess: () => { setActionError(null); invalidate() },
+    onError: (e) => setActionError(errMsg(e)),
+  })
+
+  const createCuttingOrder = useMutation({
+    mutationFn: () => apiPost<CuttingOrder>(`/animal-intakes/${id}/cutting-order`, {}),
+    onSuccess: (order) => {
+      invalidate()
+      navigate(`/parcalama/${order.id}`)
+    },
+    onError: (e) => setActionError(errMsg(e)),
+  })
+
+  if (intakeQuery.isLoading) return <Loader />
+  if (intakeQuery.error) return <Alert color="red">{errMsg(intakeQuery.error)}</Alert>
+  const a = intakeQuery.data!
+
+  const canEdit = a.status !== 'cancelled'
+  const canReceive = a.status === 'draft'
+  const canSlaughter = a.mode === 'live' && a.status === 'received'
+  const canCancel = a.status === 'draft' || (a.mode === 'live' && a.status === 'received')
+  const canCreateCutting = a.lot_id != null && a.cutting_order_id == null
+
+  const purchaseFormula = a.price_basis === 'per_head'
+    ? `1 baş × ${unitCost(a.unit_price)}`
+    : `${qty(a.mode === 'live' ? a.live_weight_kg : a.carcass_weight_kg, 'kg')} × ${unitCost(a.unit_price)}`
+
+  return (
+    <Stack>
+      <div className="no-print">
+        <PageHeader
+          mb="xs"
+          title={a.intake_no}
+          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Girişi</Anchor> · {SPECIES_LABEL[a.species]} — {a.supplier_name}</>}
+          badges={(
+            <>
+              <Badge color="gray" variant="light">
+                {INTAKE_MODE_LABEL[a.mode]}
+              </Badge>
+              <Badge color={INTAKE_STATUS[a.status].color} variant="light">
+                {INTAKE_STATUS[a.status].label}
+              </Badge>
+            </>
+          )}
+          actions={(
+            <>
+              <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
+                Yazdır
+              </Button>
+              {canEdit && (
+                <Button variant="light" onClick={editHandlers.open}>Düzenle</Button>
+              )}
+              {canReceive && (
+                <Button
+                  loading={receiveLive.isPending}
+                  onClick={() => (a.mode === 'carcass' ? receiveHandlers.open() : receiveLive.mutate())}
+                >
+                  Teslim al
+                </Button>
+              )}
+              {canSlaughter && (
+                <Button onClick={slaughterHandlers.open}>Kesimi kaydet</Button>
+              )}
+              {canCancel && (
+                <Button variant="light" color="red" onClick={cancelHandlers.open}>İptal</Button>
+              )}
+              {canCreateCutting && (
+                <Button loading={createCuttingOrder.isPending} onClick={() => createCuttingOrder.mutate()}>
+                  Parçalama emri oluştur
+                </Button>
+              )}
+              {a.cutting_order_id && (
+                <Button component={Link} to={`/parcalama/${a.cutting_order_id}`} variant="light">
+                  Parçalama emrini aç ({a.cutting_order_no})
+                </Button>
+              )}
+            </>
+          )}
+        />
+      </div>
+
+      {actionError && (
+        <Alert color="red" className="no-print" withCloseButton onClose={() => setActionError(null)}>
+          {actionError}
+        </Alert>
+      )}
+
+      <Card withBorder className="intake-print-card">
+        <Group justify="space-between" align="flex-start" mb="md">
+          <div>
+            <Text size="xs" c="dimmed">HAYVAN GİRİŞ FİŞİ</Text>
+            <Text fz={22} fw={700}>{a.intake_no}</Text>
+          </div>
+          <Group gap="xs">
+            <Badge variant="outline">{SPECIES_LABEL[a.species]}</Badge>
+            <Badge color="gray" variant="light">
+              {INTAKE_MODE_LABEL[a.mode]}
+            </Badge>
+            <Badge color={INTAKE_STATUS[a.status].color} variant="light">
+              {INTAKE_STATUS[a.status].label}
+            </Badge>
+          </Group>
+        </Group>
+
+        <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
+          <Stat label="Tedarikçi" value={a.supplier_name} />
+          <Stat label="Fatura No" value={a.invoice_no ?? '—'} />
+          <Stat label="Tartım tarihi" value={new Date(a.weighed_at).toLocaleString('tr-TR')} />
+          <Stat
+            label="Kesim tarihi"
+            value={a.slaughtered_at ? new Date(a.slaughtered_at).toLocaleString('tr-TR') : '—'}
+          />
+          {a.mode === 'live' && (
+            <Stat label="Canlı ağırlık" value={qty(a.live_weight_kg, 'kg')} />
+          )}
+          <Stat
+            label="Karkas ağırlığı"
+            value={a.carcass_weight_kg
+              ? `${qty(a.carcass_weight_kg, 'kg')}${a.carcass_state ? ` (${CARCASS_STATE_LABEL[a.carcass_state]})` : ''}`
+              : '—'}
+          />
+          <Stat label="Fiyat esası" value={PRICE_BASIS_LABEL[a.price_basis]} />
+          <Stat
+            label="Birim fiyat"
+            value={`${unitCost(a.unit_price)} ${a.price_basis === 'per_head' ? '/ baş' : '/ kg'}`}
+          />
+        </SimpleGrid>
+
+        <Divider label="Maliyet Dökümü" labelPosition="left" mb="sm" />
+
+        <Table withTableBorder mb="md">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Kalem</Table.Th>
+              <Table.Th>Hesap</Table.Th>
+              <Table.Th ta="right">Tutar</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            <Table.Tr>
+              <Table.Td>Alış</Table.Td>
+              <Table.Td>{purchaseFormula}</Table.Td>
+              <Table.Td ta="right">{money(a.total_price)}</Table.Td>
+            </Table.Tr>
+            <Table.Tr>
+              <Table.Td>Nakliye</Table.Td>
+              <Table.Td>—</Table.Td>
+              <Table.Td ta="right">{a.transport_cost != null ? money(a.transport_cost) : '—'}</Table.Td>
+            </Table.Tr>
+            {(a.mode === 'live' || a.slaughter_cost != null) && (
+              <Table.Tr>
+                <Table.Td>Kesimhane</Table.Td>
+                <Table.Td>—</Table.Td>
+                <Table.Td ta="right">{a.slaughter_cost != null ? money(a.slaughter_cost) : '—'}</Table.Td>
+              </Table.Tr>
+            )}
+            <Table.Tr>
+              <Table.Td fw={700} colSpan={2}>Toplam maliyet</Table.Td>
+              <Table.Td ta="right" fw={700}>{money(a.total_cost)}</Table.Td>
+            </Table.Tr>
+          </Table.Tbody>
+        </Table>
+
+        <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
+          <Stat label="Cinsiyet" value={a.sex ? SEX_LABEL[a.sex] : '—'} />
+          <Stat label="Yaş sınıfı" value={a.age_class ? AGE_CLASS_LABEL[a.age_class] : '—'} />
+          <Stat label="Yağlılık" value={a.fat_class ? FAT_CLASS_LABEL[a.fat_class] : '—'} />
+          <Stat label="Not" value={a.note ?? '—'} />
+        </SimpleGrid>
+
+        {(a.lot_id || a.purchase_receipt_id || a.cutting_order_id) && (
+          <>
+            <Divider label="Bağlantılar" labelPosition="left" mb="sm" />
+            <SimpleGrid cols={{ base: 1, md: 3 }}>
+              <Stat
+                label="Karkas Lotu"
+                value={a.lot_no ? <Link to={`/lotlar?q=${a.lot_no}`}>{a.lot_no}</Link> : '—'}
+              />
+              <Stat
+                label="Alış Fişi"
+                value={a.purchase_receipt_id ? <Link to={`/alislar/${a.purchase_receipt_id}`}>{a.purchase_doc_no}</Link> : '—'}
+              />
+              <Stat
+                label="Parçalama Emri"
+                value={a.cutting_order_id ? <Link to={`/parcalama/${a.cutting_order_id}`}>{a.cutting_order_no}</Link> : '—'}
+              />
+            </SimpleGrid>
+          </>
+        )}
+      </Card>
+
+      {a.status !== 'cancelled' && (
+        <div className="no-print">
+          <IntakeForecast intake={a} />
+        </div>
+      )}
+
+      <NewAnimalIntakeModal opened={editOpened} onClose={editHandlers.close} intake={a} />
+      <ReceiveModal opened={receiveOpened} onClose={receiveHandlers.close} intake={a} onDone={invalidate} />
+      <SlaughterModal opened={slaughterOpened} onClose={slaughterHandlers.close} intake={a} onDone={invalidate} />
+      <CancelModal opened={cancelOpened} onClose={cancelHandlers.close} intake={a} onDone={invalidate} />
+    </Stack>
+  )
+}
+
+function ReceiveModal({
+  opened,
+  onClose,
+  intake,
+  onDone,
+}: {
+  opened: boolean
+  onClose: () => void
+  intake: AnimalIntake
+  onDone: () => void
+}) {
+  const [warehouseId, setWarehouseId] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const warehouses = useQuery({
+    queryKey: ['warehouses', 'internal'],
+    queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }),
+    enabled: opened,
+  })
+
+  useEffect(() => {
+    if (!opened) return
+    setWarehouseId(null)
+    setFormError(null)
+  }, [opened])
+
+  const submit = useMutation({
+    mutationFn: () => apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/receive`, { warehouse_id: warehouseId }),
+    onSuccess: () => { onDone(); onClose() },
+    onError: (e) => setFormError(errMsg(e)),
+  })
+
+  return (
+    <Modal opened={opened} onClose={onClose} title="Kesilmiş Fişi Teslim Al">
+      <Stack>
+        {formError && <Alert color="red">{formError}</Alert>}
+        <Text size="sm" c="dimmed">
+          Teslim alınınca seçilen depoda {qty(intake.carcass_weight_kg, 'kg')} karkas lotu ve alış fişi oluşturulur.
+        </Text>
+        <Select
+          label="Depo"
+          placeholder="Depo seçin"
+          required
+          data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
+          value={warehouseId}
+          onChange={setWarehouseId}
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>Vazgeç</Button>
+          <Button disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
+            Teslim al
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
+function SlaughterModal({
+  opened,
+  onClose,
+  intake,
+  onDone,
+}: {
+  opened: boolean
+  onClose: () => void
+  intake: AnimalIntake
+  onDone: () => void
+}) {
+  const [carcassWeightKg, setCarcassWeightKg] = useState('')
+  const [carcassState, setCarcassState] = useState<CarcassState>('cold')
+  const [slaughteredAt, setSlaughteredAt] = useState(() => toLocalDateTimeInput())
+  const [slaughterCost, setSlaughterCost] = useState('')
+  const [warehouseId, setWarehouseId] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const warehouses = useQuery({
+    queryKey: ['warehouses', 'internal'],
+    queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }),
+    enabled: opened,
+  })
+
+  useEffect(() => {
+    if (!opened) return
+    setCarcassWeightKg('')
+    setCarcassState('cold')
+    setSlaughteredAt(toLocalDateTimeInput())
+    setSlaughterCost(intake.slaughter_cost ?? '')
+    setWarehouseId(null)
+    setFormError(null)
+  }, [opened, intake])
+
+  const submit = useMutation({
+    mutationFn: () =>
+      apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/slaughter`, {
+        carcass_weight_kg: carcassWeightKg,
+        carcass_state: carcassState,
+        slaughtered_at: localDateTimeToUtcIso(slaughteredAt),
+        slaughter_cost: slaughterCost === '' ? null : slaughterCost,
+        warehouse_id: warehouseId!,
+      }),
+    onSuccess: () => { onDone(); onClose() },
+    onError: (e) => setFormError(errMsg(e)),
+  })
+
+  const valid = carcassWeightKg !== '' && Number(carcassWeightKg) > 0 && !!slaughteredAt && !!warehouseId
+
+  return (
+    // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
+    <Modal opened={opened} onClose={onClose} title="Kesimi Kaydet" transitionProps={{ transition: 'fade' }}>
+      <Stack>
+        {formError && <Alert color="red">{formError}</Alert>}
+        <NumberInput
+          label="Karkas ağırlığı (kg)"
+          required
+          min={0}
+          max={1000}
+          decimalScale={3}
+          hideControls
+          value={carcassWeightKg}
+          onChange={(v) => setCarcassWeightKg(String(v))}
+        />
+        <div>
+          <Text size="sm" fw={500} mb={4}>Karkas durumu</Text>
+          <SegmentedControl
+            fullWidth
+            value={carcassState}
+            onChange={(v) => setCarcassState(v as CarcassState)}
+            data={[
+              { value: 'cold', label: CARCASS_STATE_LABEL.cold },
+              { value: 'hot', label: CARCASS_STATE_LABEL.hot },
+            ]}
+          />
+          {carcassState === 'hot' && (
+            <Text size="xs" c="dimmed" mt={4}>Tahminde %2 soğuma firesi düşülür</Text>
+          )}
+        </div>
+        <TextInput
+          type="datetime-local"
+          label="Kesim zamanı"
+          required
+          value={slaughteredAt}
+          onChange={(e) => setSlaughteredAt(e.currentTarget.value)}
+        />
+        <NumberInput
+          label="Kesimhane ücreti (€, isteğe bağlı)"
+          min={0}
+          decimalScale={2}
+          hideControls
+          value={slaughterCost}
+          onChange={(v) => setSlaughterCost(String(v))}
+        />
+        <Select
+          label="Depo"
+          placeholder="Depo seçin"
+          required
+          data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
+          value={warehouseId}
+          onChange={setWarehouseId}
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>Vazgeç</Button>
+          <Button disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
+            Kesimi kaydet
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
+function CancelModal({
+  opened,
+  onClose,
+  intake,
+  onDone,
+}: {
+  opened: boolean
+  onClose: () => void
+  intake: AnimalIntake
+  onDone: () => void
+}) {
+  const [formError, setFormError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (opened) setFormError(null)
+  }, [opened])
+
+  const submit = useMutation({
+    mutationFn: () => apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/cancel`, {}),
+    onSuccess: () => { onDone(); onClose() },
+    onError: (e) => setFormError(errMsg(e)),
+  })
+  return (
+    <Modal opened={opened} onClose={onClose} title={`Fişi İptal Et (${intake.intake_no})`}>
+      <Stack>
+        {formError && <Alert color="red">{formError}</Alert>}
+        <Text size="sm">
+          Bu hayvan giriş fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
+        </Text>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>Vazgeç</Button>
+          <Button color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
+            İptal et
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
