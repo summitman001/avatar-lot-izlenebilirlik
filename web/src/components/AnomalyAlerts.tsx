@@ -1,13 +1,14 @@
 // Anomali uyarıları için paylaşılan görsel parçalar (bkz. docs/anomaly-integration.md).
 // SADECE BİLGİLENDİRMEDİR: hiçbir uyarı bir lotu bloke etmez veya bir işlemi reddetmez; bu bileşenler
 // de hesap yapmaz, yalnızca API'den geleni gösterir.
-import { Badge, Button, Card, Group, Stack, Text, Textarea } from '@mantine/core'
+import { IconCheck } from '@tabler/icons-react'
+import { Badge, Box, Button, Card, Group, Stack, Text, Textarea } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, apiPatch, type AnomalyAlert, type AnomalySeverity } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
 
-export const SEVERITY_COLOR: Record<AnomalySeverity, string> = { critical: 'red', warning: 'orange', info: 'gray' }
+export const SEVERITY_COLOR: Record<AnomalySeverity, string> = { critical: 'red', warning: 'gold', info: 'gray' }
 export const SEVERITY_LABEL: Record<AnomalySeverity, string> = { critical: 'Kritik', warning: 'Uyarı', info: 'Bilgi' }
 
 export function SeverityBadge({ severity }: { severity: AnomalySeverity }) {
@@ -23,11 +24,9 @@ export function AnomalyAlertsCard({ alerts, queryKeysToInvalidate }: { alerts: A
   if (alerts.length === 0) return null
   return (
     <Card withBorder>
-      <Text fw={600} mb="sm">Anomali Uyarıları</Text>
-      <Stack gap="xs">
-        {alerts.map((a) => <AlertRow key={a.id} alert={a} queryKeysToInvalidate={queryKeysToInvalidate} />)}
-      </Stack>
-      <Text size="xs" c="dimmed" mt="sm">
+      <Text fw={600} mb="xs">Anomali Uyarıları</Text>
+      {alerts.map((a) => <AlertRow key={a.id} alert={a} queryKeysToInvalidate={queryKeysToInvalidate} />)}
+      <Text size="xs" c="dimmed" mt="xs">
         Bu uyarılar sadece bilgilendirmedir; hiçbir lotu bloke etmez veya işlemi reddetmez.
       </Text>
     </Card>
@@ -51,20 +50,20 @@ export function AlertRow({ alert: a, queryKeysToInvalidate }: { alert: AnomalyAl
   })
 
   return (
-    <Card withBorder padding="sm" bg={a.acknowledged ? undefined : 'var(--mantine-color-red-light)'}>
+    <Box py="sm" style={{ borderTop: '1px solid var(--app-border)' }}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <Stack gap={4} style={{ flex: 1 }}>
           <Group gap="xs">
             <SeverityBadge severity={a.severity} />
             <Badge variant="outline" color="gray" tt="none">{alertTypeLabel(a.alert_type)}</Badge>
-            {a.acknowledged && <Badge variant="outline" color="green">Okundu</Badge>}
+            {a.acknowledged && <Badge variant="outline" color="brand">Okundu</Badge>}
           </Group>
           <Text size="sm">{humanizeMessage(a.message)}</Text>
           {a.note && <Text size="xs" c="dimmed">Not: {a.note}</Text>}
           <Text size="xs" c="dimmed">{new Date(a.created_at).toLocaleString('tr-TR')}</Text>
         </Stack>
         {!a.acknowledged && !editing && (
-          <Button size="xs" variant="light" onClick={() => setEditing(true)}>Okundu İşaretle</Button>
+          <Button size="compact-sm" variant="subtle" leftSection={<IconCheck size={14} />} onClick={() => setEditing(true)}>Okundu İşaretle</Button>
         )}
       </Group>
       {editing && (
@@ -79,6 +78,6 @@ export function AlertRow({ alert: a, queryKeysToInvalidate }: { alert: AnomalyAl
           </Group>
         </Stack>
       )}
-    </Card>
+    </Box>
   )
 }

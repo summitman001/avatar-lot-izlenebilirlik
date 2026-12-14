@@ -23,7 +23,7 @@ export function DownstreamCell({ known, note, entries, onAdd }: {
               {d.recipient_name}: {qty(d.qty)} <Text span c="dimmed" size="xs">({d.distributed_at})</Text>
             </Text>
           ))}
-          {note && <Text size="xs" c="orange">{note}</Text>}
+          {note && <Text size="xs" c="gold">{note}</Text>}
         </Stack>
       ) : (
         <Tooltip label={note}>

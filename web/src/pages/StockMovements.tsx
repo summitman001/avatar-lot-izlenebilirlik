@@ -1,4 +1,4 @@
-import { Alert, Badge, Group, Loader, Select, Table, Text } from '@mantine/core'
+import { Alert, Badge, CloseButton, Group, Loader, Select, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
@@ -54,7 +54,7 @@ export default function StockMovements() {
       <PageHeader eyebrow="Değiştirilemez stok defteri: her giriş, çıkış ve transfer lot bazında" title="Stok Hareketleri"
         badges={lotId && (
           <Badge size="lg" variant="light" rightSection={
-            <Text span size="xs" style={{ cursor: 'pointer' }} onClick={() => setParam('lot_id', null)}>✕</Text>
+            <CloseButton size="xs" variant="transparent" c="inherit" aria-label="Lot filtresini kaldır" onClick={() => setParam('lot_id', null)} />
           }>
             Lot: {data?.items[0]?.lot_no ?? lotId.slice(0, 8)}
           </Badge>
@@ -86,7 +86,7 @@ export default function StockMovements() {
                 </Table.Td>
                 <Table.Td>{whCode(m.warehouse_id)}</Table.Td>
                 <Table.Td>{MOVEMENT_LABEL[m.movement_type] ?? m.movement_type}</Table.Td>
-                <Table.Td ta="right" c={m.qty.startsWith('-') ? 'red' : 'green'} style={{ whiteSpace: 'nowrap' }}>{qty(m.qty)}</Table.Td>
+                <Table.Td ta="right" c={m.qty.startsWith('-') ? 'red' : undefined} style={{ whiteSpace: 'nowrap' }}>{qty(m.qty)}</Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{unitCost(m.unit_cost)}</Table.Td>
                 <Table.Td><Text size="xs" c="dimmed">{refTypeLabel(m.ref_type)}</Text></Table.Td>
                 <Table.Td><Text size="xs">{m.note ?? ''}</Text></Table.Td>

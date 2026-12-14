@@ -1,3 +1,4 @@
+import { IconArrowBackUp } from '@tabler/icons-react'
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, NumberInput, Stack, Table, Text, Textarea } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,8 +16,8 @@ function err(e: unknown): string {
 const milli = (v: string) => Math.round(Number(v) * 1000)
 
 const REVIEW_BADGE = {
-  open: { color: 'orange', label: 'İncelemede' },
-  reviewed: { color: 'teal', label: 'İncelendi' },
+  open: { color: 'gold', label: 'İncelemede' },
+  reviewed: { color: 'brand', label: 'İncelendi' },
   returned: { color: 'gray', label: 'İade edildi' },
 } as const
 
@@ -41,7 +42,6 @@ export default function SalesOrderDetail() {
       <PageHeader mb="xs" title={order.order_no}
         eyebrow={<><Anchor component={Link} to="/satis-sevkiyat" size="sm">Satış / Sevkiyat</Anchor> · {order.customer_name} — {new Date(order.sold_at).toLocaleString('tr-TR')}</>}
         badges={<>
-          <Badge color="teal" variant="light">Onaylandı</Badge>
           {recallViolation && <Badge color="red" variant="filled">Geri çağırma ihlali</Badge>}
           {negativeStock && <Badge color="red" variant="filled">Eksi stok (çevrimdışı)</Badge>}
           {order.review_status && (
@@ -77,7 +77,7 @@ export default function SalesOrderDetail() {
                   <Table.Td><Text size="xs" c="dimmed">{l.stock_movement_id ?? '—'}</Text></Table.Td>
                   <Table.Td>
                     {left > 0 && (
-                      <Button size="xs" variant="subtle" onClick={() => { setReturnLine({ id: l.id, label: `${l.lot_no} (satılan ${qty(l.qty)}, iade edilebilir ${qty((left / 1000).toFixed(3))})`, customerId: order.customer_id }); openReturn() }}>
+                      <Button size="compact-sm" variant="subtle" leftSection={<IconArrowBackUp size={14} />} onClick={() => { setReturnLine({ id: l.id, label: `${l.lot_no} (satılan ${qty(l.qty)}, iade edilebilir ${qty((left / 1000).toFixed(3))})`, customerId: order.customer_id }); openReturn() }}>
                         İade Al
                       </Button>
                     )}

@@ -45,10 +45,10 @@ export default function CuttingOrderDetail() {
       <PageHeader mb="xs" title={order.order_no}
         eyebrow={<><Anchor component={Link} to="/parcalama" size="sm">Parçalama</Anchor> · {order.recipe_name} — {order.input_lot_no}</>}
         badges={<>
-          <Badge color={order.status === 'closed' ? 'green' : 'gray'} variant="light">
+          <Badge color={order.status === 'closed' ? 'brand' : 'gray'} variant="light">
             {order.status === 'closed' ? 'Kapandı' : 'Taslak'}
           </Badge>
-          {order.warnings.map((w) => <Badge key={w} color="orange" variant="light">{warningLabel(w)}</Badge>)}
+          {order.warnings.map((w) => <Badge key={w} color="gold" variant="light">{warningLabel(w)}</Badge>)}
         </>} />
 
       <InputCard order={order} />
@@ -94,7 +94,7 @@ function InputCard({ order }: { order: CuttingOrder }) {
         <Text size="sm" c="dimmed" mt="sm">Çözüm notu: {order.resolution_note}</Text>
       )}
       {order.warnings.includes('MISMATCH_RESOLUTION_MISSING') && (
-        <Alert color="orange" mt="sm">
+        <Alert color="gold" mt="sm">
           Alış tutarı uyuşmazlığı çözümlenmemiş: bu emir <strong>oluşturulurken</strong> maliyet esası
           (cost_basis) ve not (resolution_note) verilmedi. Bu alanlar yalnızca emir oluşturulurken
           belirlenebilir — emri silip aynı lotla yeniden oluşturun.
@@ -170,7 +170,7 @@ function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => v
                 <Table.Td>
                   {o.part_item_name}
                   {o.is_waste && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
-                  {o.is_by_product && <Badge ml="xs" size="xs" color="blue" variant="outline">yan ürün</Badge>}
+                  {o.is_by_product && <Badge ml="xs" size="xs" color="gray" variant="outline">yan ürün</Badge>}
                 </Table.Td>
                 <Table.Td ta="right">{qty(o.expected_weight_kg, 'kg')}</Table.Td>
                 <Table.Td ta="right">{qty(o.predicted_weight_kg, 'kg')}</Table.Td>
@@ -212,11 +212,11 @@ function BalanceBar({ order }: { order: CuttingOrder }) {
     <Card withBorder>
       <Group justify="space-between" mb="xs">
         <Text fw={500}>Ağırlık Dengesi</Text>
-        <Text size="sm" c={ok ? 'green' : 'red'} fw={600}>
+        <Text size="sm" c={ok ? 'brand' : 'red'} fw={600}>
           {qty(outputSum.toFixed(3))} / {qty(order.input_weight_kg, 'kg')} (fark {qty(diff.toFixed(3), 'kg')})
         </Text>
       </Group>
-      <Progress value={pct} color={ok ? 'green' : 'red'} size="lg" />
+      <Progress value={pct} color={ok ? 'brand' : 'red'} size="lg" />
       {!ok && (
         <Text size="sm" c="red" mt="xs">
           Denge tutmuyor ({'>'}0,05 kg fark), kapatılamaz. Tüm parçaların (fire dahil) fiili ağırlığını girin.

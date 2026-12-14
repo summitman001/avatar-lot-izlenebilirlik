@@ -3,12 +3,12 @@ import {
   TextInput, Tooltip,
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconAlertTriangle, IconCash, IconFileInvoice, IconPlus, IconTruckDelivery } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NewItemModal } from '../components/NewItemModal'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, eur } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import {
   ApiError, apiGet, apiPost, type CreatePurchaseReceiptRequest, type Item, type List,
   type PurchaseReceiptListItem, type Supplier, type Warehouse,
@@ -42,24 +42,16 @@ export default function Purchases() {
   })
   const receipts = all.data?.items
   const mismatches = receipts?.filter((r) => r.has_mismatch).length
-  const n = (v?: number) => (all.isLoading ? '…' : v ?? 0)
 
   return (
     <>
       <PageHeader eyebrow="Tedarikçiden gelen hammadde ve malzeme belgeleri" title="Alışlar"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Alış</Button>} />
-      <StatGrid capped={receipts?.length === SUMMARY_LIMIT}>
-        <StatCard label="Alış belgesi" value={n(receipts?.length)} icon={IconFileInvoice} />
-        <StatCard label="Toplam tutar" icon={IconCash}
-          value={receipts ? eur(receipts.reduce((sum, r) => sum + Number(r.total_amount), 0)) : '…'} />
-        <StatCard label="Tutar uyuşmazlığı" value={n(mismatches)} icon={IconAlertTriangle} color={mismatches ? 'red' : 'gray'} />
-        <StatCard label="Tedarikçi" value={n(receipts && new Set(receipts.map((r) => r.supplier_name)).size)} icon={IconTruckDelivery} color="orange" />
-      </StatGrid>
       <Group justify="space-between" mb="md">
         <FilterChips value={onlyMismatch} onChange={setOnlyMismatch} allCount={receipts?.length}
           options={[
             { value: 'true', label: 'Uyuşmazlıklı', count: mismatches, color: 'red' },
-            { value: 'false', label: 'Uyuşmazlıksız', count: receipts && receipts.length - (mismatches ?? 0), color: 'green' },
+            { value: 'false', label: 'Uyuşmazlıksız', count: receipts && receipts.length - (mismatches ?? 0), color: 'brand' },
           ]} />
         <Select radius="xl" w={240} placeholder="Tedarikçi" clearable searchable
           data={suppliers.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []}
@@ -200,57 +192,57 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
       <Text fw={500} mb="xs">Satırlar</Text>
       <Text size="xs" c="dimmed" mb="xs">Miktar, seçilen ürünün biriminde girilir (ürün kaydındaki kg veya adet).</Text>
       <Table.ScrollContainer minWidth={980} type="native">
-      <Table mb="sm">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Lot No</Table.Th>
-            <Table.Th>Ürün</Table.Th>
-            <Table.Th>Depo</Table.Th>
-            <Table.Th ta="right">Miktar (ürünün birimiyle)</Table.Th>
-            <Table.Th ta="right">Birim Fiyat</Table.Th>
-            <Table.Th ta="right">Beyan Edilen Tutar</Table.Th>
-            <Table.Th></Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {lines.map((l) => (
-            <Table.Tr key={l.key}>
-              <Table.Td>
-                <TextInput placeholder="KZ-2026-NNN" value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value })} w={130} />
-              </Table.Td>
-              <Table.Td>
-                <Select placeholder="Ürün" searchable data={itemOptions} value={l.itemId} onChange={(v) => updateLine(l.key, { itemId: v })} w={190}
-                  nothingFoundMessage="Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin" />
-                <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>+ Yeni ürün</Button>
-              </Table.Td>
-              <Table.Td>
-                <Select placeholder="Depo" data={warehouseOptions} value={l.warehouseId} onChange={(v) => updateLine(l.key, { warehouseId: v })} w={150} />
-              </Table.Td>
-              <Table.Td>
-                <NumberInput min={0} decimalScale={3} value={l.qty} onChange={(v) => updateLine(l.key, { qty: v as number })} w={130} ml="auto" hideControls
-                  rightSection={<Text size="xs" c="dimmed">{uomOf(l.itemId) ?? ''}</Text>} rightSectionPointerEvents="none" />
-              </Table.Td>
-              <Table.Td>
-                <NumberInput min={0} decimalScale={4} value={l.unitPrice} onChange={(v) => updateLine(l.key, { unitPrice: v as number })} w={140} ml="auto" hideControls
-                  rightSection={<Text size="xs" c="dimmed">€/{uomOf(l.itemId) ?? 'birim'}</Text>} rightSectionWidth={56} rightSectionPointerEvents="none" />
-              </Table.Td>
-              <Table.Td>
-                <NumberInput min={0} decimalScale={4} placeholder="—" value={l.declaredLineTotal} onChange={(v) => updateLine(l.key, { declaredLineTotal: v as number })} w={120} ml="auto" />
-              </Table.Td>
-              <Table.Td>
-                <ActionIcon color="red" variant="subtle" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                  ✕
-                </ActionIcon>
-              </Table.Td>
+        <Table mb="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Lot No</Table.Th>
+              <Table.Th>Ürün</Table.Th>
+              <Table.Th>Depo</Table.Th>
+              <Table.Th ta="right">Miktar (ürünün birimiyle)</Table.Th>
+              <Table.Th ta="right">Birim Fiyat</Table.Th>
+              <Table.Th ta="right">Beyan Edilen Tutar</Table.Th>
+              <Table.Th></Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {lines.map((l) => (
+              <Table.Tr key={l.key}>
+                <Table.Td>
+                  <TextInput placeholder="KZ-2026-NNN" value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value })} w={130} />
+                </Table.Td>
+                <Table.Td>
+                  <Select placeholder="Ürün" searchable data={itemOptions} value={l.itemId} onChange={(v) => updateLine(l.key, { itemId: v })} w={190}
+                    nothingFoundMessage="Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin" />
+                  <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>+ Yeni ürün</Button>
+                </Table.Td>
+                <Table.Td>
+                  <Select placeholder="Depo" data={warehouseOptions} value={l.warehouseId} onChange={(v) => updateLine(l.key, { warehouseId: v })} w={150} />
+                </Table.Td>
+                <Table.Td>
+                  <NumberInput min={0} decimalScale={3} value={l.qty} onChange={(v) => updateLine(l.key, { qty: v as number })} w={130} ml="auto" hideControls
+                    rightSection={<Text size="xs" c="dimmed">{uomOf(l.itemId) ?? ''}</Text>} rightSectionPointerEvents="none" />
+                </Table.Td>
+                <Table.Td>
+                  <NumberInput min={0} decimalScale={4} value={l.unitPrice} onChange={(v) => updateLine(l.key, { unitPrice: v as number })} w={140} ml="auto" hideControls
+                    rightSection={<Text size="xs" c="dimmed">€/{uomOf(l.itemId) ?? 'birim'}</Text>} rightSectionWidth={56} rightSectionPointerEvents="none" />
+                </Table.Td>
+                <Table.Td>
+                  <NumberInput min={0} decimalScale={4} placeholder="—" value={l.declaredLineTotal} onChange={(v) => updateLine(l.key, { declaredLineTotal: v as number })} w={120} ml="auto" />
+                </Table.Td>
+                <Table.Td>
+                  <ActionIcon color="red" variant="subtle" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                    ✕
+                  </ActionIcon>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
       </Table.ScrollContainer>
       <NewItemModal opened={newItemForLine !== null} onClose={() => setNewItemForLine(null)}
         onCreated={(it) => { if (newItemForLine !== null) updateLine(newItemForLine, { itemId: it.id }) }} />
-      <Button variant="light" size="xs" mb="md" onClick={() => setLines((ls) => [...ls, emptyLine()])}>
-        + Satır Ekle
+      <Button size="compact-sm" variant="subtle" mb="md" leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, emptyLine()])}>
+        Satır Ekle
       </Button>
 
       <Group justify="flex-end">

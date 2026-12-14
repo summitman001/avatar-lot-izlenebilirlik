@@ -1,13 +1,13 @@
 // "Uyarılar" sayfası: anomaly_alert listesi (bkz. docs/anomaly-integration.md). SADECE
 // BİLGİLENDİRMEDİR: burada hesap yapılmaz, API'den gelen severity/mesaj/kanıt doğrudan gösterilir.
+import { IconCheck } from '@tabler/icons-react'
 import { Alert, Badge, Button, Group, Loader, Select, Stack, Table, Text, Textarea } from '@mantine/core'
-import { IconAlertOctagon, IconAlertTriangle, IconBell, IconInfoCircle } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SEVERITY_COLOR, SEVERITY_LABEL, SeverityBadge } from '../components/AnomalyAlerts'
-import { FilterChips, PageHeader, StatCard, StatGrid } from '../components/Page'
-import { ApiError, apiGet, apiPatch, type AnomalyAlert, type AnomalyAlertSummary, type AnomalySeverity, type List, type SalesOrder } from '../lib/api'
+import { FilterChips, PageHeader } from '../components/Page'
+import { ApiError, apiGet, apiPatch, type AnomalyAlert, type AnomalySeverity, type List, type SalesOrder } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
 
 function err(e: unknown): string {
@@ -60,14 +60,6 @@ export default function AnomalyAlerts() {
     return a.ref_id ? REF_LINK[a.ref_type]?.(a.ref_id) : undefined
   }
 
-  // Kartlar açık uyarıların özetidir (üst bardaki zil ile aynı sorgu), filtreden bağımsız.
-  const summary = useQuery({
-    queryKey: ['anomaly-alert-summary'],
-    queryFn: () => apiGet<AnomalyAlertSummary>('/anomaly-alerts/summary'),
-    refetchInterval: 15_000,
-  })
-  const sum = (k: keyof AnomalyAlertSummary) => (summary.data ? summary.data[k] : '…')
-
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['anomaly-alerts'] })
     qc.invalidateQueries({ queryKey: ['anomaly-alert-summary'] })
@@ -82,12 +74,6 @@ export default function AnomalyAlerts() {
   return (
     <>
       <PageHeader eyebrow="Üretim ve parçalamadaki sapmalar; yalnızca bilgilendirir, işlemi durdurmaz" title="Uyarılar" />
-      <StatGrid>
-        <StatCard label="Açık uyarı" value={sum('total')} icon={IconBell} />
-        <StatCard label="Kritik" value={sum('critical')} icon={IconAlertOctagon} color={SEVERITY_COLOR.critical} />
-        <StatCard label="Uyarı" value={sum('warning')} icon={IconAlertTriangle} color={SEVERITY_COLOR.warning} />
-        <StatCard label="Bilgi" value={sum('info')} icon={IconInfoCircle} color={SEVERITY_COLOR.info} />
-      </StatGrid>
       <Group justify="space-between" mb="md">
         <FilterChips value={severity} onChange={setSeverity}
           options={(['critical', 'warning', 'info'] as AnomalySeverity[]).map((s) => ({ value: s, label: SEVERITY_LABEL[s], color: SEVERITY_COLOR[s] }))} />
@@ -125,11 +111,11 @@ export default function AnomalyAlerts() {
                   <Table.Td maw={300}><Text size="sm">{humanizeMessage(a.message)}</Text>{a.note && <Text size="xs" c="dimmed">Not: {a.note}</Text>}</Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><Text size="xs">{new Date(a.created_at).toLocaleString('tr-TR')}</Text></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    {a.acknowledged ? <Badge color="green" variant="light">Okundu</Badge> : <Badge color="red" variant="light">Açık</Badge>}
+                    {a.acknowledged ? <Badge color="brand" variant="light">Okundu</Badge> : <Badge color="red" variant="light">Açık</Badge>}
                   </Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {!a.acknowledged && (
-                      <Button size="xs" variant="light" onClick={() => { setNoteTarget(a); setNote('') }}>Okundu İşaretle</Button>
+                      <Button size="compact-sm" variant="subtle" leftSection={<IconCheck size={14} />} onClick={() => { setNoteTarget(a); setNote('') }}>Okundu İşaretle</Button>
                     )}
                   </Table.Td>
                 </Table.Tr>

@@ -1,10 +1,10 @@
-import { Alert, Badge, Button, Group, Loader, Table, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Loader, Table, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
-import { IconBox, IconCircleOff, IconPackages, IconPlant2, IconPlus, IconSearch } from '@tabler/icons-react'
+import { IconPlus, IconSearch } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { NewItemModal } from '../components/NewItemModal'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { apiGet, type Item, type List } from '../lib/api'
 import { num, unitCost } from '../lib/format'
 
@@ -16,7 +16,7 @@ const TYPE_LABEL: Record<Item['item_type'], string> = {
   waste: 'Fire',
 }
 const TYPE_COLOR: Record<Item['item_type'], string> = {
-  raw: 'orange', finished: 'brand', cut_part: 'grape', by_product: 'cyan', waste: 'gray',
+  raw: 'gold', finished: 'brand', cut_part: 'red', by_product: 'gray', waste: 'gray',
 }
 
 export default function Products() {
@@ -35,19 +35,12 @@ export default function Products() {
   })
   const items = all.data?.items
   const byType = countBy(items, (i) => i.item_type)
-  const n = (v?: number) => (all.isLoading ? '…' : v ?? 0)
 
   return (
     <>
       <PageHeader eyebrow="Hammadde, mamul ve parçaların ana kaydı" title="Ürünler"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Ürün</Button>} />
       <NewItemModal opened={opened} onClose={close} />
-      <StatGrid capped={items?.length === SUMMARY_LIMIT}>
-        <StatCard label="Toplam ürün" value={n(items?.length)} icon={IconPackages} />
-        <StatCard label="Hammadde" value={n(byType.raw)} icon={IconPlant2} color="orange" />
-        <StatCard label="Mamul" value={n(byType.finished)} icon={IconBox} />
-        <StatCard label="Pasif" value={n(items?.filter((i) => !i.is_active).length)} icon={IconCircleOff} color="gray" />
-      </StatGrid>
       <Group justify="space-between" mb="md">
         <FilterChips value={type} onChange={setType} allCount={items?.length}
           options={(Object.keys(TYPE_LABEL) as Item['item_type'][]).map((t) => (
@@ -83,9 +76,9 @@ export default function Products() {
                 <Table.Td ta="right">{unitCost(it.default_sale_price)}</Table.Td>
                 <Table.Td ta="right">{it.shelf_life_days ?? '—'}</Table.Td>
                 <Table.Td>
-                  <Badge color={it.is_active ? 'green' : 'gray'} variant="light">
+                  <Text span size="sm" fw={600} c={it.is_active ? 'green' : 'dimmed'}>
                     {it.is_active ? 'Aktif' : 'Pasif'}
-                  </Badge>
+                  </Text>
                 </Table.Td>
               </Table.Tr>
             ))}

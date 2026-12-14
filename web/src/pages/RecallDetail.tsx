@@ -61,7 +61,7 @@ export default function RecallDetail() {
             İletişim Listesi (CSV)
           </Button>
           {recall.status === 'open' ? (
-            <Button color="teal" loading={closeRecall.isPending} onClick={() => closeRecall.mutate()}>Kapat</Button>
+            <Button loading={closeRecall.isPending} onClick={() => closeRecall.mutate()}>Kapat</Button>
           ) : (
             <Button variant="default" loading={reopenRecall.isPending} onClick={() => reopenRecall.mutate()}>Tekrar Aç</Button>
           )}

@@ -1,19 +1,19 @@
 import { Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Table, TextInput } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconBuildingFactory2, IconCircleCheck, IconPackageImport, IconPlus, IconTruckDelivery } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { ApiError, apiGet, apiPost, type Item, type List, type ProductionOrder, type Supplier, type Warehouse } from '../lib/api'
 import { qty, unitCost } from '../lib/format'
 import { warningLabel } from '../lib/messages'
 
 export const STATUS: Record<ProductionOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
-  materials_sent: { label: 'Sevk Edildi', color: 'blue' },
-  received: { label: 'Teslim Alındı', color: 'teal' },
-  closed: { label: 'Kapandı', color: 'green' },
+  materials_sent: { label: 'Sevk Edildi', color: 'gold' },
+  received: { label: 'Teslim Alındı', color: 'brand' },
+  closed: { label: 'Kapandı', color: 'brand' },
 }
 
 export default function ProductionOrders() {
@@ -27,18 +27,11 @@ export default function ProductionOrders() {
   const [status, setStatus] = useState<string | null>(null)
   const byStatus = countBy(data?.items, (o) => o.status)
   const rows = data?.items.filter((o) => !status || o.status === status) ?? []
-  const n = (v?: number) => (isLoading ? '…' : v ?? 0)
 
   return (
     <>
       <PageHeader eyebrow="Hammaddeyi dış üreticiye gönder, mamulü teslim al, maliyeti kapat" title="Dış Üretim"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Sipariş</Button>} />
-      <StatGrid capped={data?.items.length === SUMMARY_LIMIT}>
-        <StatCard label="Toplam sipariş" value={n(data?.items.length)} icon={IconBuildingFactory2} />
-        <StatCard label="Üreticide" value={n(byStatus.materials_sent)} icon={IconTruckDelivery} color="blue" />
-        <StatCard label="Teslim alındı" value={n(byStatus.received)} icon={IconPackageImport} color="teal" />
-        <StatCard label="Kapandı" value={n(byStatus.closed)} icon={IconCircleCheck} color="green" />
-      </StatGrid>
       <Group mb="md">
         <FilterChips value={status} onChange={setStatus} allCount={data?.items.length}
           options={(Object.keys(STATUS) as ProductionOrder['status'][]).map((s) => (
@@ -66,7 +59,7 @@ export default function ProductionOrders() {
                 <Table.Td>
                   <Badge color={STATUS[o.status].color} variant="light">{STATUS[o.status].label}</Badge>
                   {o.warnings.length > 0 && (
-                    <Badge color="orange" variant="light" ml="xs">{o.warnings.map(warningLabel).join(', ')}</Badge>
+                    <Badge color="gold" variant="light" ml="xs">{o.warnings.map(warningLabel).join(', ')}</Badge>
                   )}
                 </Table.Td>
                 <Table.Td ta="right">{qty(o.planned_qty, 'adet')}</Table.Td>

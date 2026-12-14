@@ -1,10 +1,10 @@
 import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Loader, Modal, NumberInput, Select, Table, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconAlertOctagon, IconCash, IconPlus, IconReceipt, IconTrash, IconUsers } from '@tabler/icons-react'
+import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, eur } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { ApiError, apiGet, apiPost, type Customer, type Item, type List, type Lot, type SalesOrder, type Warehouse } from '../lib/api'
 import { money, qty } from '../lib/format'
 
@@ -24,19 +24,11 @@ export default function SalesOrders() {
   const orders = data?.items
   const violations = orders?.filter((o) => o.has_violation).length
   const rows = orders?.filter((o) => filter !== 'violation' || o.has_violation) ?? []
-  const n = (v?: number) => (isLoading ? '…' : v ?? 0)
 
   return (
     <>
       <PageHeader eyebrow="Kim aldı, ne satıldı, hangi lottan sevk edildi" title="Satış / Sevkiyat"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Satış</Button>} />
-      <StatGrid capped={orders?.length === SUMMARY_LIMIT}>
-        <StatCard label="Sipariş" value={n(orders?.length)} icon={IconReceipt} />
-        <StatCard label="Toplam tutar" icon={IconCash}
-          value={orders ? eur(orders.reduce((sum, o) => sum + Number(o.total_amount), 0)) : '…'} />
-        <StatCard label="Müşteri" value={n(orders && new Set(orders.map((o) => o.customer_id)).size)} icon={IconUsers} color="blue" />
-        <StatCard label="Kural ihlali" value={n(violations)} icon={IconAlertOctagon} color={violations ? 'red' : 'gray'} />
-      </StatGrid>
       <Group mb="md">
         <FilterChips value={filter} onChange={setFilter} allCount={orders?.length}
           options={[{ value: 'violation', label: 'İhlalli', count: violations, color: 'red' }]} />
@@ -61,10 +53,7 @@ export default function SalesOrders() {
                 <Table.Td>{o.customer_name}</Table.Td>
                 <Table.Td>{new Date(o.sold_at).toLocaleString('tr-TR')}</Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{money(o.total_amount)}</Table.Td>
-                <Table.Td>
-                  <Badge color="teal" variant="light">Onaylandı</Badge>
-                  {o.has_violation && <Badge color="red" variant="filled" ml="xs">İhlal</Badge>}
-                </Table.Td>
+                <Table.Td>{o.has_violation && <Badge color="red" variant="filled">İhlal</Badge>}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -170,7 +159,7 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
           </ActionIcon>
         </Group>
       ))}
-      <Button variant="light" size="xs" leftSection={<IconPlus size={14} />} mb="md"
+      <Button size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />} mb="md"
         onClick={() => setLines((ls) => [...ls, { itemId: '', lotId: '', qty: '', unitPrice: '' }])}>
         Satır Ekle
       </Button>
