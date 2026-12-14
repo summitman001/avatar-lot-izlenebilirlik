@@ -30,5 +30,33 @@
     "n_train": 200,
     "trained_at": "2026-10-28T11:04:29+00:00",
     "path": "cutting__cutting_gbm_multi.joblib"
+  },
+  "intake_cutting__intake_ridge": {
+    "task": "intake_cutting",
+    "name": "intake_ridge",
+    "version": "1.0.0",
+    "n_train": 400,
+    "trained_at": "2026-12-14T13:58:59+00:00",
+    "path": "intake_cutting__intake_ridge.joblib",
+    "residual_quantiles": {
+      "but": 0.006841,
+      "kol": 0.005031,
+      "sirt": 0.004988,
+      "kaburga": 0.004927,
+      "gerdan": 0.005117,
+      "kiyma": 0.00668,
+      "fire": 0.005197
+    }
+  },
+  "dressing__dressing_ridge": {
+    "task": "dressing",
+    "name": "dressing_ridge",
+    "version": "1.0.0",
+    "n_train": 400,
+    "trained_at": "2026-12-14T13:58:59+00:00",
+    "path": "dressing__dressing_ridge.joblib",
+    "residual_quantiles": {
+      "dressing_ratio": 0.022816
+    }
   }
 }
