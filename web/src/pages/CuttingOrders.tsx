@@ -1,10 +1,10 @@
 import { Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Table, Text, Textarea, TextInput } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconCircleCheck, IconMeat, IconPencil, IconPlus, IconScale } from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import {
   ApiError, apiGet, apiPost, type CuttingOrder, type CuttingRecipe, type List, type Lot,
 } from '../lib/api'
@@ -12,7 +12,7 @@ import { qty } from '../lib/format'
 
 const STATUS: Record<CuttingOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
-  closed: { label: 'Kapandı', color: 'green' },
+  closed: { label: 'Kapandı', color: 'brand' },
 }
 const METHOD_LABEL: Record<CuttingOrder['allocation_method'], string> = { quantity: 'Miktar (kg)', value: 'Değer (€)' }
 
@@ -30,23 +30,12 @@ export default function CuttingOrders() {
   const [opened, { open, close }] = useDisclosure(false)
   const [status, setStatus] = useState<string | null>(null)
   const byStatus = countBy(data?.items, (o) => o.status)
-  const unbalanced = data?.items.filter((o) => o.status === 'draft' && !o.closable).length
   const rows = data?.items.filter((o) => !status || o.status === status) ?? []
-  const n = (v?: number) => (isLoading ? '…' : v ?? 0)
-  const totalKg = data?.items.reduce((sum, o) => sum + Number(o.input_weight_kg), 0)
 
   return (
     <>
       <PageHeader eyebrow="Karkası parçalara ayır, maliyeti parçalara dağıt" title="Parçalama"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Parçalama Emri</Button>} />
-      <StatGrid capped={data?.items.length === SUMMARY_LIMIT}>
-        <StatCard label="Toplam emir" value={n(data?.items.length)} icon={IconMeat} />
-        <StatCard label="Taslak" value={n(byStatus.draft)} icon={IconPencil} color="gray"
-          hint={unbalanced ? `${unbalanced} dengesiz` : undefined} hintColor="orange" />
-        <StatCard label="Kapandı" value={n(byStatus.closed)} icon={IconCircleCheck} color="green" />
-        <StatCard label="Toplam giriş" icon={IconScale} color="orange"
-          value={totalKg == null ? '…' : qty(totalKg.toFixed(3), 'kg')} />
-      </StatGrid>
       <Group mb="md">
         <FilterChips value={status} onChange={setStatus} allCount={data?.items.length}
           options={(Object.keys(STATUS) as CuttingOrder['status'][]).map((s) => (
@@ -76,7 +65,7 @@ export default function CuttingOrders() {
                 <Table.Td>
                   <Badge color={STATUS[o.status].color} variant="light">{STATUS[o.status].label}</Badge>
                   {o.status === 'draft' && !o.closable && (
-                    <Badge color="orange" variant="light" ml="xs">denge tutmuyor</Badge>
+                    <Badge color="gold" variant="light" ml="xs">denge tutmuyor</Badge>
                   )}
                 </Table.Td>
                 <Table.Td>{METHOD_LABEL[o.allocation_method]}</Table.Td>

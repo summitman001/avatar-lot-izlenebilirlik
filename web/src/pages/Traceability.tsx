@@ -19,8 +19,7 @@ function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
 }
 
-const STATUS_COLOR: Record<string, string> = { active: 'green', blocked: 'orange', recalled: 'red', consumed: 'gray' }
-const STATUS_LABEL: Record<string, string> = { active: 'Aktif', blocked: 'Bloke', recalled: 'Geri çağrıldı', consumed: 'Tükendi' }
+const STATUS_COLOR: Record<string, string> = { active: 'brand', blocked: 'gold', recalled: 'red', consumed: 'gray' }
 
 // GenealogyTree: react-flow yerine basit bir hiyerarşik görünüm -- düğümler seviyeye (negatif=yukarı
 // hammadde, 0=kök, pozitif=aşağı mamul) göre satırlara dizilir; kenarlar altta miktar + işlem tipiyle listelenir.
@@ -98,7 +97,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
                 <Table.Td ta="right">{n.depth}</Table.Td>
                 <Table.Td ta="right">{qty(n.qty_on_hand_total, n.uom)}</Table.Td>
                 <Table.Td ta="right">{qty(n.returned_qty, n.uom)}</Table.Td>
-                <Table.Td><Badge color={STATUS_COLOR[n.status]} variant="light">{STATUS_LABEL[n.status] ?? n.status}</Badge></Table.Td>
+                <Table.Td><LotStatusBadge status={n.status as Lot['status']} /></Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

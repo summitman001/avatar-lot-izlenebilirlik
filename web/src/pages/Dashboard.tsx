@@ -1,20 +1,15 @@
 // Özet pano: mevcut uç noktalardan beslenen kartlar. Yeni iş hesabı yoktur; API'den geleni gösterir,
 // yalnızca satış tutarlarını güne göre toplar. Açık anomali özeti docs/anomaly-integration.md; diğerleri
 // ilgili sayfanın kendi uç noktasıdır (recalls/sales-orders/lots/production-orders/anomaly-alerts).
-import {
-  ActionIcon, Alert, Badge, Box, Button, Card, Grid, Group, Loader, Progress, SimpleGrid, Stack, Table, Text,
-  ThemeIcon, Title,
-} from '@mantine/core'
-import {
-  IconArrowBackUp, IconArrowUpRight, IconCash, IconLock, IconRoute, IconTruckDelivery, type Icon as TablerIcon,
-} from '@tabler/icons-react'
+import { ActionIcon, Alert, Badge, Box, Button, Card, Group, Loader, SimpleGrid, Stack, Table, Text } from '@mantine/core'
+import { IconArrowUpRight, IconRoute, IconTruckDelivery } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { SEVERITY_COLOR, SeverityBadge } from '../components/AnomalyAlerts'
-import { eur } from '../components/Page'
+import { SeverityBadge } from '../components/AnomalyAlerts'
+import { dailySeries, eur, PageHeader, StatCard, StatGrid } from '../components/Page'
 import {
-  ApiError, apiGet, type AnomalyAlert, type AnomalyAlertSummary, type AnomalySeverity, type List,
+  ApiError, apiGet, type AnomalyAlert, type AnomalyAlertSummary, type List,
   type Lot, type ProductionOrder, type Recall, type SalesOrder,
 } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
@@ -24,7 +19,6 @@ function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
 }
 
-const SEVERITIES: AnomalySeverity[] = ['critical', 'warning', 'info']
 const SALES_DAYS = 30
 const SALES_LIMIT = 1000 // backend MaxLimit
 
@@ -50,13 +44,20 @@ function smoothPath(values: number[], w: number, h: number, max: number): string
   return d
 }
 
-function Sparkline({ values }: { values: number[] }) {
-  const max = Math.max(...values, 1)
-  return (
-    <svg width={84} height={28} viewBox="0 0 84 28" aria-hidden style={{ overflow: 'visible' }}>
-      <path d={smoothPath(values, 84, 26, max)} fill="none" stroke="var(--mantine-primary-color-filled)" strokeWidth={2} />
-    </svg>
-  )
+// Sayfadaki tek ana sayı açılışta bir kez sayarak gelir; azaltılmış hareket tercihinde doğrudan son değer görünür.
+function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setShown(value)
+    const start = performance.now()
+    let raf = requestAnimationFrame(function tick(now) {
+      const p = Math.min(1, (now - start) / 900)
+      setShown(value * (1 - (1 - p) ** 3))
+      if (p < 1) raf = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{format(shown)}</>
 }
 
 const CHART_H = 220
@@ -90,17 +91,13 @@ function SalesChart({ days, totals }: { days: string[]; totals: number[] }) {
           aria-label={`Son ${days.length} gün satış; toplam ${eur(totals.reduce((a, b) => a + b, 0))}`}
         >
           <svg width="100%" height={CHART_H} viewBox={`0 0 1000 ${CHART_H}`} preserveAspectRatio="none" style={{ display: 'block' }}>
-            <defs>
-              <linearGradient id="sales-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="var(--mantine-primary-color-filled)" stopOpacity={0.22} />
-                <stop offset="100%" stopColor="var(--mantine-primary-color-filled)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
             {[0, CHART_H / 2, CHART_H].map((y) => (
               <line key={y} x1={0} x2={1000} y1={y} y2={y} stroke="var(--app-border)" vectorEffect="non-scaling-stroke" />
             ))}
-            <path d={`${line} L1000,${CHART_H} L0,${CHART_H} Z`} fill="url(#sales-fill)" />
-            <path d={line} fill="none" stroke="var(--mantine-primary-color-filled)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            <g className="chart-draw">
+              <path d={`${line} L1000 ${CHART_H} L0 ${CHART_H} Z`} fill="var(--mantine-color-gold-6)" fillOpacity={0.08} />
+              <path d={line} fill="none" stroke="var(--mantine-color-gold-6)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            </g>
             {hover != null && (
               <line x1={pct(hover) * 10} x2={pct(hover) * 10} y1={0} y2={CHART_H} stroke="var(--mantine-color-dimmed)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
             )}
@@ -114,7 +111,7 @@ function SalesChart({ days, totals }: { days: string[]; totals: number[] }) {
                 style={{
                   left: `${pct(hover)}%`, top: CHART_H - (totals[hover] / max) * CHART_H,
                   transform: 'translate(-50%, -50%)', borderRadius: 99,
-                  background: 'var(--mantine-primary-color-filled)', border: '2px solid var(--mantine-color-body)',
+                  background: 'var(--mantine-color-gold-6)', border: '2px solid var(--mantine-color-body)',
                 }}
               />
               <Card
@@ -152,24 +149,6 @@ function SalesChart({ days, totals }: { days: string[]; totals: number[] }) {
   )
 }
 
-function Kpi({ to, label, value, sub, icon: Icon, color, valueColor, children }: {
-  to: string; label: string; value: ReactNode; sub: ReactNode; icon: TablerIcon; color: string; valueColor?: string; children?: ReactNode
-}) {
-  return (
-    <Card withBorder component={Link} to={to} h="100%">
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Text size="sm" fw={500} c="dimmed">{label}</Text>
-        <ThemeIcon variant="light" color={color} radius="xl" size={36}><Icon size={18} /></ThemeIcon>
-      </Group>
-      <Text fz={28} fw={700} lh={1.2} c={valueColor}>{value}</Text>
-      <Group justify="space-between" align="flex-end" mt="md" wrap="nowrap">
-        <Text size="xs" c="dimmed">{sub}</Text>
-        {children}
-      </Group>
-    </Card>
-  )
-}
-
 function CardTitle({ title, sub, to }: { title: string; sub?: string; to: string }) {
   return (
     <Group justify="space-between" align="flex-start" mb="md" wrap="nowrap">
@@ -177,7 +156,7 @@ function CardTitle({ title, sub, to }: { title: string; sub?: string; to: string
         <Text fw={600}>{title}</Text>
         {sub && <Text size="xs" c="dimmed">{sub}</Text>}
       </div>
-      <ActionIcon component={Link} to={to} variant="default" radius="xl" size={32} aria-label={`${title}: tümü`}>
+      <ActionIcon component={Link} to={to} variant="default" size={32} aria-label={`${title}: tümü`}>
         <IconArrowUpRight size={16} />
       </ActionIcon>
     </Group>
@@ -217,7 +196,9 @@ export default function Dashboard() {
     queryFn: () => apiGet<List<AnomalyAlert>>('/anomaly-alerts', { limit: '5' }),
   })
 
-  const openRecallCount = recalls.data?.items.filter((r) => r.status === 'open').length
+  const openRecalls = recalls.data?.items.filter((r) => r.status === 'open')
+  const openRecallCount = openRecalls?.length
+  const pendingCustomers = openRecalls?.reduce((sum, r) => sum + r.pending_customer_count, 0)
   // Geri çağrılan lotlar da satışa kapalıdır (Android'in blocked_lot_ids listesiyle aynı kapsam).
   const recalledCount = recalledLots.data?.items.length
   const blockedCount = blockedLots.data && recalledLots.data
@@ -235,121 +216,91 @@ export default function Dashboard() {
   }
   const totals = days.map((d) => byDay.get(d)!)
   const todaysTotal = totals[totals.length - 1]
+  const yesterdaysTotal = totals[totals.length - 2]
+  const periodTotal = totals.reduce((a, b) => a + b, 0)
   // Liste en yeni siparişten başlar; limit dolduysa yalnız en eski günler eksik kalır.
   const truncated = sales.data?.items.length === SALES_LIMIT
 
   const dash = (q: { isLoading: boolean }, v: ReactNode) => (q.isLoading ? '…' : v ?? '—')
 
+  const a = alertSummary.data
+
   return (
     <Stack gap="lg">
-      <Grid gutter="lg" align="stretch">
-        <Grid.Col span={{ base: 12, lg: 3 }}>
-          <Stack gap="xs" justify="center" h="100%">
-            <Badge
-              variant="default"
-              size="lg"
-              radius="xl"
-              tt="none"
-              fw={500}
-              w="fit-content"
-              leftSection={<Box w={7} h={7} bg="var(--mantine-primary-color-filled)" style={{ borderRadius: 99 }} />}
-            >
-              {new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}
-            </Badge>
-            <Title order={1} fz={32} lh={1.15}>Hoş geldiniz!</Title>
-            <Text size="sm" c="dimmed">
-              Bugün <b>{dash(sales, todaysOrders)} satış</b> yapıldı; <b>{dash(blockedLoading, blockedCount)} bloke lot</b>{' '}
-              ve <b>{dash(alertSummary, alertSummary.data?.total)} açık uyarı</b> var.
-            </Text>
-            <Group gap="xs" mt={4}>
-              <Button component={Link} to="/alislar" size="sm" leftSection={<IconTruckDelivery size={16} />}>Alış girişi</Button>
-              <Button component={Link} to="/izlenebilirlik" size="sm" variant="default" leftSection={<IconRoute size={16} />}>Lot izle</Button>
-            </Group>
-          </Stack>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 4, lg: 3 }}>
-          <Kpi
-            to="/satis-sevkiyat"
-            label="Bugünkü Satış Tutarı"
-            value={sales.isLoading ? '…' : sales.data ? eur(todaysTotal) : '—'}
-            sub={sales.data ? `${todaysOrders} sipariş · son 7 gün` : '—'}
-            icon={IconCash}
-            color="brand"
-          >
-            {sales.data && <Sparkline values={totals.slice(-7)} />}
-          </Kpi>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 4, lg: 3 }}>
-          <Kpi
-            to={recalledCount ? '/lotlar?status=recalled' : '/lotlar?status=blocked'}
-            label="Bloke Lot"
-            value={dash(blockedLoading, blockedCount)}
-            valueColor={blockedCount ? 'orange' : undefined}
-            sub={recalledCount ? `${recalledCount} geri çağrılan · satışa kapalı` : 'Satışa ve sevke kapalı'}
-            icon={IconLock}
-            color="orange"
-          />
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 4, lg: 3 }}>
-          <Kpi
-            to="/geri-cagirma"
-            label="Aktif Geri Çağırma"
-            value={dash(recalls, openRecallCount)}
-            valueColor={openRecallCount ? 'red' : undefined}
-            sub="Açık geri çağırma kaydı"
-            icon={IconArrowBackUp}
-            color="red"
-          />
-        </Grid.Col>
-      </Grid>
-      {(sales.error || recalls.error || blockedLots.error || recalledLots.error) && (
-        <Alert color="red">{err(sales.error ?? recalls.error ?? blockedLots.error ?? recalledLots.error)}</Alert>
+      <PageHeader
+        mb="xs"
+        eyebrow={new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        title="Genel Bakış"
+        actions={<>
+          <Button component={Link} to="/alislar" leftSection={<IconTruckDelivery size={16} />}>Alış girişi</Button>
+          <Button component={Link} to="/izlenebilirlik" variant="default" leftSection={<IconRoute size={16} />}>Lot izle</Button>
+        </>}
+      />
+
+      <StatGrid cols={3}>
+        <StatCard
+          to={recalledCount ? '/lotlar?status=recalled' : '/lotlar?status=blocked'}
+          label="Bloke Lot"
+          value={dash(blockedLoading, blockedCount)}
+          valueColor={blockedCount ? 'gold' : undefined}
+          tone="gold"
+          sub={recalledCount ? `${recalledCount} geri çağrılan · satışa kapalı` : 'Satışa ve sevke kapalı'}
+          series={
+            blockedLots.data && recalledLots.data
+              ? dailySeries([...blockedLots.data.items, ...recalledLots.data.items], (l) => l.received_or_produced_at)
+              : undefined
+          }
+        />
+        <StatCard
+          to="/geri-cagirma"
+          label="Aktif Geri Çağırma"
+          value={dash(recalls, openRecallCount)}
+          valueColor={openRecallCount ? 'red' : undefined}
+          tone="red"
+          sub={pendingCustomers ? `${pendingCustomers} müşteri aranmayı bekliyor` : 'Aranmayı bekleyen müşteri yok'}
+          series={dailySeries(openRecalls, (r) => r.created_at)}
+        />
+        <StatCard
+          to="/uyarilar"
+          label="Açık Anomali Uyarısı"
+          value={dash(alertSummary, a?.total)}
+          valueColor={a?.critical ? 'red' : undefined}
+          tone={a?.critical ? 'red' : 'brand'}
+          sub={a ? `${a.critical} kritik · ${a.warning} uyarı · ${a.info} bilgi` : '—'}
+          segments={
+            a
+              ? [
+                  { label: 'Kritik', value: a.critical, color: 'red' },
+                  { label: 'Uyarı', value: a.warning, color: 'gold' },
+                  { label: 'Bilgi', value: a.info, color: 'gray' },
+                ]
+              : undefined
+          }
+        />
+      </StatGrid>
+      {(sales.error || recalls.error || blockedLots.error || recalledLots.error || alertSummary.error) && (
+        <Alert color="red">{err(sales.error ?? recalls.error ?? blockedLots.error ?? recalledLots.error ?? alertSummary.error)}</Alert>
       )}
 
-      <Grid gutter="lg" align="stretch">
-        <Grid.Col span={{ base: 12, lg: 8 }}>
-          <Card withBorder h="100%">
-            <CardTitle
-              title="Satış Tutarı"
-              sub={`Son ${SALES_DAYS} gün, günlük${truncated ? ` · son ${SALES_LIMIT} siparişe göre` : ''}`}
-              to="/satis-sevkiyat"
-            />
-            {sales.isLoading && <Loader size="sm" />}
-            {sales.data && (totals.some((t) => t > 0)
-              ? <SalesChart days={days} totals={totals} />
-              : <Text size="sm" c="dimmed">Son {SALES_DAYS} günde satış yok.</Text>)}
-          </Card>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Card withBorder h="100%">
-            <CardTitle title="Açık Anomali Uyarıları" sub="Önem derecesine göre" to="/uyarilar" />
-            {alertSummary.error && <Alert color="red">{err(alertSummary.error)}</Alert>}
-            {alertSummary.isLoading && <Loader size="sm" />}
-            {alertSummary.data && (
-              <>
-                <Text fz={40} fw={700} lh={1}>{alertSummary.data.total}</Text>
-                <Text size="xs" c="dimmed" mb="lg">açık uyarı</Text>
-                <Stack gap="md">
-                  {SEVERITIES.map((s) => (
-                    <div key={s}>
-                      <Group justify="space-between" mb={6}>
-                        <SeverityBadge severity={s} />
-                        <Text size="sm" fw={600}>{alertSummary.data[s]}</Text>
-                      </Group>
-                      <Progress
-                        value={alertSummary.data.total ? (alertSummary.data[s] / alertSummary.data.total) * 100 : 0}
-                        color={SEVERITY_COLOR[s]}
-                        size="sm"
-                        radius="xl"
-                      />
-                    </div>
-                  ))}
-                </Stack>
-              </>
-            )}
-          </Card>
-        </Grid.Col>
-      </Grid>
+      <Card withBorder>
+        <CardTitle
+          title="Satış Tutarı"
+          sub={`Son ${SALES_DAYS} gün, günlük${truncated ? ` · son ${SALES_LIMIT} siparişe göre` : ''}`}
+          to="/satis-sevkiyat"
+        />
+        {sales.isLoading && <Loader size="sm" />}
+        {sales.data && (periodTotal > 0 ? (
+          <>
+            <Group align="baseline" gap="md" mb="md">
+              <Text fz={28} fw={700} lh={1}><CountUp value={periodTotal} format={eur} /></Text>
+              <Text size="sm" c="dimmed">
+                Bugün {eur(todaysTotal)} ({todaysOrders} sipariş) · Dün {eur(yesterdaysTotal)}
+              </Text>
+            </Group>
+            <SalesChart days={days} totals={totals} />
+          </>
+        ) : <Text size="sm" c="dimmed">Son {SALES_DAYS} günde satış yok.</Text>)}
+      </Card>
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
         <Card withBorder>

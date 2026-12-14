@@ -1,10 +1,10 @@
 import { Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Table, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
-import { IconAlertTriangle, IconArrowBackUp, IconLock, IconSearch, IconStack2 } from '@tabler/icons-react'
+import { IconAlertTriangle, IconArrowsRightLeft, IconHistory, IconLock, IconLockOpen, IconSearch, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { LOT_STATUS as STATUS, LotReason, LotStatusBadge } from '../components/LotStatus'
 import { ApiError, apiGet, apiPost, type List, type Lot, type StockMovement, type StockTransfer, type Warehouse } from '../lib/api'
 import { money, qty as fmtQty, unitCost } from '../lib/format'
@@ -20,7 +20,7 @@ function MismatchBadge({ lot }: { lot: Lot }) {
   if (!p?.has_mismatch) return null
   return (
     <Tooltip label={`Belge ${p.doc_no}: hesaplanan ${money(p.line_total)} ≠ beyan edilen ${money(p.declared_line_total)}`}>
-      <Badge color="red" variant="filled" ml="xs">
+      <Badge color="red" variant="filled" display="block" mt={4}>
         Tutar uyuşmazlığı
       </Badge>
     </Tooltip>
@@ -58,7 +58,6 @@ export default function Lots() {
   const lots = all.data?.items
   const byStatus = countBy(lots, (l) => l.status)
   const mismatchCount = lots?.filter((l) => l.purchase?.has_mismatch).length
-  const n = (v?: number) => (all.isLoading ? '…' : v ?? 0)
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['lots'] })
 
@@ -76,12 +75,6 @@ export default function Lots() {
   return (
     <>
       <PageHeader eyebrow="Her lotun kaynağı, eldeki miktarı ve durumu" title="Lotlar" />
-      <StatGrid capped={lots?.length === SUMMARY_LIMIT}>
-        <StatCard label="Toplam lot" value={n(lots?.length)} icon={IconStack2} />
-        <StatCard label="Aktif" value={n(byStatus.active)} icon={IconStack2} color="green" />
-        <StatCard label="Bloke" value={n(byStatus.blocked)} icon={IconLock} color="orange" />
-        <StatCard label="Geri çağrılan" value={n(byStatus.recalled)} icon={IconArrowBackUp} color="red" />
-      </StatGrid>
       <Group justify="space-between" mb="md">
         <FilterChips value={status} onChange={setStatus} allCount={lots?.length}
           options={(Object.keys(STATUS) as Lot['status'][]).map((s) => (
@@ -101,68 +94,74 @@ export default function Lots() {
       {actionError && <Alert color="red" mb="sm" onClose={() => setActionError(null)} withCloseButton>{actionError}</Alert>}
       {isLoading && <Loader />}
       {data && (
-        <Table striped highlightOnHover withTableBorder>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Lot no</Table.Th>
-              <Table.Th>Ürün</Table.Th>
-              <Table.Th>Tedarikçi</Table.Th>
-              <Table.Th>Giriş tarihi</Table.Th>
-              <Table.Th ta="right">İlk miktar</Table.Th>
-              <Table.Th ta="right">Eldeki miktar</Table.Th>
-              <Table.Th ta="right">Birim maliyet</Table.Th>
-              <Table.Th>Durum</Table.Th>
-              <Table.Th></Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {data.items.map((lot) => (
-              <Table.Tr key={lot.id}>
-                <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                  <Link to={`/izlenebilirlik?lot_id=${lot.id}`}>{lot.lot_no}</Link>
-                  <MismatchBadge lot={lot} />
-                </Table.Td>
-                <Table.Td>
-                  {lot.item_name} <Text span size="xs" c="dimmed">({lot.item_code})</Text>
-                </Table.Td>
-                <Table.Td>{lot.supplier_name ?? '—'}</Table.Td>
-                <Table.Td>{lot.received_or_produced_at}</Table.Td>
-                {/* Miktar ve maliyet string olarak biçimlenir; Number'a çevrilmez (lib/format). */}
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{fmtQty(lot.initial_qty, lot.uom)}</Table.Td>
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{fmtQty(lot.qty_on_hand, lot.uom)}</Table.Td>
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{unitCost(lot.unit_cost)}</Table.Td>
-                <Table.Td miw={lot.blocked_reason ? 240 : 110}>
-                  <LotStatusBadge status={lot.status} />
-                  {lot.blocked_reason && <LotReason reason={lot.blocked_reason} />}
-                </Table.Td>
-                <Table.Td>
-                  {lot.status === 'blocked' ? (
-                    <Button size="xs" variant="light" color="green" loading={unblock.isPending} onClick={() => unblock.mutate(lot)}>
-                      Aç
-                    </Button>
-                  ) : lot.status === 'active' ? (
-                    <Button size="xs" variant="light" color="orange" onClick={() => { setBlockTarget(lot); open() }}>
-                      Blokla
-                    </Button>
-                  ) : null}
-                  {lot.status !== 'consumed' && Number(lot.qty_on_hand ?? '0') > 0 && (
-                    <>
-                      <Button size="xs" variant="light" ml="xs" onClick={() => setTransferTarget(lot)}>
-                        Transfer
-                      </Button>
-                      <Button size="xs" variant="light" color="red" ml="xs" onClick={() => setWasteTarget(lot)}>
-                        Fire
-                      </Button>
-                    </>
-                  )}
-                  <Button size="xs" variant="subtle" ml="xs" component={Link} to={`/stok-hareketleri?lot_id=${lot.id}`}>
-                    Hareketler
-                  </Button>
-                </Table.Td>
+        // Dar ekranda tablo kart içinde yana kayar; eylemler alt alta bölünmez.
+        <Table.ScrollContainer minWidth={960} type="native">
+          <Table striped highlightOnHover withTableBorder>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Lot no</Table.Th>
+                <Table.Th>Ürün</Table.Th>
+                <Table.Th>Tedarikçi</Table.Th>
+                <Table.Th ta="right">Eldeki miktar</Table.Th>
+                <Table.Th ta="right">Birim maliyet</Table.Th>
+                <Table.Th>Durum</Table.Th>
+                <Table.Th></Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {data.items.map((lot) => (
+                <Table.Tr key={lot.id}>
+                  <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                    <Link to={`/izlenebilirlik?lot_id=${lot.id}`}>{lot.lot_no}</Link>
+                    <Text size="xs" c="dimmed" mt={2}>Giriş {lot.received_or_produced_at}</Text>
+                    <MismatchBadge lot={lot} />
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{lot.item_name}</Text>
+                    <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{lot.item_code}</Text>
+                  </Table.Td>
+                  <Table.Td>{lot.supplier_name ?? '—'}</Table.Td>
+                  {/* Miktar ve maliyet string olarak biçimlenir; Number'a çevrilmez (lib/format). */}
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                    <Text size="sm">{fmtQty(lot.qty_on_hand, lot.uom)}</Text>
+                    <Text size="xs" c="dimmed">ilk {fmtQty(lot.initial_qty, lot.uom)}</Text>
+                  </Table.Td>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{unitCost(lot.unit_cost)}</Table.Td>
+                  <Table.Td miw={lot.blocked_reason ? 240 : 110}>
+                    <LotStatusBadge status={lot.status} />
+                    {lot.blocked_reason && <LotReason reason={lot.blocked_reason} />}
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap={2} wrap="nowrap" justify="flex-end">
+                      {lot.status === 'blocked' ? (
+                        <Button size="compact-sm" variant="subtle" color="brand" leftSection={<IconLockOpen size={14} />} loading={unblock.isPending} onClick={() => unblock.mutate(lot)}>
+                          Aç
+                        </Button>
+                      ) : lot.status === 'active' ? (
+                        <Button size="compact-sm" variant="subtle" color="gold" leftSection={<IconLock size={14} />} onClick={() => { setBlockTarget(lot); open() }}>
+                          Blokla
+                        </Button>
+                      ) : null}
+                      {lot.status !== 'consumed' && Number(lot.qty_on_hand ?? '0') > 0 && (
+                        <>
+                          <Button size="compact-sm" variant="subtle" leftSection={<IconArrowsRightLeft size={14} />} onClick={() => setTransferTarget(lot)}>
+                            Transfer
+                          </Button>
+                          <Button size="compact-sm" variant="subtle" color="red" leftSection={<IconTrash size={14} />} onClick={() => setWasteTarget(lot)}>
+                            Fire
+                          </Button>
+                        </>
+                      )}
+                      <Button size="compact-sm" variant="subtle" color="gray" leftSection={<IconHistory size={14} />} component={Link} to={`/stok-hareketleri?lot_id=${lot.id}`}>
+                        Hareketler
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       )}
       {transferTarget && <TransferModal lot={transferTarget} onClose={() => setTransferTarget(null)} />}
       {wasteTarget && <WasteModal lot={wasteTarget} onClose={() => setWasteTarget(null)} />}
@@ -170,7 +169,7 @@ export default function Lots() {
         <Textarea label="Sebep" required value={blockReason} onChange={(e) => setBlockReason(e.currentTarget.value)} mb="md" />
         <Group justify="flex-end">
           <Button variant="default" onClick={close}>Vazgeç</Button>
-          <Button color="orange" loading={block.isPending} disabled={!blockReason}
+          <Button color="gold" loading={block.isPending} disabled={!blockReason}
             onClick={() => blockTarget && block.mutate(blockTarget)}>
             Blokla
           </Button>
@@ -220,7 +219,7 @@ function TransferModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
     <Modal opened onClose={onClose} title={`Depo Transferi: ${lot.lot_no}`}>
       {formError && <Alert color="red" mb="sm">{formError}</Alert>}
       {lot.status !== 'active' && (
-        <Alert color="orange" mb="sm">Lot {STATUS[lot.status].label.toLowerCase()}: yalnızca karantina deposuna taşınabilir.</Alert>
+        <Alert color="gold" mb="sm">Lot {STATUS[lot.status].label.toLowerCase()}: yalnızca karantina deposuna taşınabilir.</Alert>
       )}
       <Select label="Kaynak depo" required mb="sm" value={fromId} onChange={setFromId}
         data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />

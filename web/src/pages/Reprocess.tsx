@@ -128,7 +128,7 @@ function NewReprocessModal({ onClose }: { onClose: () => void }) {
           </ActionIcon>
         </Group>
       ))}
-      <Button variant="subtle" size="xs" mb="md" leftSection={<IconPlus size={14} />}
+      <Button size="compact-sm" variant="subtle" mb="md" leftSection={<IconPlus size={14} />}
         onClick={() => setInputs((ls) => [...ls, { key: nextKey++, lotId: null, qty: '' }])}>
         Girdi ekle
       </Button>

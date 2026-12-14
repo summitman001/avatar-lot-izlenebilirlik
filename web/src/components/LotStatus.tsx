@@ -1,5 +1,5 @@
 // Lot durum rozeti ve bloke/geri çağırma sebebi. Geri çağrılan ve bloke lotlar kırmızı (dolu) rozetle
-// öne çıkar; sebep üzerine gelmeden okunur. Geri çağırma sebebi sunucuda "RCL-2026-001: <sebep>"
+// öne çıkar; diğer durumlar zeminsiz yazıdır (Aktif yeşil, Tükendi soluk). Sebep üzerine gelmeden okunur. Geri çağırma sebebi sunucuda "RCL-2026-001: <sebep>"
 // biçiminde yazılır (repo/traceability.go), baştaki numara ilgili geri çağırma kaydına link olur.
 import { Anchor, Badge, Group, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
@@ -8,7 +8,7 @@ import { apiGet, type List, type Lot, type Recall } from '../lib/api'
 
 export const LOT_STATUS: Record<Lot['status'], { label: string; color: string }> = {
   active: { label: 'Aktif', color: 'green' },
-  blocked: { label: 'Bloke', color: 'orange' },
+  blocked: { label: 'Bloke', color: 'gold' },
   recalled: { label: 'Geri çağrıldı', color: 'red' },
   consumed: { label: 'Tükendi', color: 'gray' },
 }
@@ -17,9 +17,12 @@ const isHeld = (status: string) => status === 'recalled' || status === 'blocked'
 
 export function LotStatusBadge({ status, size }: { status: Lot['status']; size?: string }) {
   const s = LOT_STATUS[status] ?? { label: status, color: 'gray' }
-  return isHeld(status)
-    ? <Badge color="red" variant="filled" size={size}>{s.label}</Badge>
-    : <Badge color={s.color} variant="light" size={size}>{s.label}</Badge>
+  if (isHeld(status)) return <Badge color="red" variant="filled" size={size}>{s.label}</Badge>
+  return (
+    <Text span size={size === 'sm' ? 'xs' : 'sm'} fw={600} c={status === 'active' ? 'green' : 'dimmed'} style={{ whiteSpace: 'nowrap' }}>
+      {s.label}
+    </Text>
+  )
 }
 
 // "RCL-2026-001: sebep" → { recallNo, text }. Elle bloklamada numara yoktur.

@@ -52,8 +52,8 @@ function errorBadgeColor(pct: string | null): string | undefined {
   if (pct == null) return undefined
   const n = Number(pct)
   if (n >= 15) return 'red'
-  if (n >= 5) return 'orange'
-  return 'green'
+  if (n >= 5) return 'gold'
+  return 'brand'
 }
 
 function PartsBreakdown({ parts }: { parts: PredictionListItem['parts'] }) {
@@ -126,7 +126,7 @@ export default function Predictions() {
 
       <Group justify="space-between">
         <FilterChips value={targetType} onChange={setTargetType}
-          options={[{ value: 'production', label: 'Dış Üretim', color: 'brand' }, { value: 'cutting', label: 'Parçalama', color: 'orange' }]} />
+          options={[{ value: 'production', label: 'Dış Üretim', color: 'brand' }, { value: 'cutting', label: 'Parçalama', color: 'gold' }]} />
         <Select radius="xl" w={230} placeholder="Gerçekleşme" clearable
           data={[{ value: 'true', label: 'Sadece gerçeği girilmiş' }, { value: 'false', label: 'Sadece bekleyen' }]}
           value={hasActual} onChange={setHasActual} />

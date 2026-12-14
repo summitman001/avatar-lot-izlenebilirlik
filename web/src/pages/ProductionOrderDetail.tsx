@@ -60,7 +60,7 @@ export default function ProductionOrderDetail() {
     <Stack>
       <PageHeader mb="xs" title={order.order_no}
         eyebrow={<><Anchor component={Link} to="/dis-uretim" size="sm">Dış Üretim</Anchor> · {order.product_item_name}</>}
-        badges={order.warnings.map((w) => <Badge key={w} color="orange" variant="light">{warningLabel(w)}</Badge>)} />
+        badges={order.warnings.map((w) => <Badge key={w} color="gold" variant="light">{warningLabel(w)}</Badge>)} />
 
       <Stepper active={STEPS.indexOf(order.status)} size="sm">
         {STEPS.map((s) => <Stepper.Step key={s} label={STEP_LABEL[s]} />)}
@@ -304,7 +304,7 @@ function SendMaterialsForm({ orderId, externalWarehouseId, onDone }: { orderId: 
           </Group>
         ))}
         <Group justify="space-between">
-          <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setLines((ls) => [...ls, { lotId: '', qty: '' }])}>
+          <Button variant="subtle" leftSection={<IconPlus size={16} />} onClick={() => setLines((ls) => [...ls, { lotId: '', qty: '' }])}>
             Satır Ekle
           </Button>
           <Button loading={send.isPending} onClick={() => send.mutate()}>Sevk Et</Button>

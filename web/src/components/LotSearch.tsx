@@ -1,13 +1,12 @@
-import { Autocomplete, Badge, Group, Text, type AutocompleteProps } from '@mantine/core'
+import { Autocomplete, Group, Text, type AutocompleteProps } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconSearch } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiGet, type List, type Lot } from '../lib/api'
 import { qty } from '../lib/format'
+import { LotStatusBadge } from './LotStatus'
 
-const STATUS_COLOR: Record<Lot['status'], string> = { active: 'green', blocked: 'orange', recalled: 'red', consumed: 'gray' }
-const STATUS_LABEL: Record<Lot['status'], string> = { active: 'Aktif', blocked: 'Bloke', recalled: 'Geri çağrıldı', consumed: 'Tükendi' }
 
 // Lot arama: kutuya tıklayınca en yeni lotlar önerilir, yazdıkça lot no, ürün kodu ve adına göre
 // daralır. Tam numarayı bilmek gerekmez.
@@ -48,7 +47,7 @@ export function LotSearch({ status, initialQuery = '', onSelect, ...rest }: {
                 <Text size="sm" fw={500}>{option.value}</Text>
                 {lot && <Text size="xs" c="dimmed">{lot.item_name} · {qty(lot.qty_on_hand ?? '0', lot.uom)}</Text>}
               </div>
-              {lot && <Badge size="sm" variant="light" color={STATUS_COLOR[lot.status]}>{STATUS_LABEL[lot.status]}</Badge>}
+              {lot && <LotStatusBadge status={lot.status} size="sm" />}
             </Group>
           )
         }}

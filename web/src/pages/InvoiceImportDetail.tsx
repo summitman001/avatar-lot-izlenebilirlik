@@ -3,6 +3,7 @@ import {
   Select, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
+import { IconPlus, IconTrash, IconX } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -20,8 +21,8 @@ function err(e: unknown): string {
 }
 
 function confidenceColor(c: number): string {
-  if (c >= OCR_CONFIDENCE_HIGH) return 'teal'
-  if (c >= OCR_CONFIDENCE_MEDIUM) return 'yellow'
+  if (c >= OCR_CONFIDENCE_HIGH) return 'brand'
+  if (c >= OCR_CONFIDENCE_MEDIUM) return 'gold'
   return 'red'
 }
 
@@ -40,7 +41,7 @@ function ConfidenceBadge({ field }: { field: OcrField }) {
 // lowConfidenceStyle: dusuk guvenli alanlar sari cerceveli, kullanicinin dikkatini ceker.
 function lowConfidenceStyle(field: OcrField | undefined): React.CSSProperties | undefined {
   if (!field || field.confidence >= OCR_CONFIDENCE_MEDIUM) return undefined
-  return { borderColor: 'var(--mantine-color-yellow-6)', borderWidth: 2 }
+  return { borderColor: 'var(--mantine-color-gold-6)', borderWidth: 2 }
 }
 
 interface LineForm {
@@ -179,21 +180,21 @@ export default function InvoiceImportDetailPage() {
 
   return (
     <Stack>
-      <Alert color="blue" variant="filled">
+      <Alert color="brand" variant="filled">
         Bunlar OCR önerileridir. Onaylamadan hiçbir kayıt oluşturulmaz.
       </Alert>
       <PageHeader mb="xs" title={r.file_name}
         eyebrow={<><Anchor component={Link} to="/fatura-okuma" size="sm">Fatura Okuma</Anchor> · OCR önerisi</>}
         badges={<>
           <Badge color={confidenceColor(r.overall_confidence)} variant="light">Güven %{Math.round(r.overall_confidence * 100)}</Badge>
-          <Badge color={r.status === 'confirmed' ? 'green' : r.status === 'discarded' ? 'gray' : 'yellow'} variant="light">
+          <Badge color={r.status === 'confirmed' ? 'brand' : r.status === 'discarded' ? 'gray' : 'gold'} variant="light">
             {r.status === 'confirmed' ? 'Onaylandı' : r.status === 'discarded' ? 'İptal edildi' : 'Öneri bekliyor'}
           </Badge>
         </>} />
 
       {formError && <Alert color="red">{formError}</Alert>}
       {r.ocr.warnings.length > 0 && (
-        <Alert color="yellow" title="Belge düzeyinde uyarılar">
+        <Alert color="gold" title="Belge düzeyinde uyarılar">
           {r.ocr.warnings.map(ocrWarning).join(' · ')}
         </Alert>
       )}
@@ -337,8 +338,8 @@ export default function InvoiceImportDetailPage() {
                       </Table.Td>
                       {!readOnly && (
                         <Table.Td>
-                          <ActionIcon color="red" variant="subtle" disabled={lines.length === 1}
-                            onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>✕</ActionIcon>
+                          <ActionIcon color="red" variant="subtle" disabled={lines.length === 1} aria-label="Satırı sil"
+                            onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><IconX size={16} /></ActionIcon>
                         </Table.Td>
                       )}
                     </Table.Tr>
@@ -348,11 +349,11 @@ export default function InvoiceImportDetailPage() {
             </Table>
             </Table.ScrollContainer>
             {!readOnly && (
-              <Button variant="light" size="xs" mt="sm" onClick={() => setLines((ls) => [...ls, {
+              <Button size="compact-sm" variant="subtle" mt="sm" leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, {
                 key: nextKey++, lotNo: '', itemId: null, warehouseId: null, qty: '', unitPrice: '', declaredLineTotal: '',
                 expiryDate: '', candidates: [], warnings: [],
               }])}>
-                + Satır Ekle
+                Satır Ekle
               </Button>
             )}
           </Card>
@@ -370,12 +371,12 @@ export default function InvoiceImportDetailPage() {
 
           {r.status === 'discarded' && (
             <Group justify="flex-end">
-              <Button color="red" variant="light" loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
+              <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
             </Group>
           )}
           {!readOnly && (
             <Group justify="flex-end">
-              <Button color="red" variant="light" loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
+              <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
               <Button variant="default" loading={discard.isPending} onClick={() => discard.mutate()}>Vazgeç</Button>
               <Button loading={confirm.isPending} disabled={!canConfirm} onClick={() => confirm.mutate()}>
                 Onayla ve alış fişi oluştur

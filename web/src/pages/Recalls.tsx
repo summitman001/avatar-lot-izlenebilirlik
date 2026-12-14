@@ -1,11 +1,11 @@
 import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text, Textarea } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconAlertOctagon, IconArrowBackUp, IconCircleCheck, IconPhoneCall } from '@tabler/icons-react'
+import { IconArrowBackUp } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LotSearch } from '../components/LotSearch'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { ApiError, apiGet, apiPost, type List, type Lot, type Recall, type TraceForwardResponse } from '../lib/api'
 
 function err(e: unknown): string {
@@ -27,19 +27,11 @@ export default function Recalls() {
   const [status, setStatus] = useState<string | null>(null)
   const byStatus = countBy(data?.items, (r) => r.status)
   const rows = data?.items.filter((r) => !status || r.status === status) ?? []
-  const n = (v?: number) => (isLoading ? '…' : v ?? 0)
 
   return (
     <>
       <PageHeader eyebrow="Bir lottan etkilenen tüm lotlar ve müşteriler, iletişim takibiyle" title="Geri Çağırma"
         actions={<Button color="red" leftSection={<IconArrowBackUp size={16} />} onClick={open}>Yeni Geri Çağırma</Button>} />
-      <StatGrid capped={data?.items.length === SUMMARY_LIMIT}>
-        <StatCard label="Toplam" value={n(data?.items.length)} icon={IconArrowBackUp} />
-        <StatCard label="Açık" value={n(byStatus.open)} icon={IconAlertOctagon} color={byStatus.open ? 'red' : 'gray'} />
-        <StatCard label="Kapalı" value={n(byStatus.closed)} icon={IconCircleCheck} color="gray" />
-        <StatCard label="Aranacak müşteri" icon={IconPhoneCall} color="orange"
-          value={n(data?.items.filter((r) => r.status === 'open').reduce((sum, r) => sum + r.pending_customer_count, 0))} />
-      </StatGrid>
       <Group mb="md">
         <FilterChips value={status} onChange={setStatus} allCount={data?.items.length}
           options={(['open', 'closed'] as const).map((s) => ({ value: s, label: STATUS_LABEL[s], count: byStatus[s] ?? 0, color: STATUS_COLOR[s] }))} />
@@ -121,7 +113,7 @@ function NewRecallModal({ opened, onClose, onDone }: { opened: boolean; onClose:
           </Group>
           {previewQuery.isLoading && <Loader size="sm" />}
           {previewQuery.data && (
-            <Alert color="orange" title="Önizleme">
+            <Alert color="gold" title="Önizleme">
               <Text size="sm">
                 <b>{previewQuery.data.summary.affected_lot_count}</b> lot bloke edilecek; etkilenen marketler:{' '}
                 {previewQuery.data.summary.customers.map((c) => c.customer_name).join(', ') || '—'}.

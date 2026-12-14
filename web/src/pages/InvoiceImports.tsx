@@ -1,9 +1,9 @@
 import { ActionIcon, Alert, Badge, Button, FileButton, Group, Loader, Modal, Table, Text, Tooltip } from '@mantine/core'
-import { IconCircleCheck, IconClock, IconFileInvoice, IconTrash, IconUpload, IconX } from '@tabler/icons-react'
+import { IconTrash, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FilterChips, PageHeader, StatCard, StatGrid, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import {
   ApiError, apiDelete, apiGet, apiUpload, type InvoiceImportDetail, type InvoiceImportListItem, type List,
 } from '../lib/api'
@@ -13,8 +13,8 @@ function err(e: unknown): string {
 }
 
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
-  extracted: { label: 'Öneri bekliyor', color: 'yellow' },
-  confirmed: { label: 'Onaylandı', color: 'green' },
+  extracted: { label: 'Öneri bekliyor', color: 'gold' },
+  confirmed: { label: 'Onaylandı', color: 'brand' },
   discarded: { label: 'İptal', color: 'gray' },
 }
 
@@ -30,7 +30,6 @@ export default function InvoiceImports() {
   })
   const byStatus = countBy(data?.items, (i) => i.status)
   const rows = data?.items.filter((i) => !status || i.status === status) ?? []
-  const n = (v?: number) => (isLoading ? '…' : v ?? 0)
 
   const upload = useMutation({
     mutationFn: (file: File) => apiUpload<InvoiceImportDetail>('/invoice-imports', file),
@@ -61,14 +60,7 @@ export default function InvoiceImports() {
             )}
           </FileButton>
         } />
-      <StatGrid capped={data?.items.length === SUMMARY_LIMIT}>
-        <StatCard label="Yüklenen belge" value={n(data?.items.length)} icon={IconFileInvoice} />
-        <StatCard label="Öneri bekliyor" value={n(byStatus.extracted)} icon={IconClock} color="yellow" />
-        <StatCard label="Onaylandı" value={n(byStatus.confirmed)} icon={IconCircleCheck} color="green" />
-        <StatCard label="İptal" value={n(byStatus.discarded)} icon={IconX} color="gray" />
-      </StatGrid>
-
-      <Alert color="blue" mb="md">
+      <Alert color="gray" mb="md">
         Bunlar OCR önerileridir. Onaylamadan hiçbir kayıt oluşturulmaz.
       </Alert>
 
@@ -103,7 +95,7 @@ export default function InvoiceImports() {
                   <Table.Td>
                     {it.purchase_receipt_doc_no ? (
                       <Text
-                        span c="blue" style={{ cursor: 'pointer' }}
+                        span c="var(--mantine-color-anchor)" fw={600} style={{ cursor: 'pointer' }}
                         onClick={(e) => { e.stopPropagation(); navigate(`/alislar/${it.purchase_receipt_id}`) }}
                       >
                         {it.purchase_receipt_doc_no}
