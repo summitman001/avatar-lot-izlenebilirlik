@@ -1,32 +1,31 @@
 import {
-  Alert, Badge, Card, Group, Loader, Paper, SimpleGrid, Stack, Table, Text, useComputedColorScheme,
+  Alert, Badge, Card, Group, Loader, Paper, SimpleGrid, Stack, Table, Text,
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import lamb from '../assets/carcass/lamb.json'
+import { useState } from 'react'
+import butIcon from '../assets/cuts/but.svg?raw'
+import fireIcon from '../assets/cuts/fire.svg?raw'
+import gerdanIcon from '../assets/cuts/gerdan.svg?raw'
+import kaburgaIcon from '../assets/cuts/kaburga.svg?raw'
+import kiymaIcon from '../assets/cuts/kiyma.svg?raw'
+import kolIcon from '../assets/cuts/kol.svg?raw'
+import sirtIcon from '../assets/cuts/sirt.svg?raw'
 import { PART_LABEL, formatUnknownFieldsHint, scalePct } from '../lib/animalIntake'
 import {
   ApiError, apiGet,
-  type AnimalIntake, type AnimalIntakeForecast, type ForecastPart,
+  type AnimalIntake, type AnimalIntakeForecast, type ForecastPart, type IntakePartKey,
 } from '../lib/api'
 import { money, num, pct, qty, unitCost } from '../lib/format'
+import { CarcassDiagram } from './CarcassDiagram'
+import { InlineSvg } from './InlineSvg'
 
-// Bölgenin orta ağırlığına göre marka renginin tonunu seçer.
-function regionTone(midKg: number, minKg: number, maxKg: number, dark: boolean): { fill: string; ink: string } {
-  const ratio = maxKg > minKg ? (midKg - minKg) / (maxKg - minKg) : 0.5
-  const lightShades = [1, 2, 3, 5, 7]
-  // Koyu temada kart zaten siyah: ağır parça açık (kemik beyazı) tona gider.
-  const darkShades = [6, 5, 4, 2, 0]
-  const idx = Math.min(4, Math.max(0, Math.floor(ratio * 4.99)))
-  const shade = dark ? darkShades[idx] : lightShades[idx]
-  return {
-    fill: `var(--mantine-color-brand-${shade})`,
-    ink: shade >= 5 ? 'var(--mantine-color-white)' : 'var(--mantine-color-black)',
-  }
+const PART_ICON: Record<IntakePartKey, string> = {
+  but: butIcon, kol: kolIcon, sirt: sirtIcon, kaburga: kaburgaIcon, gerdan: gerdanIcon, kiyma: kiymaIcon, fire: fireIcon,
 }
 
 export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
-  const scheme = useComputedColorScheme('light')
-  const dark = scheme === 'dark'
+  // Şema ile tablo aynı parçayı birlikte vurgular.
+  const [active, setActive] = useState<string | null>(null)
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['animal-intake-forecast', intake.id, intake.updated_at],
@@ -62,12 +61,8 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
 
   const f = data!
   const partByKey = new Map<string, ForecastPart>(f.parts.map((p) => [p.part, p]))
-  const regionMids = lamb.regions.map((r) => Number(partByKey.get(r.id)?.kg_mid ?? '0'))
-  const minMid = Math.min(...regionMids)
-  const maxMid = Math.max(...regionMids)
   const profitMid = Number(f.totals.profit.mid)
   const isLivePreSlaughter = f.inputs.weight_basis === 'live' && f.dressing_ratio != null
-  const [vbX, vbY, vbW, vbH] = lamb.viewBox
 
   return (
     <Card withBorder>
@@ -136,105 +131,71 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
       </SimpleGrid>
 
       <Stack gap="md">
-        <Paper withBorder p="md" radius="md">
-          <svg
-            viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-            style={{ width: '100%', maxHeight: 260, display: 'block' }}
-            role="img"
-            aria-label="Kuzu karkas parçalama tahmini şeması"
-          >
-            {lamb.decor.map((dec, idx) => (
-              <path
-                key={idx}
-                d={dec.d}
-                fill={dark ? 'var(--mantine-color-dark-5)' : 'var(--mantine-color-gray-2)'}
-                stroke="var(--app-border)"
-                strokeWidth={1.5}
-              />
-            ))}
-            <path
-              d={lamb.outline}
-              fill="none"
-              stroke="var(--app-border)"
-              strokeWidth={2}
-            />
-            {lamb.regions.map((reg) => {
-              const part = partByKey.get(reg.id)
-              const tone = regionTone(Number(part?.kg_mid ?? '0'), minMid, maxMid, dark)
-              const rangeLabel = part ? `${num(part.kg_low, 1, 1)}–${num(part.kg_high, 1, 1)} kg` : '—'
-              return (
-                <g key={reg.id}>
-                  <path d={reg.d} fill={tone.fill} stroke="var(--mantine-color-body)" strokeWidth={2} />
-                  <text
-                    x={reg.labelAt[0]}
-                    y={reg.labelAt[1] - 4}
-                    textAnchor="middle"
-                    fill={tone.ink}
-                    fontSize={14}
-                    fontWeight={700}
-                  >
-                    {reg.label}
-                  </text>
-                  <text
-                    x={reg.labelAt[0]}
-                    y={reg.labelAt[1] + 15}
-                    textAnchor="middle"
-                    fill={tone.ink}
-                    fontSize={12}
-                    fontWeight={500}
-                  >
-                    {rangeLabel}
-                  </text>
-                </g>
-              )
-            })}
-          </svg>
-          <Group gap="xs" justify="center" mt="xs">
+        <Paper withBorder p="md" radius="md" className="carcass-panel">
+          <div>
+            <Text fz={26} fw={800} lh={1.1}>Kuzu</Text>
+            <Text size="sm" c="dimmed">Parça başına beklenen kg</Text>
+          </div>
+          <CarcassDiagram parts={f.parts} active={active} onActive={setActive} />
+          <Group gap="xl" justify="center" mt="md">
             {(['kiyma', 'fire'] as const).map((k) => {
               const p = partByKey.get(k)
               if (!p) return null
               return (
-                <Badge key={k} variant="light" color={k === 'fire' ? 'gray' : 'brand'}>
-                  {PART_LABEL[k]}: {num(p.kg_low, 1, 1)}–{num(p.kg_high, 1, 1)} kg
-                </Badge>
+                <Group key={k} gap="sm" wrap="nowrap">
+                  <InlineSvg svg={PART_ICON[k]} size={30} />
+                  <div>
+                    <Text fw={700} lh={1.2}>{PART_LABEL[k]}</Text>
+                    <Text size="sm" c="dimmed">{num(p.kg_low, 1, 1)}–{num(p.kg_high, 1, 1)} kg</Text>
+                  </div>
+                </Group>
               )
             })}
           </Group>
         </Paper>
 
-        <Table striped highlightOnHover withTableBorder>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Parça</Table.Th>
-              <Table.Th ta="right">Aralık (kg)</Table.Th>
-              <Table.Th ta="right">Orta (kg)</Table.Th>
-              <Table.Th ta="right">Satış €/kg</Table.Th>
-              <Table.Th ta="right">Maliyet €/kg</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {f.parts.map((p) => (
-              <Table.Tr key={p.part}>
-                <Table.Td>
-                  {PART_LABEL[p.part] ?? p.item_name}
-                  {p.part === 'fire' && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
-                </Table.Td>
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                  {num(p.kg_low)} – {num(p.kg_high)} kg
-                </Table.Td>
-                <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap' }}>
-                  {qty(p.kg_mid, 'kg')}
-                </Table.Td>
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                  {p.part === 'fire' ? '—' : unitCost(p.sale_price)}
-                </Table.Td>
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                  {p.part === 'fire' ? '—' : unitCost(p.cost_per_kg)}
-                </Table.Td>
+        <Table.ScrollContainer minWidth={560}>
+          <Table striped highlightOnHover withTableBorder>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Parça</Table.Th>
+                <Table.Th ta="right">Aralık (kg)</Table.Th>
+                <Table.Th ta="right">Orta (kg)</Table.Th>
+                <Table.Th ta="right">Satış €/kg</Table.Th>
+                <Table.Th ta="right">Maliyet €/kg</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {f.parts.map((p) => (
+                <Table.Tr
+                  key={p.part}
+                  className="forecast-row"
+                  data-active={active === p.part || undefined}
+                  onMouseEnter={() => setActive(p.part)}
+                  onMouseLeave={() => setActive(null)}
+                >
+                  <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                    <InlineSvg svg={PART_ICON[p.part]} size={20} className="forecast-icon" />
+                    {PART_LABEL[p.part] ?? p.item_name}
+                    {p.part === 'fire' && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
+                  </Table.Td>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                    {num(p.kg_low)} – {num(p.kg_high)} kg
+                  </Table.Td>
+                  <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap' }}>
+                    {qty(p.kg_mid, 'kg')}
+                  </Table.Td>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                    {p.part === 'fire' ? '—' : unitCost(p.sale_price)}
+                  </Table.Td>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                    {p.part === 'fire' ? '—' : unitCost(p.cost_per_kg)}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
 
         {f.warnings.length > 0 && (
           <Stack gap={4}>
