@@ -1,10 +1,14 @@
 import {
   Alert, Button, Divider, Group, Modal, NumberInput, Paper, SegmentedControl,
-  Select, Stack, Text, Textarea, TextInput,
+  Select, SimpleGrid, Stack, Text, Textarea, TextInput,
 } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import fatSvg from '../assets/fat/fat.svg?raw'
+import leanSvg from '../assets/fat/lean.svg?raw'
+import mediumSvg from '../assets/fat/medium.svg?raw'
 import {
   AGE_CLASS_LABEL, CARCASS_STATE_LABEL, INTAKE_MODE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL,
   computeIntakePreview, localDateTimeToUtcIso, toLocalDateTimeInput,
@@ -17,14 +21,6 @@ import {
 } from '../lib/api'
 import { money } from '../lib/format'
 import { InlineSvg } from './InlineSvg'
-
-// Geçici karkas kesit çizimleri; Kişi 3'ün web/src/assets/fat/{lean,medium,fat}.svg dosyaları
-// main'e gelince `?raw` importları ile değiştirilir (Bölüm 7.2).
-const TEMP_FAT_SVGS: Record<FatClass, string> = {
-  lean: '<svg viewBox="0 0 96 64" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="10" width="84" height="44" rx="14" stroke="currentColor" stroke-width="3"/><path d="M16 18 C38 14, 58 14, 80 18" stroke="currentColor" stroke-width="2" opacity="0.7"/></svg>',
-  medium: '<svg viewBox="0 0 96 64" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="10" width="84" height="44" rx="14" stroke="currentColor" stroke-width="3"/><path d="M14 19 C38 13, 58 13, 82 19" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity="0.7"/></svg>',
-  fat: '<svg viewBox="0 0 96 64" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="10" width="84" height="44" rx="14" stroke="currentColor" stroke-width="3"/><path d="M14 21 C38 12, 58 12, 82 21" stroke="currentColor" stroke-width="10" stroke-linecap="round" opacity="0.75"/></svg>',
-}
 
 function errMsg(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -73,6 +69,8 @@ function AnimalIntakeForm({
 }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  // Yaş ve yağlılık seçenekleri dar ekranda yan yana sığmaz.
+  const narrow = useMediaQuery('(max-width: 48em)')
   const isEdit = !!intake
 
   const [mode, setMode] = useState<AnimalIntakeMode>('carcass')
@@ -264,7 +262,7 @@ function AnimalIntakeForm({
         </Text>
       )}
 
-      <Group grow align="flex-start">
+      <SimpleGrid cols={{ base: 1, xs: 2 }}>
         <Select
           label="Tedarikçi"
           placeholder="Hayvan tedarikçisi seçin"
@@ -284,7 +282,7 @@ function AnimalIntakeForm({
           value={invoiceNo}
           onChange={(e) => setInvoiceNo(e.currentTarget.value)}
         />
-      </Group>
+      </SimpleGrid>
 
       <TextInput
         type="datetime-local"
@@ -297,7 +295,7 @@ function AnimalIntakeForm({
 
       {mode === 'carcass' ? (
         <>
-          <Group grow align="flex-start">
+          <SimpleGrid cols={{ base: 1, xs: 2 }}>
             <NumberInput
               label="Karkas ağırlığı (kg)"
               required
@@ -325,9 +323,9 @@ function AnimalIntakeForm({
                 <Text size="xs" c="dimmed" mt={4}>Tahminde %2 soğuma firesi düşülür</Text>
               )}
             </div>
-          </Group>
+          </SimpleGrid>
 
-          <Group grow align="flex-start">
+          <SimpleGrid cols={{ base: 1, xs: 2 }}>
             <div>
               <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
               <SegmentedControl
@@ -351,7 +349,7 @@ function AnimalIntakeForm({
               value={unitPrice}
               onChange={(v) => setUnitPrice(String(v))}
             />
-          </Group>
+          </SimpleGrid>
 
           <NumberInput
             label="Nakliye (€, isteğe bağlı)"
@@ -377,7 +375,7 @@ function AnimalIntakeForm({
             onChange={(v) => setLiveWeightKg(String(v))}
           />
 
-          <Group grow align="flex-start">
+          <SimpleGrid cols={{ base: 1, xs: 2 }}>
             <div>
               <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
               <SegmentedControl
@@ -401,9 +399,9 @@ function AnimalIntakeForm({
               value={unitPrice}
               onChange={(v) => setUnitPrice(String(v))}
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow align="flex-start">
+          <SimpleGrid cols={{ base: 1, xs: 2 }}>
             <NumberInput
               label="Nakliye (€, isteğe bağlı)"
               min={0}
@@ -422,7 +420,7 @@ function AnimalIntakeForm({
               value={slaughterCost}
               onChange={(v) => setSlaughterCost(String(v))}
             />
-          </Group>
+          </SimpleGrid>
         </>
       )}
 
@@ -447,6 +445,7 @@ function AnimalIntakeForm({
         <Text size="sm" fw={500} mb={4}>Yaş sınıfı</Text>
         <SegmentedControl
           fullWidth
+          orientation={narrow ? 'vertical' : 'horizontal'}
           disabled={!canEditObs}
           value={ageClass}
           onChange={setAgeClass}
@@ -463,6 +462,7 @@ function AnimalIntakeForm({
         <Text size="sm" fw={500} mb={4}>Yağlılık</Text>
         <SegmentedControl
           fullWidth
+          orientation={narrow ? 'vertical' : 'horizontal'}
           disabled={!canEditObs}
           value={fatClass}
           onChange={setFatClass}
@@ -471,7 +471,7 @@ function AnimalIntakeForm({
               value: 'lean',
               label: (
                 <Group gap={6} justify="center" wrap="nowrap">
-                  <InlineSvg svg={TEMP_FAT_SVGS.lean} width={28} height={18} />
+                  <InlineSvg svg={leanSvg} width={36} height={24} />
                   <span>Az yağlı</span>
                 </Group>
               ),
@@ -480,7 +480,7 @@ function AnimalIntakeForm({
               value: 'medium',
               label: (
                 <Group gap={6} justify="center" wrap="nowrap">
-                  <InlineSvg svg={TEMP_FAT_SVGS.medium} width={28} height={18} />
+                  <InlineSvg svg={mediumSvg} width={36} height={24} />
                   <span>Orta</span>
                 </Group>
               ),
@@ -489,7 +489,7 @@ function AnimalIntakeForm({
               value: 'fat',
               label: (
                 <Group gap={6} justify="center" wrap="nowrap">
-                  <InlineSvg svg={TEMP_FAT_SVGS.fat} width={28} height={18} />
+                  <InlineSvg svg={fatSvg} width={36} height={24} />
                   <span>Yağlı</span>
                 </Group>
               ),

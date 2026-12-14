@@ -189,13 +189,13 @@ export function computeIntakePreview(params: {
   }
 }
 
-// Oran string'ini ("0.4600" / "0.4650") yüzdeye ("46" / "46,5") çevirir.
+// Oran string'ini ("0.4600" / "0.4650") tam yüzdeye ("46" / "47") çevirir.
 export function scalePct(ratioStr: string): string {
   const d = parseDec(ratioStr)
   if (!d) return num(ratioStr)
   if (d.scale <= 2) {
     const scaled = d.value * pow10(2 - d.scale)
-    return num(scaled.toString(), 0, 2)
+    return num(scaled.toString(), 0, 0)
   }
-  return num(formatScaled(d.value, d.scale - 2), 0, 2)
+  return num(formatScaled(d.value, d.scale - 2), 0, 0)
 }
