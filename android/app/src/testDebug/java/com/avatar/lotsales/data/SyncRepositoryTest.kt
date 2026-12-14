@@ -80,6 +80,13 @@ class SyncRepositoryTest {
         assertEquals(BigDecimal("85.000"), lot(LOT).available)
         assertTrue(lot(LOT).sellable)
         assertFalse(lot(BLOCKED_LOT).sellable)
+        assertEquals("sucuk", lot(LOT).cutType)
+        assertEquals("but", lot(KUZU_BUT_LOT).cutType)
+        assertEquals(null, lot(RAW_LOT).cutType)
+        assertEquals(
+            listOf("but", "kiyma", "sucuk"),
+            db.column("SELECT cut_type FROM items WHERE cut_type IS NOT NULL ORDER BY cut_type"),
+        )
         val error = runCatching { sales.createSale(MARKET_A, listOf(sale(BLOCKED_LOT, "1"))) }.exceptionOrNull()
         assertTrue("bloke lot satilamamali: $error", (error as? SaleException)?.error is SaleError.LotNotSellable)
     }

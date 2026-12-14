@@ -21,9 +21,12 @@ import java.math.BigDecimal
         SalesOrderEntity::class, SalesLineEntity::class, BlockedLotEntity::class, OutboxEntity::class,
         SyncStateEntity::class, WarehouseEntity::class, CustomerReturnEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = Migration1To2::class)], // v2: warehouses + customer_returns
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = Migration1To2::class), // v2: warehouses + customer_returns
+        AutoMigration(from = 2, to = 3, spec = Migration2To3::class), // v3: items.cut_type
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -41,6 +44,17 @@ class Migration1To2 : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) {
         db.execSQL("UPDATE sync_state SET value = '0' WHERE `key` = 'last_pull_seq'")
         db.execSQL("UPDATE lots SET qty_on_hand_server = '0.000'")
+    }
+}
+
+/**
+ * v3: items.cut_type eklenir (ALTER TABLE items ADD COLUMN cut_type TEXT). Urunler v2'de cut_type'siz cekildi ve
+ * imlec onlari coktan gecti; imlec sifirlanir ki ilk senkron urunleri kesim tipleriyle yeniden yazsin. Bakiyeler
+ * korunur: tekrar gelen bakiyeli lot kayitlari ayni sunucu bakiyesini yazar.
+ */
+class Migration2To3 : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE sync_state SET value = '0' WHERE `key` = 'last_pull_seq'")
     }
 }
 

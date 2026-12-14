@@ -26,6 +26,10 @@ data class LotView(
     val blockedReason: String?,
     /** urunun varsayilan satis fiyati (yoksa veya urun senkronlanmadiysa null) */
     val salePrice: BigDecimal? = null,
+    /** urunun kesim tipi (simge ve stok haritasi); yoksa null */
+    val cutType: String? = null,
+    /** adetli urunde bir adedin kg'i (stok haritasi kg toplami icin); yoksa null */
+    val unitWeightKg: BigDecimal? = null,
 ) {
     val sellable: Boolean get() = !blocked && lot.status == "active"
 
@@ -56,6 +60,8 @@ fun buildLotViews(
             blocked = lot.id in blockedById || lot.status in setOf("blocked", "recalled"),
             blockedReason = blockedById[lot.id]?.reason,
             salePrice = item?.defaultSalePrice,
+            cutType = item?.cutType,
+            unitWeightKg = item?.unitWeightKg,
         )
     }
 }

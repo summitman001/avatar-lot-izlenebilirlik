@@ -6,6 +6,7 @@ import com.avatar.lotsales.BuildConfig
 import com.avatar.lotsales.data.db.AppDatabase
 import com.avatar.lotsales.data.net.AppJson
 import com.avatar.lotsales.data.net.FakeApiInterceptor
+import com.avatar.lotsales.data.net.PlannerApi
 import com.avatar.lotsales.data.net.SyncApi
 import dagger.Module
 import dagger.Provides
@@ -45,10 +46,17 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun syncApi(client: OkHttpClient): SyncApi = Retrofit.Builder()
+    fun retrofit(client: OkHttpClient): Retrofit = Retrofit.Builder()
         .baseUrl(BuildConfig.API_BASE_URL)
         .client(client)
         .addConverterFactory(AppJson.asConverterFactory("application/json; charset=utf-8".toMediaType()))
         .build()
-        .create()
+
+    @Provides
+    @Singleton
+    fun syncApi(retrofit: Retrofit): SyncApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun plannerApi(retrofit: Retrofit): PlannerApi = retrofit.create()
 }

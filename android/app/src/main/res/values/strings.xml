@@ -116,6 +116,65 @@
     <string name="cancel">Vazgeç</string>
     <string name="back">Geri</string>
 
+    <!-- Kesim tipleri, stok haritası, hayvan girişi ve parçalama tahmini -->
+    <string name="cut_gerdan">Gerdan</string>
+    <string name="cut_kol">Kol</string>
+    <string name="cut_sirt">Sırt</string>
+    <string name="cut_kaburga">Kaburga</string>
+    <string name="cut_but">But</string>
+    <string name="cut_kiyma">Kıyma</string>
+    <string name="cut_sucuk">Sucuk</string>
+    <string name="cut_fire">Fire</string>
+    <string name="cut_other">Diğer</string>
+
+    <string name="lots_open_stock_map">Stok haritası</string>
+    <string name="lots_open_intakes">Parçalama tahminleri</string>
+    <string name="title_stock_map">Stok Haritası</string>
+    <string name="title_intakes">Parçalama Tahminleri</string>
+    <string name="title_intake_forecast">Parçalama Tahmini</string>
+
+    <string name="map_description">Stok haritası</string>
+    <string name="map_no_stock">Stok yok</string>
+    <string name="map_legend_ok">Satışta</string>
+    <string name="map_legend_blocked">Yalnız bloke</string>
+    <string name="map_hint">Lotlarını görmek için bir bölgeye ya da kesime dokunun.</string>
+    <string name="map_cut_empty">Bu kesimde satışa uygun lot yok.</string>
+
+    <string name="remote_offline">Bu ekran için internet gerekir</string>
+    <string name="remote_failed">Sunucuya ulaşılamadı</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="intakes_empty">Henüz hayvan giriş fişi yok.</string>
+    <string name="intake_weight_live">%1$s canlı</string>
+    <string name="intake_weight_carcass">%1$s karkas</string>
+    <string name="intake_mode_live">Canlı</string>
+    <string name="intake_mode_carcass">Kesilmiş</string>
+    <string name="intake_status_draft">Taslak</string>
+    <string name="intake_status_received">Teslim alındı</string>
+    <string name="intake_status_slaughtered">Kesildi</string>
+    <string name="intake_status_cancelled">İptal</string>
+    <string name="carcass_hot">Sıcak</string>
+    <string name="carcass_cold">Soğuk</string>
+
+    <string name="forecast_unavailable">Tahmin servisi şu an kullanılamıyor</string>
+    <string name="forecast_carcass_estimate">Tahmini karkas %1$s (randıman %2$s)</string>
+    <string name="forecast_parts_title">Parça tahmini</string>
+    <string name="forecast_part_prices">Satış %1$s · maliyet %2$s €/kg</string>
+    <string name="forecast_part_fire_sub">Fire · satış fiyatı yok</string>
+    <string name="forecast_total_cost">Toplam maliyet</string>
+    <string name="forecast_cost_per_kg">Karkas kg maliyeti</string>
+    <string name="forecast_revenue">Beklenen ciro</string>
+    <string name="forecast_profit">Beklenen brüt kâr</string>
+    <string name="forecast_margin">Marj</string>
+    <string name="forecast_worst_best">en kötü %1$s · en iyi %2$s</string>
+    <string name="forecast_badge_synthetic">Sentetik veriyle eğitilmiş model</string>
+    <string name="forecast_badge_history">Bu tedarikçiden %1$d kesim</string>
+    <string name="forecast_badge_unknown">%1$s girilirse aralık daralabilir</string>
+    <string name="forecast_model">Model: %1$s %2$s · kapsama %3$s</string>
+    <string name="field_sex">Cinsiyet</string>
+    <string name="field_age_class">Yaş sınıfı</string>
+    <string name="field_fat_class">Yağlılık</string>
+    <string name="and">ve</string>
+
     <string name="notif_channel_reviews">Satış incelemeleri</string>
     <string name="notif_sale_reviewed_title">%1$s incelendi</string>
     <string name="notif_sale_reviewed_text">İhlalli satış merkezde incelendi.</string>

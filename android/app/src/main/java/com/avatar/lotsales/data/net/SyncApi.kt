@@ -81,6 +81,7 @@ data class ItemDto(
     @SerialName("base_uom") val baseUom: String,
     @SerialName("unit_weight_kg") val unitWeightKg: String? = null,
     @SerialName("default_sale_price") val defaultSalePrice: String? = null,
+    @SerialName("cut_type") val cutType: String? = null,
 )
 
 @Serializable

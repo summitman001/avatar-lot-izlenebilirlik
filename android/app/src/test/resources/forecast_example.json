@@ -1,0 +1,36 @@
+{
+  "intake_id": "01a19b00-0000-7000-8000-000000000001",
+  "computed_at": "2026-12-09T08:32:10Z",
+  "inputs": {
+    "mode": "carcass",
+    "species": "lamb",
+    "weight_basis": "carcass_given",
+    "live_weight_kg": null,
+    "carcass_weight_kg": "25.000",
+    "carcass_state": "cold",
+    "carcass_weight_cold_kg": "25.000",
+    "sex": null,
+    "age_class": "young",
+    "fat_class": null,
+    "supplier_id": "01a19b00-0000-7000-8000-0000000000aa",
+    "supplier_name": "Yayla Hayvancılık"
+  },
+  "unknown_fields": ["sex", "fat_class"],
+  "supplier_history": { "cutting": 0, "dressing": 0 },
+  "carcass": { "low": "25.000", "mid": "25.000", "high": "25.000", "source": "given" },
+  "dressing_ratio": null,
+  "parts": [
+    { "part": "but", "region": "but", "item_id": "…", "item_code": "KUZU-BUT", "item_name": "Kuzu But",
+      "kg_low": "7.285", "kg_mid": "7.750", "kg_high": "8.215",
+      "sale_price": "16.0000", "allocated_cost": "111.49", "cost_per_kg": "14.3858" }
+  ],
+  "totals": {
+    "total_cost": "287.50",
+    "effective_cost_per_kg": { "low": "11.5000", "mid": "11.5000", "high": "11.5000" },
+    "revenue": { "low": "300.58", "mid": "319.75", "high": "338.95" },
+    "profit": { "low": "13.08", "mid": "32.25", "high": "51.45" },
+    "margin_pct_mid": "10.09"
+  },
+  "model": { "name": "intake_stub", "version": "0.1.0", "coverage": "0.80", "synthetic": true },
+  "warnings": ["Model sentetik veriyle eğitildi; aralıklar gerçek kesimlerle daralacak."]
+}

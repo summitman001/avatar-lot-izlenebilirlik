@@ -89,6 +89,15 @@ object LotsRoute
 object LotListRoute
 
 @Serializable
+object StockMapRoute
+
+@Serializable
+object IntakesRoute
+
+@Serializable
+data class IntakeForecastRoute(val id: String)
+
+@Serializable
 data class NewSaleRoute(val lotId: String? = null)
 
 @Serializable
@@ -111,7 +120,7 @@ private data class Tab(
 
 private val tabs = listOf(
     Tab(R.string.tab_lots, R.string.title_lots, R.drawable.ic_inventory_2, R.drawable.ic_inventory_2_fill, LotsRoute) {
-        it.hasRoute<LotsRoute>() || it.hasRoute<LotListRoute>()
+        it.hasRoute<LotsRoute>() || it.lotsInner()
     },
     Tab(R.string.tab_new_sale, R.string.title_new_sale, R.drawable.ic_shopping_cart, R.drawable.ic_shopping_cart_fill, NewSaleRoute()) {
         it.hasRoute<NewSaleRoute>()
@@ -121,6 +130,10 @@ private val tabs = listOf(
     },
     Tab(R.string.tab_sync, R.string.title_sync, R.drawable.ic_cloud_sync, R.drawable.ic_cloud_sync_fill, SyncRoute) { it.hasRoute<SyncRoute>() },
 )
+
+/** Lotlar sekmesinin ic ekranlari (geri oku gorunur). */
+private fun NavDestination.lotsInner() =
+    hasRoute<LotListRoute>() || hasRoute<StockMapRoute>() || hasRoute<IntakesRoute>() || hasRoute<IntakeForecastRoute>()
 
 // Fade-through: eski ekran hizla solar, yenisi hafif buyuyerek gelir (~310 ms).
 private val enterSpec = tween<Float>(220, delayMillis = 90)
@@ -138,13 +151,16 @@ fun AppRoot() {
     val sync by syncVm.ui.collectAsStateWithLifecycle()
     val entry = nav.currentBackStackEntryAsState().value
     val destination = entry?.destination
-    // Geri yalniz ic ekranlarda: lot listesi, satis detayi ve lot kartindan acilan satis (sekme kokleri Material'e gore geri tasimaz)
-    val canGoBack = destination?.hasRoute<SaleDetailRoute>() == true || destination?.hasRoute<LotListRoute>() == true ||
+    // Geri yalniz ic ekranlarda: Lotlar'in ic ekranlari, satis detayi ve lot kartindan acilan satis (sekme kokleri Material'e gore geri tasimaz)
+    val canGoBack = destination?.hasRoute<SaleDetailRoute>() == true || destination?.lotsInner() == true ||
         (destination?.hasRoute<NewSaleRoute>() == true && entry.toRoute<NewSaleRoute>().lotId != null)
     val tab = tabs.firstOrNull { destination?.let(it.isCurrent) == true } ?: tabs.first()
     val title = when {
         destination?.hasRoute<SaleDetailRoute>() == true -> R.string.title_sale_detail
         destination?.hasRoute<LotListRoute>() == true -> R.string.title_lot_list
+        destination?.hasRoute<StockMapRoute>() == true -> R.string.title_stock_map
+        destination?.hasRoute<IntakesRoute>() == true -> R.string.title_intakes
+        destination?.hasRoute<IntakeForecastRoute>() == true -> R.string.title_intake_forecast
         else -> tab.title
     }
     Scaffold(
@@ -199,8 +215,17 @@ fun AppRoot() {
                     popExitTransition = { fadeOut(tween(90)) },
                 ) {
                     screen<LotsRoute> {
-                        LotsScreen(onOpenList = { nav.navigate(LotListRoute) }, sync = sync, onRefresh = syncVm::syncNow)
+                        LotsScreen(
+                            onOpenList = { nav.navigate(LotListRoute) },
+                            sync = sync,
+                            onRefresh = syncVm::syncNow,
+                            onOpenStockMap = { nav.navigate(StockMapRoute) },
+                            onOpenIntakes = { nav.navigate(IntakesRoute) },
+                        )
                     }
+                    screen<StockMapRoute> { StockMapScreen() }
+                    screen<IntakesRoute> { IntakesScreen(onOpen = { id -> nav.navigate(IntakeForecastRoute(id)) }) }
+                    screen<IntakeForecastRoute> { IntakeForecastScreen() }
                     screen<LotListRoute> {
                         LotListScreen(
                             onSell = { lotId -> nav.navigate(NewSaleRoute(lotId)) },

@@ -38,6 +38,10 @@ class LotsScreenTest {
 
     private lateinit var db: AppDatabase
 
+    // Ust sinir; kosul saglaninca bekleme hemen biter. CI'da sinifin ilk testi Robolectric + Compose + Room'un
+    // soguk acilisini oduyor ve 5 sn'yi asip ara ara dusuyordu (#36, #39).
+    private val dbWaitMs = 20_000L
+
     // aktif lotun SKT'si test tarihine göre kritik olabilir: buton metni ikisinden biri
     private val sellButton = hasText("Satışa ver") or hasText("Öncelikli sat")
 
@@ -61,7 +65,7 @@ class LotsScreenTest {
         compose.setContent { LotsScreen(onOpenList = { opened = true }, vm = vm) }
 
         // Room Flow'u kendi executor'unda calisir; compose kurali onu beklemez.
-        compose.waitUntil(5_000) { vm.all.value.size == 2 }
+        compose.waitUntil(dbWaitMs) { vm.all.value.size == 2 }
         compose.onNodeWithText("SUC-2026-045", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Lot listesini aç", substring = true).performScrollTo().performClick()
 
@@ -74,7 +78,7 @@ class LotsScreenTest {
         val vm = LotsViewModel(LotRepository(db))
         compose.setContent { LotListScreen(onSell = { opened += it }, vm = vm, warehouse = "WH-MAIN") }
 
-        compose.waitUntil(5_000) { vm.lots.value.size == 2 }
+        compose.waitUntil(dbWaitMs) { vm.lots.value.size == 2 }
         val list = compose.onNode(hasScrollToIndexAction())
 
         // kapalı satırda ayrıntı yok; bloke satır dokununca gerekçe açılır, satış butonu çıkmaz
@@ -99,9 +103,9 @@ class LotsScreenTest {
         val vm = LotsViewModel(LotRepository(db))
         compose.setContent { LotListScreen(onSell = {}, vm = vm) }
 
-        compose.waitUntil(5_000) { vm.lots.value.size == 2 }
+        compose.waitUntil(dbWaitMs) { vm.lots.value.size == 2 }
         compose.onNodeWithText("Bloke · 1").performClick()
-        compose.waitUntil(5_000) { vm.lots.value.size == 1 }
+        compose.waitUntil(dbWaitMs) { vm.lots.value.size == 1 }
 
         compose.onAllNodesWithText("SUC-2026-045", substring = true).assertCountEquals(0)
         compose.onNodeWithText("SUC-2026-099", substring = true).assertExists()

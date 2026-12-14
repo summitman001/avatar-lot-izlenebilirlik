@@ -184,7 +184,10 @@ class SyncRepository @Inject constructor(private val db: AppDatabase, private va
             "item" -> if (delete) db.master().deleteItem(change.entityId) else {
                 val d = AppJson.decodeFromJsonElement(ItemDto.serializer(), change.payload)
                 db.master().upsertItem(
-                    ItemEntity(d.id, d.code, d.name, d.itemType, d.baseUom, d.unitWeightKg?.let(::BigDecimal), d.defaultSalePrice?.let(::BigDecimal)),
+                    ItemEntity(
+                        d.id, d.code, d.name, d.itemType, d.baseUom, d.unitWeightKg?.let(::BigDecimal), d.defaultSalePrice?.let(::BigDecimal),
+                        d.cutType,
+                    ),
                 )
             }
             "customer" -> if (delete) db.master().deleteCustomer(change.entityId) else {
