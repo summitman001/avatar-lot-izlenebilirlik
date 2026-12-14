@@ -625,7 +625,8 @@ Amaç: Bölüm 4.5'teki `/predict/intake` uç noktasını önce sahte (stub), so
    - Düzeltme: `oran_mid += r_p × n/(n+k)`; ardından oranlar ≥ 0'a kırpılıp toplamı 1'e normalize edilir.
    - Aralık:
      - `n < 10` ise küresel `q_p` kullanılır.
-     - `n ≥ 10` ise `q_p_eff = max(0.5·q_p, geçmişin düzeltilmiş artıklarının sonlu örnek 0,80 kantili)`.
+     - `n ≥ 10` ise `q_p_eff = min(q_p, max(0.5·q_p, geçmişin düzeltilmiş artıklarının sonlu örnek 0,80 kantili))`.
+     - Üst sınır `q_p` gereklidir: geçmiş kayıtlarında gözlem alanları olmadığı için artıklar cinsiyet, yaş ve yağlılık etkisini de taşır; sınır olmazsa geçmiş 10 kayda ulaşınca aralık çoğu parçada genişler.
    - Randıman geçmişi için aynı formül (tek değişken).
 8. **Tutarlılık.** Orta oranlar toplamı 1'e normalize edilir. Kg değerleri 3 ondalığa yuvarlanır; yuvarlama artığı en büyük orta değerli parçaya eklenir ki toplam `carcass.mid`'e eşit olsun.
 9. **Model servisi.** Gerçek model hazır olunca `/predict/intake` stub yerine modelleri kullanır. `model.name = "intake_ridge"`, `version = "1.0.0"`, `synthetic = true`, uyarı metni Bölüm 4.5'teki gibi.
