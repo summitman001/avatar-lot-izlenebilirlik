@@ -82,6 +82,7 @@ func nextSequenceNo(ctx context.Context, tx *sql.Tx, prefix string) (string, err
 var sequenceOwners = map[string]string{
 	"AF":  "purchase_receipt.doc_no",
 	"CUT": "cutting_order.order_no",
+	"HG":  "animal_intake.intake_no",
 	"IAD": "customer_return.return_no",
 	"RCL": "recall.recall_no",
 	"SAT": "sales_order.order_no",

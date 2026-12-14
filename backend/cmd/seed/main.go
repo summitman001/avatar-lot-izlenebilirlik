@@ -213,8 +213,9 @@ func (s *seeder) items(ctx context.Context, goldenDir string) error {
 		}
 	}
 	days := func(n int) *int { return &n }
-	cutPart := func(code, name string, shelfLife int) domain.Item {
-		return domain.Item{Code: code, Name: name, ItemType: "cut_part", BaseUOM: "kg", DefaultSalePrice: partPrice[code], ShelfLifeDays: days(shelfLife)}
+	// cut_type: stok simgesi ve kasap semasi bolgesi (docs/hayvan-girisi-gorev-dosyasi.md, Bolum 7.1).
+	cutPart := func(code, name, cutType string, shelfLife int) domain.Item {
+		return domain.Item{Code: code, Name: name, ItemType: "cut_part", CutType: str(cutType), BaseUOM: "kg", DefaultSalePrice: partPrice[code], ShelfLifeDays: days(shelfLife)}
 	}
 	for _, v := range []domain.Item{
 		// material_category Gorev 1 maliyet hesabinin kategori alanidir (meat|spice|casing|other);
@@ -223,16 +224,16 @@ func (s *seeder) items(ctx context.Context, goldenDir string) error {
 		{Code: "BAHARAT-SUCUK", Name: "Sucuk Baharatı", ItemType: "raw", BaseUOM: "kg", MaterialCategory: str("spice"), ShelfLifeDays: days(365)},
 		{Code: "BAGIRSAK", Name: "Bağırsak", ItemType: "raw", BaseUOM: "kg", MaterialCategory: str("casing"), ShelfLifeDays: days(180)},
 		// VARSAYIM: default_sale_price 24.90 yarışma dokümanından gelmez (docs/assumptions.md, "VKP varsayımı").
-		{Code: "SUCUK-NARIN-1KG", Name: "Narin Sucuk 1 kg", ItemType: "finished", BaseUOM: "adet", UnitWeightKg: qtyP("1.000"),
+		{Code: "SUCUK-NARIN-1KG", Name: "Narin Sucuk 1 kg", ItemType: "finished", CutType: str("sucuk"), BaseUOM: "adet", UnitWeightKg: qtyP("1.000"),
 			DefaultSalePrice: amtP("24.9000"), ShelfLifeDays: days(90)},
 		{Code: "KUZU-BUTUN", Name: "Bütün Kuzu", ItemType: "raw", BaseUOM: "kg", ShelfLifeDays: days(5)},
-		cutPart("KUZU-BUT", "Kuzu But", 5),
-		cutPart("KUZU-KOL", "Kuzu Kol", 5),
-		cutPart("KUZU-SIRT", "Kuzu Sırt", 5),
-		cutPart("KUZU-KABURGA", "Kuzu Kaburga", 5),
-		cutPart("KUZU-GERDAN", "Kuzu Gerdan", 5),
-		cutPart("KUZU-KIYMA", "Kuzu Kıyma", 2),
-		{Code: "KUZU-FIRE", Name: "Kuzu Fire", ItemType: "waste", BaseUOM: "kg"}, // fire: satilmaz, SKT'siz
+		cutPart("KUZU-BUT", "Kuzu But", "but", 5),
+		cutPart("KUZU-KOL", "Kuzu Kol", "kol", 5),
+		cutPart("KUZU-SIRT", "Kuzu Sırt", "sirt", 5),
+		cutPart("KUZU-KABURGA", "Kuzu Kaburga", "kaburga", 5),
+		cutPart("KUZU-GERDAN", "Kuzu Gerdan", "gerdan", 5),
+		cutPart("KUZU-KIYMA", "Kuzu Kıyma", "kiyma", 2),
+		{Code: "KUZU-FIRE", Name: "Kuzu Fire", ItemType: "waste", CutType: str("fire"), BaseUOM: "kg"}, // fire: satilmaz, SKT'siz
 	} {
 		v.IsActive = true
 		existing, err := s.lookup(ctx, "item", v.Code)

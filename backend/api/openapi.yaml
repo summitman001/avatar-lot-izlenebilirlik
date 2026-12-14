@@ -29,6 +29,7 @@ tags:
   - name: invoice-ocr
   - name: transfer
   - name: lot-ops
+  - name: animal-intake
 paths:
   /lots/{id}/waste:
     parameters: [{ $ref: "#/components/parameters/Id" }]
@@ -177,6 +178,129 @@ paths:
       responses:
         "200": { description: OK }
         "404": { $ref: "#/components/responses/Error" }
+  /animal-intakes:
+    get:
+      tags: [animal-intake]
+      summary: Hayvan giris fisleri (weighed_at, intake_no azalan)
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AnimalIntakeStatus" } }
+        - { name: mode, in: query, schema: { $ref: "#/components/schemas/AnimalIntakeMode" } }
+        - { name: supplier_id, in: query, schema: { $ref: "#/components/schemas/Id" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/AnimalIntake" } } } }
+    post:
+      tags: [animal-intake]
+      summary: Taslak hayvan giris fisi (HG-YYYY-NNN); id ile idempotent
+      description: |
+        live: live_weight_kg zorunlu (0 < x <= 1500), carcass_weight_kg ve carcass_state bos.
+        carcass: carcass_weight_kg (0 < x <= 1000) ve carcass_state zorunlu, live_weight_kg ve slaughter_cost bos.
+        Tedarikci supplier_type = livestock olmali. total_price ve total_cost sunucuda hesaplanir.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntakeInput" } } }
+      responses:
+        "201": { description: Olusturuldu, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /animal-intakes/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [animal-intake]
+      summary: Hayvan giris fisi
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [animal-intake]
+      summary: Fis alanlarini duzelt (gonderilmeyen alan degismez, null bosaltir)
+      description: |
+        draft: mode disindaki tum alanlar. live + received: sex, age_class, fat_class, transport_cost, slaughter_cost, note.
+        Lotu olusmus fis: yalniz sex, age_class, fat_class, note. cancelled: hicbiri.
+        Bilinmeyen alan 400, durumda izinli olmayan alan 409.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntakeInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /animal-intakes/{id}/receive:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [animal-intake]
+      summary: Taslak fisi teslim al (kesilmiste alis fisi + KZ lotu olusur)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                warehouse_id: { description: "carcass fiste zorunlu, live fiste verilmez", oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /animal-intakes/{id}/slaughter:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [animal-intake]
+      summary: Teslim alinmis canli fisin kesimi (karkas tartimi; alis fisi + KZ lotu olusur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [carcass_weight_kg, carcass_state, slaughtered_at, warehouse_id]
+              properties:
+                carcass_weight_kg: { $ref: "#/components/schemas/Qty" }
+                carcass_state: { $ref: "#/components/schemas/CarcassState" }
+                slaughtered_at: { $ref: "#/components/schemas/DateTime" }
+                slaughter_cost: { description: "verilirse fisteki degerin yerine gecer", oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+                warehouse_id: { $ref: "#/components/schemas/Id" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /animal-intakes/{id}/cancel:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [animal-intake]
+      summary: Taslak veya teslim alinmis (kesilmemis) canli fisi iptal et
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /animal-intakes/{id}/cutting-order:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [animal-intake]
+      summary: Fisin lotundan taslak parcalama emri (turun en yeni recetesi, deger yontemi, tum lot)
+      responses:
+        "201": { description: Olusturuldu (CuttingOrder) }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /animal-intakes/{id}/forecast:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [animal-intake]
+      summary: Parcalama tahmini (karkas, parca kg araliklari, maliyet dagitimi, ciro ve kar)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntakeForecast" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /health:
     get:
       tags: [system]
@@ -1023,9 +1147,11 @@ components:
     Id: { type: string, format: uuid, description: UUIDv7, examples: ["0192f6c2-7b1e-7c3a-9d2e-5a1f0c4b8e21"] }
     Qty: { type: string, pattern: '^-?\d+(\.\d{1,3})?$', description: "Miktar, en fazla 3 ondalik, JSON string", examples: ["25.000"] }
     Amount: { type: string, pattern: '^-?\d+(\.\d{1,4})?$', description: "Tutar / birim maliyet, en fazla 4 ondalik, JSON string", examples: ["18.1588"] }
+    Money: { type: string, pattern: '^-?\d+(\.\d{1,2})?$', description: "Kurus hassasiyetli tutar, en fazla 2 ondalik, JSON string", examples: ["287.50"] }
     Date: { type: string, format: date, examples: ["2026-03-01"] }
     DateTime: { type: string, format: date-time, description: RFC3339 UTC, examples: ["2026-03-01T08:30:00.123Z"] }
     ItemType: { enum: [raw, finished, cut_part, by_product, waste] }
+    CutType: { enum: [but, kol, sirt, kaburga, gerdan, kiyma, fire, sucuk, other] }
     Uom: { enum: [kg, adet] }
     LotStatus: { enum: [active, blocked, recalled, consumed] }
     ErrorBody:
@@ -1038,6 +1164,116 @@ components:
           properties:
             code: { enum: [bad_request, validation_error, not_found, conflict, method_not_allowed, internal, unavailable] }
             message: { type: string }
+    AnimalIntakeMode: { enum: [live, carcass] }
+    AnimalIntakeStatus: { enum: [draft, received, slaughtered, cancelled] }
+    CarcassState: { enum: [hot, cold] }
+    AnimalIntakeInput:
+      type: object
+      required: [mode, species, supplier_id, weighed_at, price_basis, unit_price]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        mode: { $ref: "#/components/schemas/AnimalIntakeMode" }
+        species: { enum: [lamb] }
+        supplier_id: { $ref: "#/components/schemas/Id" }
+        invoice_no: { type: [string, "null"], maxLength: 60 }
+        weighed_at: { $ref: "#/components/schemas/DateTime" }
+        live_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
+        carcass_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
+        carcass_state: { oneOf: [{ $ref: "#/components/schemas/CarcassState" }, { type: "null" }] }
+        price_basis: { enum: [per_kg, per_head] }
+        unit_price: { $ref: "#/components/schemas/Amount" }
+        transport_cost: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        slaughter_cost: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        sex: { enum: [male, female, null] }
+        age_class: { enum: [young, yearling, adult, null] }
+        fat_class: { enum: [lean, medium, fat, null] }
+        note: { type: [string, "null"], maxLength: 500 }
+    AnimalIntake:
+      allOf:
+        - $ref: "#/components/schemas/AnimalIntakeInput"
+        - type: object
+          properties:
+            intake_no: { type: string, examples: ["HG-2026-001"] }
+            status: { $ref: "#/components/schemas/AnimalIntakeStatus" }
+            supplier_name: { type: string }
+            slaughtered_at: { oneOf: [{ $ref: "#/components/schemas/DateTime" }, { type: "null" }] }
+            total_price: { $ref: "#/components/schemas/Money" }
+            total_cost: { $ref: "#/components/schemas/Money" }
+            lot_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+            lot_no: { type: [string, "null"], examples: ["KZ-2026-004"] }
+            purchase_receipt_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+            purchase_doc_no: { type: [string, "null"] }
+            cutting_order_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+            cutting_order_no: { type: [string, "null"], description: "fisin lotunu kullanan en yeni parcalama emri" }
+            created_at: { $ref: "#/components/schemas/DateTime" }
+            updated_at: { $ref: "#/components/schemas/DateTime" }
+    QtyRange:
+      type: object
+      properties: { low: { $ref: "#/components/schemas/Qty" }, mid: { $ref: "#/components/schemas/Qty" }, high: { $ref: "#/components/schemas/Qty" } }
+    MoneyRange:
+      type: object
+      properties: { low: { $ref: "#/components/schemas/Money" }, mid: { $ref: "#/components/schemas/Money" }, high: { $ref: "#/components/schemas/Money" } }
+    AmountRange:
+      type: object
+      properties: { low: { $ref: "#/components/schemas/Amount" }, mid: { $ref: "#/components/schemas/Amount" }, high: { $ref: "#/components/schemas/Amount" } }
+    AnimalIntakeForecast:
+      type: object
+      properties:
+        intake_id: { $ref: "#/components/schemas/Id" }
+        computed_at: { $ref: "#/components/schemas/DateTime" }
+        inputs:
+          type: object
+          properties:
+            mode: { $ref: "#/components/schemas/AnimalIntakeMode" }
+            species: { enum: [lamb] }
+            weight_basis: { enum: [carcass_given, live, carcass_measured] }
+            live_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
+            carcass_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
+            carcass_state: { oneOf: [{ $ref: "#/components/schemas/CarcassState" }, { type: "null" }] }
+            carcass_weight_cold_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
+            sex: { type: [string, "null"] }
+            age_class: { type: [string, "null"] }
+            fat_class: { type: [string, "null"] }
+            supplier_id: { $ref: "#/components/schemas/Id" }
+            supplier_name: { type: string }
+        unknown_fields: { type: array, items: { enum: [sex, age_class, fat_class] } }
+        supplier_history:
+          type: object
+          properties: { cutting: { type: integer }, dressing: { type: integer } }
+        carcass:
+          allOf:
+            - $ref: "#/components/schemas/QtyRange"
+            - { type: object, properties: { source: { enum: [given, predicted, measured] } } }
+        dressing_ratio: { oneOf: [{ $ref: "#/components/schemas/AmountRange" }, { type: "null" }] }
+        parts:
+          type: array
+          description: "Sira: but, kol, sirt, kaburga, gerdan, kiyma, fire"
+          items:
+            type: object
+            properties:
+              part: { enum: [but, kol, sirt, kaburga, gerdan, kiyma, fire] }
+              region: { enum: [gerdan, kol, sirt, kaburga, but, null] }
+              item_id: { $ref: "#/components/schemas/Id" }
+              item_code: { type: string }
+              item_name: { type: string }
+              kg_low: { $ref: "#/components/schemas/Qty" }
+              kg_mid: { $ref: "#/components/schemas/Qty" }
+              kg_high: { $ref: "#/components/schemas/Qty" }
+              sale_price: { $ref: "#/components/schemas/Amount" }
+              allocated_cost: { $ref: "#/components/schemas/Money" }
+              cost_per_kg: { $ref: "#/components/schemas/Amount" }
+        totals:
+          type: object
+          properties:
+            total_cost: { $ref: "#/components/schemas/Money" }
+            effective_cost_per_kg: { $ref: "#/components/schemas/AmountRange" }
+            revenue: { $ref: "#/components/schemas/MoneyRange" }
+            profit: { $ref: "#/components/schemas/MoneyRange" }
+            margin_pct_mid: { $ref: "#/components/schemas/Money" }
+        model:
+          type: object
+          properties: { name: { type: string }, version: { type: string }, coverage: { type: string }, synthetic: { type: boolean } }
+        warnings: { type: array, items: { type: string } }
     Health:
       type: object
       properties: { status: { const: ok }, time: { $ref: "#/components/schemas/DateTime" } }
@@ -1049,6 +1285,9 @@ components:
         code: { type: string, maxLength: 40 }
         name: { type: string, maxLength: 160 }
         item_type: { $ref: "#/components/schemas/ItemType" }
+        cut_type:
+          description: Kesim tipi; stok simgesi ve kasap semasi bolgesi icin.
+          oneOf: [{ $ref: "#/components/schemas/CutType" }, { type: "null" }]
         base_uom: { $ref: "#/components/schemas/Uom" }
         unit_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
         default_sale_price: { oneOf: [{ $ref: "#/components/schemas/Amount" }, { type: "null" }] }

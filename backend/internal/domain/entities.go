@@ -70,7 +70,10 @@ type Item struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
 	ItemType string `json:"item_type"`
-	BaseUOM  string `json:"base_uom"`
+	// CutType: urunun kesim tipi (but, kol, sirt, ...); stok simgesi ve kasap semasi bolgesi icin.
+	// Bos olabilir (hammadde, ambalaj gibi kesim olmayan urunler). Kume: CutTypes.
+	CutType *string `json:"cut_type"`
+	BaseUOM string  `json:"base_uom"`
 	// MaterialCategory: yalnizca item_type=raw icin anlamli (Gorev 1 maliyet satirinin kategorisi:
 	// meat|spice|casing|other). CalculateProductionCost'un gectigi her hammadde lotunun urununde
 	// dolu olmasi gerekir; bos kalirsa dis uretime hammadde gonderilemez.
@@ -104,6 +107,12 @@ func (i *Item) Validate() error {
 	}
 	if err := oneOf("base_uom", i.BaseUOM, uoms); err != nil {
 		return err
+	}
+	trimPtr(&i.CutType)
+	if i.CutType != nil {
+		if err := oneOf("cut_type", *i.CutType, CutTypes); err != nil {
+			return err
+		}
 	}
 	if i.MaterialCategory != nil {
 		if err := oneOf("material_category", *i.MaterialCategory, materialCats); err != nil {

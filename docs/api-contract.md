@@ -70,7 +70,7 @@ Her biri için: `GET /{koleksiyon}`, `POST /{koleksiyon}`, `GET /{koleksiyon}/{i
 | `/customers` | `q`, `customer_type` | `code`, `name`, `customer_type` |
 | `/warehouses` | `warehouse_type` | `code`, `name`, `warehouse_type` |
 
-Enum'lar: `item_type` ∈ `raw|finished|cut_part|by_product|waste`, `base_uom` ∈ `kg|adet`, `supplier_type` ∈ `material|external_producer|livestock`, `customer_type` ∈ `market|wholesale|end_customer`, `warehouse_type` ∈ `internal|external_producer|quarantine|vehicle`.
+Enum'lar: `item_type` ∈ `raw|finished|cut_part|by_product|waste`, `cut_type` ∈ `but|kol|sirt|kaburga|gerdan|kiyma|fire|sucuk|other` (opsiyonel; stok simgesi ve kasap şeması bölgesi), `base_uom` ∈ `kg|adet`, `supplier_type` ∈ `material|external_producer|livestock`, `customer_type` ∈ `market|wholesale|end_customer`, `warehouse_type` ∈ `internal|external_producer|quarantine|vehicle`.
 
 `POST /items` isteği (`is_active` verilmezse `true`):
 
@@ -93,6 +93,7 @@ Enum'lar: `item_type` ∈ `raw|finished|cut_part|by_product|waste`, `base_uom` �
   "code": "SUCUK-NARIN-1KG",
   "name": "Narin Sucuk 1 kg",
   "item_type": "finished",
+  "cut_type": "sucuk",
   "base_uom": "adet",
   "unit_weight_kg": "1.000",
   "default_sale_price": "24.9000",
@@ -1016,3 +1017,98 @@ kalan riskinin içindedir, sütun toplanınca iki kez sayılmaz).
 
 Kayıtlı ikinci kademe dağıtımlar.
 
+---
+
+## Hayvan girişi (`animal-intakes`)
+
+Tartıya dayalı alış fişi: hayvan **canlı** (`live`) ya da **kesilmiş karkas** (`carcass`) alınır. Fiş taslak açılır; teslim alınınca (kesilmişte) ya da kesim kaydedilince (canlıda) mevcut alış akışıyla tek satırlı bir alış fişi ve `KZ-YYYY-NNN` numaralı `KUZU-BUTUN` lotu oluşur. Ayrıntılı kurallar: `docs/hayvan-girisi-gorev-dosyasi.md`, Bölüm 4.
+
+Fiş numarası `HG-YYYY-NNN`. Tutar alanları (`total_price`, `transport_cost`, `slaughter_cost`, `total_cost`) **2 ondalıklı** string'tir (`"287.50"`); `unit_price` 4, ağırlıklar 3 ondalıklıdır.
+
+| Alan | `live` | `carcass` |
+|---|---|---|
+| `live_weight_kg` | zorunlu, 0 < x ≤ 1500 | boş |
+| `carcass_weight_kg`, `carcass_state` (`hot|cold`) | kesimde girilir | zorunlu, 0 < x ≤ 1000 |
+| `slaughter_cost` | opsiyonel | boş |
+
+Ortak: `species` (`lamb`), `supplier_id` (`supplier_type = livestock`), `weighed_at`, `price_basis` (`per_kg|per_head`), `unit_price` (≥ 0) zorunlu; `invoice_no` (≤ 60), `transport_cost` (≥ 0), `sex` (`male|female`), `age_class` (`young|yearling|adult`), `fat_class` (`lean|medium|fat`), `note` (≤ 500) opsiyonel. Gözlem alanları boş bırakılabilir ("Bilmiyorum").
+
+Toplamlar sunucuda hesaplanır: `per_kg` → `total_price = round2(ağırlık × unit_price)` (canlıda canlı, kesilmişte karkas ağırlığı); `per_head` → `total_price = round2(unit_price)`. `total_cost = total_price + transport_cost + slaughter_cost`.
+
+### `POST /animal-intakes` — taslak fiş
+
+```json
+{
+  "mode": "carcass",
+  "species": "lamb",
+  "supplier_id": "01a16a05-7ecf-7a76-a746-bda66672b801",
+  "weighed_at": "2026-12-09T08:30:00Z",
+  "carcass_weight_kg": "25.000",
+  "carcass_state": "cold",
+  "price_basis": "per_kg",
+  "unit_price": "11.5000",
+  "fat_class": "medium"
+}
+```
+
+`201` yanıtı (kısaltılmış):
+
+```json
+{
+  "id": "01a19b00-...",
+  "intake_no": "HG-2026-001",
+  "mode": "carcass",
+  "status": "draft",
+  "supplier_name": "Akın Besicilik",
+  "total_price": "287.50",
+  "transport_cost": null,
+  "total_cost": "287.50",
+  "lot_id": null,
+  "lot_no": null,
+  "purchase_receipt_id": null,
+  "cutting_order_id": null
+}
+```
+
+### `GET /animal-intakes?status=&mode=&supplier_id=` / `GET /animal-intakes/{id}`
+
+Liste `weighed_at`, sonra `intake_no` azalan sıralanır; `limit` varsayılan 50, en fazla 200. `cutting_order_no`, fişin lotunu girdi alan en yeni parçalama emridir.
+
+### `PATCH /animal-intakes/{id}` — alan düzeltme
+
+Gövde yalnız değişen alanları içerir; gönderilmeyen alan değişmez, `null` gönderilen opsiyonel alan boşaltılır. İzinler duruma bağlıdır:
+
+| Durum | Değiştirilebilir alanlar |
+|---|---|
+| `draft` | `mode` dışındaki tüm alanlar |
+| `live` + `received` | `sex`, `age_class`, `fat_class`, `transport_cost`, `slaughter_cost`, `note` |
+| lotu oluşmuş (`carcass` + `received`, `slaughtered`) | `sex`, `age_class`, `fat_class`, `note` |
+| `cancelled` | hiçbiri |
+
+Bilinmeyen alan `400`, durumda izinli olmayan alan `409`. Toplamlar her PATCH'te yeniden hesaplanır.
+
+### Durum geçişleri
+
+| Uç nokta | Koşul | Sonuç |
+|---|---|---|
+| `POST /{id}/receive` | `draft` | `carcass`: gövde `{"warehouse_id": "..."}` zorunlu; alış fişi + lot oluşur. `live`: gövde boş; yalnız durum `received` olur. |
+| `POST /{id}/slaughter` | `live` + `received` | gövde `{carcass_weight_kg, carcass_state, slaughtered_at, slaughter_cost?, warehouse_id}`; toplam maliyet yeniden hesaplanır, alış fişi + lot oluşur, durum `slaughtered`. |
+| `POST /{id}/cancel` | `draft` veya `live` + `received` | durum `cancelled`; lotu oluşmuş fiş iptal edilemez (`409`). |
+| `POST /{id}/cutting-order` | lot oluşmuş | türün en yeni reçetesiyle, tüm lot ve değer yöntemiyle taslak parçalama emri (`201`, `CuttingOrder`). Lot için emir zaten varsa `409`. |
+
+Alış satırı: `qty` = karkas kg, `unit_price` = `round4(total_cost / karkas kg)`, `received_at` = tartım (kesilmiş) veya kesim (canlı) günü, beyan edilen toplam yok. Lot oluştuktan sonra alış maliyeti anomali kontrolü çalışır. `KUZU-BUTUN` ürünü yoksa `422`.
+
+Örnek: canlı 50 kg × 5,80 + kesimhane 15,00 = **305,00**; kesimde 24 kg soğuk karkas → lot birim maliyeti **12,7083**.
+
+### `GET /animal-intakes/{id}/forecast` — parçalama tahmini
+
+Her çağrıda yeniden hesaplanır, saklanmaz. ML servisi yoksa veya yanıt veremezse `503` (`Tahmin servisi şu an kullanılamıyor`); iptal fişte `409`. Sıcak karkas ML'e soğuk eşdeğeriyle gider: `soğuk = sıcak × 0,98` (25,000 → 24,500).
+
+- `inputs.weight_basis`: `carcass_given` (kesilmiş fiş), `live` (kesilmemiş canlı), `carcass_measured` (kesilmiş canlı, karkas tartılmış).
+- `carcass` (`low/mid/high`, `source` ∈ `given|predicted|measured`), canlıda `dressing_ratio` (karkas/canlı oranı).
+- `parts`: sıra `but, kol, sirt, kaburga, gerdan, kiyma, fire`; `region` kıyma ve firede `null`. `sale_price` ürünün `default_sale_price`'ı (ürünün varsayılan satış fiyatı tanımsızsa reçetedeki referans satış fiyatı); fire `0.0000`.
+- Maliyet dağıtımı orta ağırlıklar üzerinden parçalamadaki **değer yöntemiyle** yapılır (`AllocateCutting`; girdi birim maliyeti `round4(total_cost / carcass.mid)`). `cost_per_kg = round4(allocated_cost / kg_mid)`. Fire maliyet almaz.
+- `totals.effective_cost_per_kg`: `low = total_cost / carcass.high`, `mid = total_cost / carcass.mid`, `high = total_cost / carcass.low`.
+- `totals.revenue` ve `profit` (`low/mid/high`) fire hariç parça kg × satış fiyatıdır; alt ve üst sınır birlikte gerçekleşmesi beklenmeyen kötümser/iyimser sınırlardır. `margin_pct_mid = (revenue.mid − total_cost) / revenue.mid × 100`.
+- `supplier_history`: tahminde kullanılan tedarikçi geçmişi sayısı — `cutting` (kapanmış parçalama emirleri), `dressing` (kesilmiş canlı fişler).
+- `model.synthetic = true` iken değerler gerçek veriden öğrenilmemiştir; arayüz bunu belirtir.
