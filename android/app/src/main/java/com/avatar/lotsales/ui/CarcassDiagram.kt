@@ -29,7 +29,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.avatar.lotsales.data.net.AppJson
@@ -63,10 +62,7 @@ fun rememberLambSchema(): CarcassSchema {
 data class RegionStyle(val fill: Color, val content: Color, val value: String?)
 
 private class ParsedRegion(val region: CarcassRegion, val path: Path) {
-    /** Yazinin sigacagi alan (sema birimi): bolgenin %88'i. */
     val bounds = path.getBounds()
-    val labelWidth = bounds.width * 0.88f
-    val labelHeight = bounds.height * 0.88f
 
     // Dokunma testi: android.graphics.Region, semanin kendi birimlerinde (viewBox).
     private val hit = android.graphics.Region().also { r ->
@@ -76,6 +72,24 @@ private class ParsedRegion(val region: CarcassRegion, val path: Path) {
     }
 
     fun contains(x: Float, y: Float) = hit.contains(x.toInt(), y.toInt())
+
+    /** Yazinin sigacagi alan (sema birimi). Genislik dis kutudan degil, yazinin durdugu satirlardaki gercek enden. */
+    val labelWidth = labelSpan(::contains, region.labelAt[0], region.labelAt[1], bounds.left, bounds.right) * 0.9f
+    val labelHeight = bounds.height * 0.88f
+}
+
+/**
+ * [cx] merkezli yazi icin kullanilabilir genislik: [cy] ve +-[halfHeight] satirlarinda bolgenin icinde kalan,
+ * merkeze simetrik en dar aralik. Kavisli kenarli bolgede (gerdan) dis kutu genisligi yaziyi tasirir.
+ */
+internal fun labelSpan(
+    contains: (Float, Float) -> Boolean, cx: Float, cy: Float, minX: Float, maxX: Float, halfHeight: Float = 15f,
+): Float = listOf(cy - halfHeight, cy, cy + halfHeight).minOf { y ->
+    var l = cx
+    while (l - 1 >= minX && contains(l - 1, y)) l -= 1
+    var r = cx
+    while (r + 1 <= maxX && contains(r + 1, y)) r += 1
+    2 * minOf(cx - l, r - cx)
 }
 
 private fun pathOf(d: String) = PathParser().parsePathString(d).toPath()
@@ -126,61 +140,42 @@ fun CarcassDiagram(
                 drawPath(it.path, c.onSurface, style = Stroke(width = 6f, join = StrokeJoin.Round))
             }
         }
-        // Yazilar piksel uzayinda: dar ekran ve buyuk sistem yazisi tercihinde bolge disina tasmasin.
+        // Yazilar piksel uzayinda: once bolgeye sigacak kadar kuculur (en cok %40); deger yine sigmazsa kesilmez,
+        // iki satira kayar. Dar ekran ve buyuk sistem yazisi tercihinde de okunur kalir.
         val titlePx = (22f * s).coerceIn(9.dp.toPx(), 13.dp.toPx())
         regions.forEach { r ->
             val st = style(r.region.id)
-            val maxWidth = (r.labelWidth * s).toInt().coerceAtLeast(1)
-            val maxHeight = (r.labelHeight * s).coerceAtLeast(1f)
-            var tSize = titlePx
-            var title = measurer.measure(
+            val maxW = (r.labelWidth * s).coerceAtLeast(1f)
+            val maxH = (r.labelHeight * s).coerceAtLeast(1f)
+            fun titleAt(px: Float) = measurer.measure(
                 r.region.label,
-                TextStyle(color = st.content, fontSize = tSize.toSp(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                maxLines = 1,
+                TextStyle(color = st.content, fontSize = px.toSp(), fontWeight = FontWeight.Bold),
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                constraints = Constraints(maxWidth = maxWidth),
             )
-            var vSize = (tSize * 0.84f).coerceAtLeast(8.dp.toPx())
-            var value = st.value?.let {
+            fun valueAt(px: Float, wrapWidth: Int? = null) = st.value?.let {
                 measurer.measure(
                     it,
-                    TextStyle(color = st.content, fontSize = vSize.toSp(), textAlign = TextAlign.Center),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    constraints = Constraints(maxWidth = maxWidth),
+                    TextStyle(color = st.content, fontSize = px.toSp(), textAlign = TextAlign.Center),
+                    softWrap = wrapWidth != null,
+                    maxLines = if (wrapWidth != null) 2 else 1,
+                    constraints = if (wrapWidth != null) Constraints(maxWidth = wrapWidth) else Constraints(),
                 )
             }
-            val totalH = title.size.height + (value?.size?.height ?: 0)
-            if (totalH > maxHeight && totalH > 0) {
-                val ratio = (maxHeight / totalH).coerceIn(0.65f, 1f)
-                tSize *= ratio
-                vSize *= ratio
-                title = measurer.measure(
-                    r.region.label,
-                    TextStyle(color = st.content, fontSize = tSize.toSp(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    constraints = Constraints(maxWidth = maxWidth),
-                )
-                value = st.value?.let {
-                    measurer.measure(
-                        it,
-                        TextStyle(color = st.content, fontSize = vSize.toSp(), textAlign = TextAlign.Center),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        constraints = Constraints(maxWidth = maxWidth),
-                    )
-                }
-            }
+            val t0 = titleAt(titlePx)
+            val v0 = valueAt(titlePx * 0.84f)
+            val k = minOf(
+                1f,
+                maxW / t0.size.width,
+                v0?.let { maxW / it.size.width } ?: 1f,
+                maxH / (t0.size.height + (v0?.size?.height ?: 0)),
+            ).coerceAtLeast(0.6f)
+            val title = titleAt(titlePx * k)
+            val value = valueAt(titlePx * 0.84f * k, wrapWidth = maxW.toInt().coerceAtLeast(1))
             val cx = r.region.labelAt[0] * s
-            val finalH = title.size.height + (value?.size?.height ?: 0)
+            val h = title.size.height + (value?.size?.height ?: 0)
             val minTop = r.bounds.top * s
-            val maxTop = (r.bounds.bottom * s - finalH).coerceAtLeast(minTop)
-            val top = (r.region.labelAt[1] * s - finalH / 2f).coerceIn(minTop, maxTop)
+            val maxTop = (r.bounds.bottom * s - h).coerceAtLeast(minTop)
+            val top = (r.region.labelAt[1] * s - h / 2f).coerceIn(minTop, maxTop)
             drawText(title, topLeft = Offset(cx - title.size.width / 2f, top))
             value?.let { drawText(it, topLeft = Offset(cx - it.size.width / 2f, top + title.size.height)) }
         }
