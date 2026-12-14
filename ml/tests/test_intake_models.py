@@ -89,3 +89,13 @@ def test_metadata_guncellemesi_diger_kayitlari_korur(tmp_path, monkeypatch):
     model_store.update_metadata({"a": {"version": "1"}, "b": {"version": "1"}})
     path = model_store.update_metadata({"b": {"version": "2"}})
     assert json.loads(path.read_text(encoding="utf-8")) == {"a": {"version": "1"}, "b": {"version": "2"}}
+
+
+def test_egitim_araligi_disindaki_agirlik_en_yakin_sinira_cekilir(case):
+    model_cls, df, _ = case
+    model = model_cls().fit(df)
+    low, high = model.weight_range
+    row = df.head(1)
+    for outside, edge in ((low / 10, low), (high * 20, high)):
+        a, b = (model.predict_ratios(row.assign(**{model.weight_column: w})) for w in (outside, edge))
+        assert np.array_equal(a, b)

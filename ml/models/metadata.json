@@ -36,7 +36,7 @@
     "name": "intake_ridge",
     "version": "1.0.0",
     "n_train": 400,
-    "trained_at": "2026-12-14T13:58:59+00:00",
+    "trained_at": "2026-12-14T14:03:14+00:00",
     "path": "intake_cutting__intake_ridge.joblib",
     "residual_quantiles": {
       "but": 0.006841,
@@ -44,7 +44,7 @@
       "sirt": 0.004988,
       "kaburga": 0.004927,
       "gerdan": 0.005117,
-      "kiyma": 0.00668,
+      "kiyma": 0.006804,
       "fire": 0.005197
     }
   },
@@ -53,7 +53,7 @@
     "name": "dressing_ridge",
     "version": "1.0.0",
     "n_train": 400,
-    "trained_at": "2026-12-14T13:58:59+00:00",
+    "trained_at": "2026-12-14T14:03:14+00:00",
     "path": "dressing__dressing_ridge.joblib",
     "residual_quantiles": {
       "dressing_ratio": 0.022816

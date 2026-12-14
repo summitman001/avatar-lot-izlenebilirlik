@@ -40,12 +40,14 @@ class _IntakeRidge:
     def __init__(self) -> None:
         self.pipeline: Pipeline | None = None
         self.frequencies: dict[str, dict[str, float]] = {}
+        self.weight_range: tuple[float, float] = (0.0, 0.0)
 
     def target_matrix(self, df: pd.DataFrame) -> np.ndarray:
         raise NotImplementedError
 
     def _features(self, df: pd.DataFrame) -> np.ndarray:
-        columns = [_floats(df, self.weight_column)]
+        # Egitimde gorulmeyen agirlikta dogrusal model anlamsiz (negatif) oran verebilir; en yakin sinir kullanilir.
+        columns = [np.clip(_floats(df, self.weight_column), *self.weight_range)]
         for name, values in OBSERVATION_VALUES.items():
             if not df[name].isin(values).all():
                 # Bos one-hot sessizce yanlis tahmin uretirdi.
@@ -57,6 +59,8 @@ class _IntakeRidge:
         self.frequencies = {
             name: {v: float((df[name] == v).mean()) for v in values} for name, values in OBSERVATION_VALUES.items()
         }
+        weights = _floats(df, self.weight_column)
+        self.weight_range = (float(weights.min()), float(weights.max()))
         self.pipeline = Pipeline([("scaler", StandardScaler()), ("ridge", Ridge(alpha=1.0))])
         self.pipeline.fit(self._features(df), self.target_matrix(df))
         return self
