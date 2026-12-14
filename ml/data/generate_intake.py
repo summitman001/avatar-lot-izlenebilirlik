@@ -90,11 +90,14 @@ def _kg1(value: float) -> Decimal:
     return Decimal(repr(round(value, 1)))
 
 
-def generate() -> list[dict[str, str]]:
-    """Hayvan basina tek satir; iki CSV'nin sutunlarinin birlesimi."""
-    rng = np.random.default_rng(SEED)
+def generate(seed: int = SEED, n_animals: int = N_ANIMALS) -> list[dict[str, str]]:
+    """Hayvan basina tek satir; iki CSV'nin sutunlarinin birlesimi.
+
+    Baska bir tohum, egitimde kullanilmayan ayrilmis test hayvanlari uretir.
+    """
+    rng = np.random.default_rng(seed)
     rows = []
-    for i in range(N_ANIMALS):
+    for i in range(n_animals):
         traits = {
             "supplier_id": _choice(rng, SUPPLIERS),
             "sex": _choice(rng, SEXES),
