@@ -1,13 +1,15 @@
-import { Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Table, Text, Textarea, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Stack, Table, Text, Textarea, TextInput } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconPlus } from '@tabler/icons-react'
+import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import {
-  ApiError, apiGet, apiPost, type CuttingOrder, type CuttingRecipe, type List, type Lot,
+  ApiError, apiGet, apiPost, type AppSettings, type CuttingAllocationMethod, type CuttingOrder, type CuttingRecipe,
+  type List, type Lot,
 } from '../lib/api'
+import { sumKg } from '../lib/cutting'
 import { qty } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
 
@@ -62,7 +64,7 @@ export default function CuttingOrders() {
             {rows.map((o) => (
               <Table.Tr key={o.id} onClick={() => navigate(`/parcalama/${o.id}`)} style={{ cursor: 'pointer' }}>
                 <Table.Td>{o.order_no}</Table.Td>
-                <Table.Td>{o.input_lot_no}</Table.Td>
+                <Table.Td>{o.input_lot_no}{(o.inputs?.length ?? 0) > 1 && <Text span c="dimmed"> +{o.inputs!.length - 1} lot</Text>}</Table.Td>
                 <Table.Td>{o.input_item_name}</Table.Td>
                 <Table.Td ta="right">{qty(o.input_weight_kg)}</Table.Td>
                 <Table.Td>
@@ -82,28 +84,37 @@ export default function CuttingOrders() {
   )
 }
 
+interface InputRow { key: number; lotId: string | null; weight: number | '' }
+let nextKey = 1
+const emptyInput = (): InputRow => ({ key: nextKey++, lotId: null, weight: '' })
+
 function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [recipeId, setRecipeId] = useState<string | null>(null)
-  const [inputLotId, setInputLotId] = useState<string | null>(null)
+  const [inputs, setInputs] = useState<InputRow[]>(() => [emptyInput()])
   const [orderNo, setOrderNo] = useState('')
-  const [inputWeightKg, setInputWeightKg] = useState<number | ''>('')
-  const [allocationMethod, setAllocationMethod] = useState<string | null>('value')
+  // Seçilmezse Ayarlar'daki varsayılan yöntem gelir.
+  const [pickedMethod, setPickedMethod] = useState<CuttingAllocationMethod | null>(null)
   const [costBasis, setCostBasis] = useState<string | null>(null)
   const [resolutionNote, setResolutionNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
   const recipes = useQuery({ queryKey: ['cutting-recipes'], queryFn: () => apiGet<List<CuttingRecipe>>('/cutting-recipes') })
   const lots = useQuery({ queryKey: ['lots', 'active'], queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active' }) })
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => apiGet<AppSettings>('/settings') })
+  const allocationMethod = pickedMethod ?? settings.data?.cutting_default_allocation_method ?? 'value'
+  const updateInput = (key: number, patch: Partial<InputRow>) =>
+    setInputs((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  const inputsValid = inputs.every((r) => r.lotId && r.weight !== '' && r.weight > 0)
+  const totalKg = sumKg(inputs.map((r) => (r.weight === '' ? 0 : r.weight)))
 
   const create = useMutation({
     mutationFn: () =>
       apiPost<CuttingOrder>('/cutting-orders', {
         order_no: orderNo || undefined,
         recipe_id: recipeId,
-        input_lot_id: inputLotId,
-        input_weight_kg: String(inputWeightKg),
+        inputs: inputs.map((r) => ({ lot_id: r.lotId, input_weight_kg: String(r.weight) })),
         allocation_method: allocationMethod,
         cut_at: new Date().toISOString(),
         cost_basis: costBasis || undefined,
@@ -122,7 +133,7 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   }))
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni Parçalama Emri" size="md">
+    <Modal opened={opened} onClose={onClose} title="Yeni Parçalama Emri" size="lg">
       {formError && <Alert color="red" mb="sm">{formError}</Alert>}
       <Select
         label="Reçete"
@@ -133,28 +144,49 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
         onChange={setRecipeId}
         mb="sm"
       />
-      <Select
-        label="Giriş Lotu"
-        placeholder="Aktif lot seçin"
-        required
-        data={lotOptions}
-        value={inputLotId}
-        onChange={setInputLotId}
-        searchable
-        mb="sm"
-      />
-      <TextInput label="Emir No (opsiyonel)" placeholder="CUT-2026-NNN" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} mb="sm" />
-      <Group grow mb="sm">
-        <NumberInput label="Giriş Ağırlığı (kg)" required min={0} decimalScale={3} value={inputWeightKg} onChange={(v) => setInputWeightKg(v as number)} />
+      <Text size="sm" fw={500}>Giriş lotları</Text>
+      <Text size="xs" c="dimmed" mb={6}>Birden fazla lot birlikte parçalanabilir; maliyet ve izlenebilirlik ağırlıklarına göre paylaştırılır.</Text>
+      <Stack gap="xs" mb="xs">
+        {inputs.map((r, i) => (
+          <Group key={r.key} gap="xs" wrap="nowrap" align="flex-start">
+            <Select
+              flex={1}
+              aria-label={`${i + 1}. giriş lotu`}
+              placeholder="Aktif lot seçin"
+              data={lotOptions.filter((o) => o.value === r.lotId || !inputs.some((x) => x.lotId === o.value))}
+              value={r.lotId}
+              onChange={(v) => updateInput(r.key, { lotId: v })}
+              searchable
+            />
+            <NumberInput w={130} aria-label={`${i + 1}. lotun ağırlığı (kg)`} placeholder="kg" min={0} decimalScale={3} hideControls
+              value={r.weight} onChange={(v) => updateInput(r.key, { weight: v === '' ? '' : Number(v) })}
+              rightSection={<Text size="xs" c="dimmed">kg</Text>} rightSectionPointerEvents="none" />
+            <ActionIcon mt={4} color="red" variant="subtle" aria-label="Lotu çıkar" disabled={inputs.length === 1}
+              onClick={() => setInputs((rs) => rs.filter((x) => x.key !== r.key))}>
+              <IconTrash size={16} />
+            </ActionIcon>
+          </Group>
+        ))}
+      </Stack>
+      <Group justify="space-between" mb="sm">
+        <Button size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => setInputs((rs) => [...rs, emptyInput()])}>
+          Lot ekle
+        </Button>
+        <Text size="sm" fw={600}>Toplam giriş: {qty(totalKg.toFixed(3), 'kg')}</Text>
+      </Group>
+      <Group grow mb="sm" align="flex-start">
+        <TextInput label="Emir No (opsiyonel)" placeholder="CUT-2026-NNN" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} />
         <Select
           label="Dağıtım Yöntemi"
-          data={[{ value: 'value', label: 'Değer (€)' }, { value: 'quantity', label: 'Miktar (kg)' }]}
+          description="Varsayılanı Ayarlar'dan gelir"
+          allowDeselect={false}
+          data={(Object.keys(ALLOCATION_METHOD_LABEL) as CuttingAllocationMethod[]).map((m) => ({ value: m, label: ALLOCATION_METHOD_LABEL[m] }))}
           value={allocationMethod}
-          onChange={setAllocationMethod}
+          onChange={(v) => setPickedMethod(v as CuttingAllocationMethod)}
         />
       </Group>
       <Text size="xs" c="dimmed" mb={4}>
-        Giriş lotunun alış belgesinde tutar uyuşmazlığı varsa (ör. hesaplanan ≠ beyan edilen), hangi
+        Bir giriş lotunun alış belgesinde tutar uyuşmazlığı varsa (ör. hesaplanan ≠ beyan edilen), hangi
         esasın kullanılacağını ve nedenini aşağıda belirtin — aksi halde emir kapatılamaz.
       </Text>
       <Group grow mb="sm">
@@ -172,7 +204,7 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
         <Button variant="default" onClick={onClose}>Vazgeç</Button>
         <Button
           loading={create.isPending}
-          disabled={!recipeId || !inputLotId || inputWeightKg === ''}
+          disabled={!recipeId || !inputsValid}
           onClick={() => create.mutate()}
         >
           Oluştur

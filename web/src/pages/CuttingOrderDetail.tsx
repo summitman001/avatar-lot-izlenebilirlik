@@ -1,6 +1,6 @@
 import {
-  Alert, Anchor, Badge, Button, Card, Group, Loader, NumberInput, Progress, SimpleGrid, Stack, Table,
-  Text, Tooltip,
+  Alert, Anchor, Badge, Button, Card, Group, List as MantineList, Loader, NumberInput, Progress, Select, SimpleGrid, Stack,
+  Switch, Table, Text, Tooltip,
 } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -8,14 +8,27 @@ import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
 import { AnomalyAlertsCard } from '../components/AnomalyAlerts'
 import {
-  ApiError, apiGet, apiPost, apiSend, type CuttingOrder, type CuttingResult, type List, type StockMovement,
+  ApiError, apiGet, apiPatch, apiPost, apiPut, type AppSettings, type CuttingAllocationMethod, type CuttingOrder,
+  type CuttingOutputLine, type CuttingResult, type List, type StockMovement,
 } from '../lib/api'
-import { money, pct, qty, unitCost } from '../lib/format'
-import { warningLabel } from '../lib/messages'
+import { absorbDiff, autoFireKg, lineCents, sumKg, toCents } from '../lib/cutting'
+import { money, num, pct, qty, unitCost } from '../lib/format'
+import { ALLOCATION_METHOD_LABEL, warningLabel } from '../lib/messages'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
 }
+
+const DEFAULT_TOLERANCE_KG = 0.05
+const NOWRAP = { whiteSpace: 'nowrap' } as const
+const METHODS = Object.keys(ALLOCATION_METHOD_LABEL) as CuttingAllocationMethod[]
+
+// Çoklu girişte toplam, satırlardan; eski (tek girişli) yanıtta emrin kendi ağırlığından.
+const inputTotalKg = (o: CuttingOrder) =>
+  o.inputs?.length ? sumKg(o.inputs.map((i) => Number(i.input_weight_kg))) : Number(o.input_weight_kg)
+
+// Seçili yöntemin sonucu: Parti Sonucu kartı ve kapanış kilidi bundan okunur.
+const selectedResult = (o: CuttingOrder): CuttingResult | null => o.allocation?.[o.allocation_method] ?? null
 
 export default function CuttingOrderDetail() {
   const { id = '' } = useParams()
@@ -30,6 +43,8 @@ export default function CuttingOrderDetail() {
     queryFn: () => apiGet<List<StockMovement>>(`/cutting-orders/${id}/movements`),
     enabled: orderQuery.data?.status === 'closed',
   })
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => apiGet<AppSettings>('/settings') })
+  const toleranceKg = settings.data ? Number(settings.data.cutting_weight_tolerance_kg) : DEFAULT_TOLERANCE_KG
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['cutting-order', id] })
@@ -39,11 +54,12 @@ export default function CuttingOrderDetail() {
   if (orderQuery.isLoading) return <Loader />
   if (orderQuery.error) return <Alert color="red">{err(orderQuery.error)}</Alert>
   const order = orderQuery.data!
+  const multi = (order.inputs?.length ?? 0) > 1
 
   return (
     <Stack>
       <PageHeader mb="xs" title={order.order_no}
-        eyebrow={<><Anchor component={Link} to="/parcalama" size="sm">Parçalama</Anchor> · {order.recipe_name} — {order.input_lot_no}</>}
+        eyebrow={<><Anchor component={Link} to="/parcalama" size="sm">Parçalama</Anchor> · {order.recipe_name} — {multi ? `${order.inputs!.length} giriş lotu` : order.input_lot_no}</>}
         badges={<>
           <Badge color={order.status === 'closed' ? 'brand' : 'gray'} variant="light">
             {order.status === 'closed' ? 'Kapandı' : 'Taslak'}
@@ -51,7 +67,7 @@ export default function CuttingOrderDetail() {
           {order.warnings.map((w) => <Badge key={w} color="gold" variant="light">{warningLabel(w)}</Badge>)}
         </>} />
 
-      <InputCard order={order} />
+      <InputCard order={order} onChanged={invalidate} />
 
       {order.anomaly_alerts && (
         <AnomalyAlertsCard alerts={order.anomaly_alerts} queryKeysToInvalidate={[['cutting-order', id]]} />
@@ -62,12 +78,14 @@ export default function CuttingOrderDetail() {
       )}
 
       {order.balance_diff_kg != null && (
-        <BalanceBar order={order} />
+        <BalanceBar order={order} toleranceKg={toleranceKg} />
       )}
+
+      <BatchResultCard order={order} />
 
       {order.allocation && <AllocationComparison order={order} />}
 
-      {order.status === 'draft' && <CloseCard order={order} onDone={invalidate} />}
+      {order.status === 'draft' && <CloseCard order={order} toleranceKg={toleranceKg} onDone={invalidate} />}
 
       {order.status === 'closed' && order.outputs && <OutputLotsCard order={order} />}
 
@@ -76,20 +94,69 @@ export default function CuttingOrderDetail() {
   )
 }
 
-function InputCard({ order }: { order: CuttingOrder }) {
+function InputCard({ order, onChanged }: { order: CuttingOrder; onChanged: () => void }) {
+  const inputs = order.inputs ?? []
+  const totalKg = inputTotalKg(order)
+  const patch = useMutation({
+    mutationFn: (m: CuttingAllocationMethod) => apiPatch(`/cutting-orders/${order.id}`, { allocation_method: m }),
+    onSuccess: onChanged,
+  })
   return (
     <Card withBorder>
       <Text fw={600} mb="sm">Giriş</Text>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Stat label="Giriş Lotu" value={<Link to={`/lotlar?q=${order.input_lot_no}`}>{order.input_lot_no}</Link>} />
-        <Stat label="Ağırlık" value={qty(order.input_weight_kg, 'kg')} />
+        {inputs.length <= 1 && (
+          <Stat label="Giriş Lotu" value={<Link to={`/lotlar?q=${order.input_lot_no}`}>{order.input_lot_no}</Link>} />
+        )}
+        <Stat label={inputs.length > 1 ? 'Toplam Ağırlık' : 'Ağırlık'} value={qty(totalKg.toFixed(3), 'kg')} />
         <Stat label="Birim Maliyet" value={`${unitCost(order.unit_cost_per_kg)}/kg`} />
-        <Stat label="Dağıtım Yöntemi" value={order.allocation_method === 'value' ? 'Değer (€)' : 'Miktar (kg)'} />
+        <div>
+          <Text size="xs" c="dimmed">Dağıtım Yöntemi</Text>
+          {order.status === 'draft' ? (
+            <Select size="xs" mt={2} w={200} allowDeselect={false} aria-label="Dağıtım yöntemi"
+              data={METHODS.map((m) => ({ value: m, label: ALLOCATION_METHOD_LABEL[m] }))}
+              value={patch.isPending ? patch.variables : order.allocation_method}
+              disabled={patch.isPending}
+              onChange={(v) => v && v !== order.allocation_method && patch.mutate(v as CuttingAllocationMethod)} />
+          ) : (
+            <Text fw={600}>{ALLOCATION_METHOD_LABEL[order.allocation_method]}</Text>
+          )}
+        </div>
         <Stat label="Hesaplanan Toplam" value={money(order.computed_total_cost)} />
         <Stat label="Beyan Edilen Toplam" value={money(order.declared_total_cost)} />
         <Stat label="Kullanılan Esas" value={order.cost_basis_used === 'declared' ? 'Beyan edilen' : 'Hesaplanan'} />
         <Stat label="Toplam Maliyet (sabit)" value={money(order.total_input_cost)} />
       </SimpleGrid>
+      {patch.error && <Alert color="red" mt="sm">{err(patch.error)}</Alert>}
+      {inputs.length > 1 && (
+        <Table mt="md">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Giriş Lotu</Table.Th>
+              <Table.Th>Ürün</Table.Th>
+              <Table.Th ta="right">Ağırlık</Table.Th>
+              <Table.Th ta="right">Birim Maliyet</Table.Th>
+              <Table.Th ta="right">Maliyet</Table.Th>
+              <Table.Th ta="right">Pay</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {inputs.map((i) => (
+              <Table.Tr key={i.lot_id}>
+                <Table.Td><Link to={`/lotlar?q=${i.lot_no}`}>{i.lot_no}</Link></Table.Td>
+                <Table.Td>{i.item_name}</Table.Td>
+                <Table.Td ta="right">{qty(i.input_weight_kg, 'kg')}</Table.Td>
+                <Table.Td ta="right">{unitCost(i.unit_cost)}/kg</Table.Td>
+                <Table.Td ta="right">
+                  {money(i.computed_cost)}
+                  {i.declared_cost != null && <Text span size="xs" c="dimmed"> (beyan {money(i.declared_cost)})</Text>}
+                </Table.Td>
+                <Table.Td ta="right">{totalKg > 0 ? pct((Number(i.input_weight_kg) / totalKg * 100).toFixed(2)) : '—'}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
       {order.resolution_note && (
         <Text size="sm" c="dimmed" mt="sm">Çözüm notu: {order.resolution_note}</Text>
       )}
@@ -104,124 +171,244 @@ function InputCard({ order }: { order: CuttingOrder }) {
   )
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+function Stat({ label, value, c }: { label: string; value: React.ReactNode; c?: string }) {
   return (
     <div>
       <Text size="xs" c="dimmed">{label}</Text>
-      <Text fw={600}>{value}</Text>
+      <Text fw={600} c={c}>{value}</Text>
     </div>
   )
 }
 
+type Field = number | ''
+
 function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => void }) {
-  const [weights, setWeights] = useState<Record<string, number | ''>>({})
+  const outputs = order.outputs ?? []
+  const [weights, setWeights] = useState<Record<string, Field>>({})
+  const [costs, setCosts] = useState<Record<string, Field>>({})
+  const [autoFire, setAutoFire] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
-    const next: Record<string, number | ''> = {}
-    for (const o of order.outputs ?? []) {
-      next[o.part_item_id] = o.actual_weight_kg != null ? Number(o.actual_weight_kg) : ''
+    const w: Record<string, Field> = {}
+    const c: Record<string, Field> = {}
+    for (const o of outputs) {
+      w[o.part_item_id] = o.actual_weight_kg != null ? Number(o.actual_weight_kg) : ''
+      c[o.part_item_id] = o.manual_unit_cost != null ? Number(o.manual_unit_cost) : ''
     }
-    setWeights(next)
+    setWeights(w)
+    setCosts(c)
     // order.id degisince (farkli emir) sifirla; ayni emirde disaridan gelen guncellemeler kullanicinin
     // yazdigi degerleri ezmesin diye yalniz id bagimliligi kullanilir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order.id])
 
+  const readOnly = order.status !== 'draft'
+  const manual = order.allocation_method === 'manual'
+  const hasPrediction = outputs.some((o) => o.predicted_weight_kg != null)
+
+  // Otomatik fire: reçetedeki (ilk) fire satırı = toplam giriş − diğer parçalar; diğerlerinin hepsi girilince hesaplanır.
+  const fireRow = outputs.find((o) => o.is_waste)
+  const useAutoFire = autoFire && !readOnly && !!fireRow
+  const others = outputs.filter((o) => o !== fireRow)
+  const othersFilled = others.every((o) => weights[o.part_item_id] !== '' && weights[o.part_item_id] != null)
+  const fireKg = useAutoFire && othersFilled
+    ? autoFireKg(inputTotalKg(order), others.map((o) => Number(weights[o.part_item_id])))
+    : null
+  const weightOf = (o: CuttingOutputLine): Field =>
+    useAutoFire && o === fireRow ? (fireKg ?? '') : (weights[o.part_item_id] ?? '')
+  const overweight = fireKg != null && fireKg < 0
+
+  // Elle dağıtım önizlemesi: satır tutarı round2(kg × birim maliyet); fark = alış maliyeti − toplam.
+  const costRows = outputs.filter((o) => !o.is_waste)
+  const cents = (o: CuttingOutputLine) => {
+    const kg = weightOf(o)
+    return kg === '' ? 0 : lineCents(kg, Number(costs[o.part_item_id] || 0))
+  }
+  const allocatedCents = costRows.reduce((s, o) => s + cents(o), 0)
+  const diffCents = toCents(order.total_input_cost) - allocatedCents
+
   const save = useMutation({
     mutationFn: () =>
-      apiSend(
-        'PUT',
-        `/cutting-orders/${order.id}/outputs`,
-        {
-          outputs: (order.outputs ?? [])
-            .filter((o) => weights[o.part_item_id] !== '')
-            .map((o) => ({ part_item_id: o.part_item_id, actual_weight_kg: String(weights[o.part_item_id]) })),
-        },
-      ),
-    onSuccess: onSaved,
+      apiPut(`/cutting-orders/${order.id}/outputs`, {
+        outputs: outputs
+          .filter((o) => weightOf(o) !== '')
+          .map((o) => ({
+            part_item_id: o.part_item_id,
+            actual_weight_kg: Number(weightOf(o)).toFixed(3),
+            manual_unit_cost: !o.is_waste && costs[o.part_item_id] !== '' && costs[o.part_item_id] != null
+              ? Number(costs[o.part_item_id]).toFixed(4) : undefined,
+          })),
+      }),
+    onSuccess: () => { setFormError(null); onSaved() },
     onError: (e) => setFormError(err(e)),
   })
 
-  const readOnly = order.status !== 'draft'
-
   return (
     <Card withBorder>
-      <Text fw={600} mb="sm">Fiili Ağırlıklar</Text>
+      <Group justify="space-between" mb="sm">
+        <Text fw={600}>Fiili Ağırlıklar{manual ? ' ve Birim Maliyetler' : ''}</Text>
+        {fireRow && !readOnly && (
+          <Switch label="Otomatik fire (giriş − diğer parçalar)" checked={autoFire} onChange={(e) => setAutoFire(e.currentTarget.checked)} />
+        )}
+      </Group>
       {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      <Table>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Parça</Table.Th>
-            <Table.Th ta="right">Beklenen (reçete)</Table.Th>
-            <Table.Th ta="right">ML Tahmini</Table.Th>
-            <Table.Th ta="right">Fiili</Table.Th>
-            <Table.Th ta="right">Fark</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {(order.outputs ?? []).map((o) => {
-            const actual = weights[o.part_item_id]
-            const expected = Number(o.expected_weight_kg)
-            const diff = actual === '' || actual == null ? null : actual - expected
-            const diffPct = diff != null && expected > 0 ? (diff / expected) * 100 : null
-            return (
-              <Table.Tr key={o.part_item_id}>
-                <Table.Td>
-                  {o.part_item_name}
-                  {o.is_waste && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
-                  {o.is_by_product && <Badge ml="xs" size="xs" color="gray" variant="outline">yan ürün</Badge>}
-                </Table.Td>
-                <Table.Td ta="right">{qty(o.expected_weight_kg, 'kg')}</Table.Td>
-                <Table.Td ta="right">{qty(o.predicted_weight_kg, 'kg')}</Table.Td>
-                <Table.Td ta="right">
-                  <NumberInput
-                    disabled={readOnly}
-                    min={0}
-                    decimalScale={3}
-                    value={actual}
-                    onChange={(v) => setWeights((w) => ({ ...w, [o.part_item_id]: v as number }))}
-                    w={110}
-                    ml="auto"
-                  />
-                </Table.Td>
-                <Table.Td ta="right">
-                  {diff != null ? `${diff >= 0 ? '+' : ''}${qty(diff.toFixed(3), 'kg')}${diffPct != null ? ` (${pct(diffPct.toFixed(2))})` : ''}` : '—'}
-                </Table.Td>
-              </Table.Tr>
-            )
-          })}
-        </Table.Tbody>
-      </Table>
+      {overweight && (
+        <Alert color="red" mb="sm">
+          Parçaların toplamı giriş ağırlığını {qty((-fireKg!).toFixed(3), 'kg')} aşıyor; fire eksi olamaz. Ağırlıkları kontrol edin.
+        </Alert>
+      )}
+      <Table.ScrollContainer minWidth={manual ? 960 : 640} type="native">
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Parça</Table.Th>
+              <Table.Th ta="right">Beklenen (reçete)</Table.Th>
+              {hasPrediction && <Table.Th ta="right">ML Tahmini</Table.Th>}
+              <Table.Th ta="right">Fiili</Table.Th>
+              <Table.Th ta="right">Fark</Table.Th>
+              {manual && <Table.Th ta="right">Birim Maliyet</Table.Th>}
+              {manual && <Table.Th ta="right">Tutar</Table.Th>}
+              {manual && !readOnly && <Table.Th />}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {outputs.map((o) => {
+              const actual = weightOf(o)
+              const expected = Number(o.expected_weight_kg)
+              const diff = actual === '' ? null : actual - expected
+              const diffPct = diff != null && expected > 0 ? (diff / expected) * 100 : null
+              const isAuto = useAutoFire && o === fireRow
+              const kg = actual === '' ? 0 : actual
+              return (
+                <Table.Tr key={o.part_item_id}>
+                  <Table.Td>
+                    {o.part_item_name}
+                    {o.is_waste && <Badge ml="xs" size="xs" color="gray" variant="outline">fire · stoğa girmez</Badge>}
+                    {o.is_by_product && <Badge ml="xs" size="xs" color="gray" variant="outline">yan ürün</Badge>}
+                  </Table.Td>
+                  <Table.Td ta="right">{qty(o.expected_weight_kg, 'kg')}</Table.Td>
+                  {hasPrediction && <Table.Td ta="right">{qty(o.predicted_weight_kg, 'kg')}</Table.Td>}
+                  <Table.Td ta="right">
+                    <NumberInput
+                      disabled={readOnly || isAuto}
+                      aria-label={`${o.part_item_name} fiili ağırlık (kg)`}
+                      placeholder={isAuto ? 'otomatik' : undefined}
+                      min={0}
+                      decimalScale={3}
+                      value={actual}
+                      error={isAuto && overweight}
+                      onChange={(v) => setWeights((w) => ({ ...w, [o.part_item_id]: v === '' ? '' : Number(v) }))}
+                      w={120}
+                      ml="auto"
+                    />
+                  </Table.Td>
+                  <Table.Td ta="right" style={NOWRAP}>
+                    {diff != null ? `${diff >= 0 ? '+' : ''}${qty(diff.toFixed(3), 'kg')}${diffPct != null ? ` (${pct(diffPct.toFixed(2))})` : ''}` : '—'}
+                  </Table.Td>
+                  {manual && (
+                    <Table.Td ta="right">
+                      {o.is_waste ? <Text size="sm" c="dimmed">0,0000 €/kg</Text> : (
+                        <NumberInput
+                          disabled={readOnly}
+                          aria-label={`${o.part_item_name} birim maliyet (€/kg)`}
+                          min={0}
+                          decimalScale={4}
+                          hideControls
+                          placeholder="0"
+                          value={costs[o.part_item_id] ?? ''}
+                          onChange={(v) => setCosts((c) => ({ ...c, [o.part_item_id]: v === '' ? '' : Number(v) }))}
+                          rightSection={<Text size="xs" c="dimmed">€/kg</Text>}
+                          rightSectionWidth={44}
+                          rightSectionPointerEvents="none"
+                          w={140}
+                          ml="auto"
+                        />
+                      )}
+                    </Table.Td>
+                  )}
+                  {manual && <Table.Td ta="right" style={NOWRAP}>{money((cents(o) / 100).toFixed(2))}</Table.Td>}
+                  {manual && !readOnly && (
+                    <Table.Td>
+                      {!o.is_waste && diffCents !== 0 && kg > 0 && (
+                        <Tooltip label={`Kalan ${money((diffCents / 100).toFixed(2))} farkı bu parçanın birim maliyetine yükle`}>
+                          <Button size="compact-xs" variant="light" aria-label="Kalan farkı bu parçaya yükle"
+                            onClick={() => setCosts((c) => ({ ...c, [o.part_item_id]: absorbDiff(kg, Number(c[o.part_item_id] || 0), diffCents) }))}>
+                            Farkı yükle
+                          </Button>
+                        </Tooltip>
+                      )}
+                    </Table.Td>
+                  )}
+                </Table.Tr>
+              )
+            })}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      {manual && (
+        <Group justify="flex-end" gap="lg" mt="sm">
+          <Text size="sm">Dağıtılan: <b>{money((allocatedCents / 100).toFixed(2))}</b></Text>
+          <Text size="sm">Alış maliyeti: <b>{money(order.total_input_cost)}</b></Text>
+          <Text size="sm" fw={700} c={diffCents === 0 ? 'green' : 'red'}>
+            Fark: {money((diffCents / 100).toFixed(2))}{diffCents === 0 ? ' ✓' : ''}
+          </Text>
+        </Group>
+      )}
       {!readOnly && (
         <Group justify="flex-end" mt="sm">
-          <Button loading={save.isPending} onClick={() => save.mutate()}>Kaydet</Button>
+          <Button loading={save.isPending} disabled={overweight} onClick={() => save.mutate()}>Kaydet</Button>
         </Group>
       )}
     </Card>
   )
 }
 
-function BalanceBar({ order }: { order: CuttingOrder }) {
-  const input = Number(order.input_weight_kg)
+function BalanceBar({ order, toleranceKg }: { order: CuttingOrder; toleranceKg: number }) {
+  const input = inputTotalKg(order)
   const diff = Number(order.balance_diff_kg ?? '0')
   const outputSum = input - diff
-  const pct = input > 0 ? Math.min(100, Math.max(0, (outputSum / input) * 100)) : 0
-  const ok = Math.abs(diff) <= 0.05
+  const fill = input > 0 ? Math.min(100, Math.max(0, (outputSum / input) * 100)) : 0
+  const ok = Math.abs(diff) <= toleranceKg + 1e-9
   return (
     <Card withBorder>
       <Group justify="space-between" mb="xs">
         <Text fw={500}>Ağırlık Dengesi</Text>
         <Text size="sm" c={ok ? 'brand' : 'red'} fw={600}>
-          {qty(outputSum.toFixed(3))} / {qty(order.input_weight_kg, 'kg')} (fark {qty(diff.toFixed(3), 'kg')})
+          {qty(outputSum.toFixed(3))} / {qty(input.toFixed(3), 'kg')} (fark {qty(diff.toFixed(3), 'kg')})
         </Text>
       </Group>
-      <Progress value={pct} color={ok ? 'brand' : 'red'} size="lg" />
+      <Progress value={fill} color={ok ? 'brand' : 'red'} size="lg" />
       {!ok && (
         <Text size="sm" c="red" mt="xs">
-          Denge tutmuyor ({'>'}0,05 kg fark), kapatılamaz. Tüm parçaların (fire dahil) fiili ağırlığını girin.
+          Denge tutmuyor ({'>'}{num(toleranceKg.toFixed(3), 3)} kg fark), kapatılamaz. Tüm parçaların (fire dahil) fiili ağırlığını girin.
         </Text>
       )}
+    </Card>
+  )
+}
+
+// Seçili yöntemin sonucuyla partinin kârlılığı (sözleşme 3.1 metrikleri; Faz 3 öncesi yanıtta gizlenir).
+function BatchResultCard({ order }: { order: CuttingOrder }) {
+  const r = selectedResult(order)
+  if (!r || r.total_sale_value == null) return null
+  const loss = r.gross_profit != null && r.gross_profit.startsWith('-')
+  return (
+    <Card withBorder>
+      <Group justify="space-between" mb="sm">
+        <Text fw={600}>Parti Sonucu</Text>
+        <Text size="sm" c="dimmed">{ALLOCATION_METHOD_LABEL[order.allocation_method]}</Text>
+      </Group>
+      <SimpleGrid cols={{ base: 2, md: 4 }}>
+        <Stat label="Alış maliyeti" value={money(r.total_input_cost)} />
+        <Stat label="Satış değeri" value={money(r.total_sale_value)} />
+        <Stat label="Brüt kâr" value={money(r.gross_profit)} c={loss ? 'red' : undefined} />
+        <Stat label="Alışa göre kâr oranı" value={pct(r.markup_pct)} c={loss ? 'red' : undefined} />
+        <Stat label="Satışa göre marj" value={pct(r.margin_pct)} />
+        <Stat label="Verim" value={<>{pct(r.yield_pct)} <Text span size="sm" c="dimmed" fw={400}>({qty(r.sellable_kg, 'kg')} satılabilir)</Text></>} />
+        <Stat label="Fire (stoğa girmez)" value={<>{qty(r.fire_kg, 'kg')} <Text span size="sm" c="dimmed" fw={400}>({pct(r.fire_pct)})</Text></>} />
+        <Stat label="Efektif satılabilir (kemiksiz) kg maliyeti" value={r.effective_sellable_unit_cost != null ? `${unitCost(r.effective_sellable_unit_cost)}/kg` : '—'} />
+      </SimpleGrid>
     </Card>
   )
 }
@@ -230,7 +417,8 @@ function AllocationTable({ title, result }: { title: string; result: CuttingResu
   return (
     <div>
       <Text fw={500} mb="xs">{title}</Text>
-      <Table>
+      {/* Üç yöntem yan yana dar sütunlarda durabilir: sayılar iki satıra kırılmasın. */}
+      <Table horizontalSpacing="xs">
         <Table.Thead>
           <Table.Tr><Table.Th>Parça</Table.Th><Table.Th ta="right">kg</Table.Th><Table.Th ta="right">Dağıtılan</Table.Th><Table.Th ta="right">Birim</Table.Th></Table.Tr>
         </Table.Thead>
@@ -239,15 +427,22 @@ function AllocationTable({ title, result }: { title: string; result: CuttingResu
             <Table.Tr key={p.name}>
               <Table.Td>{p.name}</Table.Td>
               <Table.Td ta="right">{qty(p.kg)}</Table.Td>
-              <Table.Td ta="right">{money(p.allocated_cost)}</Table.Td>
-              <Table.Td ta="right">{unitCost(p.unit_cost)}/kg</Table.Td>
+              <Table.Td ta="right" style={NOWRAP}>{money(p.allocated_cost)}</Table.Td>
+              <Table.Td ta="right" style={NOWRAP}>{unitCost(p.unit_cost)}/kg</Table.Td>
             </Table.Tr>
           ))}
           <Table.Tr>
             <Table.Td fw={700} colSpan={2}>Toplam</Table.Td>
-            <Table.Td ta="right" fw={700}>{money(result.total_allocated)}</Table.Td>
+            <Table.Td ta="right" fw={700} style={NOWRAP}>{money(result.total_allocated)}</Table.Td>
             <Table.Td />
           </Table.Tr>
+          {result.allocation_diff != null && toCents(result.allocation_diff) !== 0 && (
+            <Table.Tr>
+              <Table.Td c="red" fw={600} colSpan={2}>Dağıtılmayan fark</Table.Td>
+              <Table.Td ta="right" c="red" fw={600} style={NOWRAP}>{money(result.allocation_diff)}</Table.Td>
+              <Table.Td />
+            </Table.Tr>
+          )}
         </Table.Tbody>
       </Table>
     </div>
@@ -255,50 +450,58 @@ function AllocationTable({ title, result }: { title: string; result: CuttingResu
 }
 
 function AllocationComparison({ order }: { order: CuttingOrder }) {
-  const alloc = order.allocation!
+  const shown = METHODS.filter((m) => order.allocation?.[m])
   return (
     <Card withBorder>
       <Group justify="space-between" mb="sm">
-        <Text fw={500}>Dağıtım Önizlemesi — Miktar vs Değer</Text>
-        <Text size="sm" c="dimmed">
-          Her iki yöntemin toplamı giriş maliyetine ({money(order.total_input_cost)}) birebir eşittir
-        </Text>
+        <Text fw={500}>Dağıtım Önizlemesi</Text>
+        <Text size="sm" c="dimmed">Dağıtılacak giriş maliyeti: {money(order.total_input_cost)}</Text>
       </Group>
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        {alloc.quantity && (
-          <AllocationTable
-            title={`Miktar (kg) ${order.allocation_method === 'quantity' ? '— seçili' : ''}`}
-            result={alloc.quantity}
-          />
-        )}
-        {alloc.value && (
-          <AllocationTable
-            title={`Değer (€) ${order.allocation_method === 'value' ? '— seçili' : ''}`}
-            result={alloc.value}
-          />
-        )}
+      <SimpleGrid cols={{ base: 1, md: shown.length > 2 ? 3 : 2 }}>
+        {shown.map((m) => (
+          <AllocationTable key={m} result={order.allocation![m]!}
+            title={`${ALLOCATION_METHOD_LABEL[m]}${order.allocation_method === m ? ' — seçili' : ''}`} />
+        ))}
       </SimpleGrid>
     </Card>
   )
 }
 
-function CloseCard({ order, onDone }: { order: CuttingOrder; onDone: () => void }) {
+function CloseCard({ order, toleranceKg, onDone }: { order: CuttingOrder; toleranceKg: number; onDone: () => void }) {
   const [formError, setFormError] = useState<string | null>(null)
   const close = useMutation({
     mutationFn: () => apiPost(`/cutting-orders/${order.id}/close`),
     onSuccess: onDone,
     onError: (e) => setFormError(err(e)),
   })
+  const result = selectedResult(order)
+  const reasons = [...new Set([...order.warnings, ...(result?.warnings ?? [])])].map((w) => {
+    if (w === 'WEIGHT_IMBALANCE') {
+      return `Ağırlık dengesi tutmuyor: parçaların toplamı girişten ${qty(Math.abs(Number(order.balance_diff_kg ?? 0)).toFixed(3), 'kg')} farklı `
+        + `(izin verilen ${num(toleranceKg.toFixed(3), 3)} kg). Eksik parçayı girin ya da otomatik fireyi açın.`
+    }
+    if (w === 'ALLOCATION_TOTAL_MISMATCH') {
+      return `Elle girilen birim maliyetlerin toplamı alış maliyetini tutmuyor (fark ${money(result?.allocation_diff)}). `
+        + 'Bir parçada "Farkı yükle" ile farkı o parçanın birim maliyetine yükleyip kaydedin.'
+    }
+    return warningLabel(w)
+  })
   return (
     <Card withBorder>
       <Text fw={600} mb="sm">Emri Kapat</Text>
       {formError && <Alert color="red" mb="sm">{formError}</Alert>}
+      {!order.closable && reasons.length === 0 && (
+        <Text size="sm" c="dimmed" mb="sm">Kapatmak için önce tüm parçaların fiili ağırlığını girip kaydedin.</Text>
+      )}
+      {!order.closable && reasons.length > 0 && (
+        <Alert color="gold" mb="sm" title="Emir şu nedenlerle kapatılamıyor">
+          <MantineList size="sm">{reasons.map((r) => <MantineList.Item key={r}>{r}</MantineList.Item>)}</MantineList>
+        </Alert>
+      )}
       <Group justify="flex-end">
-        <Tooltip label={order.warnings.map(warningLabel).join(', ') || 'Kapatılabilir'} disabled={order.closable}>
-          <Button loading={close.isPending} disabled={!order.closable} onClick={() => close.mutate()}>
-            Kapat
-          </Button>
-        </Tooltip>
+        <Button loading={close.isPending} disabled={!order.closable} onClick={() => close.mutate()}>
+          Kapat
+        </Button>
       </Group>
     </Card>
   )
@@ -323,6 +526,9 @@ function OutputLotsCard({ order }: { order: CuttingOrder }) {
           ))}
         </Table.Tbody>
       </Table>
+      {(order.outputs ?? []).some((o) => o.is_waste) && (
+        <Text size="xs" c="dimmed" mt="xs">Fire satırı için lot oluşmaz; fire stoğa girmez ve maliyet almaz.</Text>
+      )}
     </Card>
   )
 }
