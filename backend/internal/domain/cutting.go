@@ -64,6 +64,7 @@ type CuttingInput struct {
 	Method         string           // quantity|value|manual
 	ToleranceKg    *decimal.Decimal // nil => WeightToleranceKg
 	UnitCostPerKg  *decimal.Decimal // hesaplanan toplam icin
+	ComputedTotal  *decimal.Decimal // verilirse UnitCostPerKg yerine gecer (coklu girisli emir: lot toplamlari)
 	DeclaredTotal  *decimal.Decimal // belgede beyan edilen toplam
 	CostBasis      *string          // computed|declared; uyusmazlikta zorunlu
 	ResolutionNote *string          // uyusmazlikta zorunlu
@@ -254,13 +255,24 @@ type CostBasisResolution struct {
 }
 
 func ResolveCostBasis(unitCostPerKg, declaredTotal *decimal.Decimal, inputWeightKg decimal.Decimal, costBasis, resolutionNote *string) (CostBasisResolution, error) {
+	var computed *decimal.Decimal
+	if unitCostPerKg != nil {
+		c := LineTotal(inputWeightKg, *unitCostPerKg)
+		computed = &c
+	}
+	return ResolveCostBasisTotals(computed, declaredTotal, costBasis, resolutionNote)
+}
+
+// ResolveCostBasisTotals ResolveCostBasis'in hesaplanan toplami hazir alan halidir (birden fazla
+// giris lotunda toplam, lot basina yuvarlanmis tutarlarin toplamidir).
+func ResolveCostBasisTotals(computedTotal, declaredTotal *decimal.Decimal, costBasis, resolutionNote *string) (CostBasisResolution, error) {
 	var zero CostBasisResolution
 	if costBasis != nil && *costBasis != BasisComputed && *costBasis != BasisDeclared {
 		return zero, Invalid("gecersiz maliyet esasi: %s", *costBasis)
 	}
 	var computed, declared *decimal.Decimal
-	if unitCostPerKg != nil {
-		c := LineTotal(inputWeightKg, *unitCostPerKg)
+	if computedTotal != nil {
+		c := Round2(*computedTotal)
 		computed = &c
 	}
 	if declaredTotal != nil {
@@ -326,7 +338,13 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		}
 	}
 
-	basis, err := ResolveCostBasis(in.UnitCostPerKg, in.DeclaredTotal, in.InputWeightKg, in.CostBasis, in.ResolutionNote)
+	var basis CostBasisResolution
+	var err error
+	if in.ComputedTotal != nil {
+		basis, err = ResolveCostBasisTotals(in.ComputedTotal, in.DeclaredTotal, in.CostBasis, in.ResolutionNote)
+	} else {
+		basis, err = ResolveCostBasis(in.UnitCostPerKg, in.DeclaredTotal, in.InputWeightKg, in.CostBasis, in.ResolutionNote)
+	}
 	if err != nil {
 		return zero, err
 	}

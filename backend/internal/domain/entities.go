@@ -11,13 +11,15 @@ import (
 // verilirse (istemci tarafi uretim) UUIDv7 olmak zorundadir. created_at istekte yok sayilir.
 
 var (
-	itemTypes      = set("raw", "finished", "cut_part", "by_product", "waste")
-	uoms           = set("kg", "adet")
-	materialCats   = set("meat", "spice", "casing", "other")
-	supplierTypes  = set("material", "external_producer", "livestock")
-	customerTypes  = set("market", "wholesale", "end_customer")
-	warehouseTypes = set("internal", "external_producer", "quarantine", "vehicle")
-	LotStatuses    = set("active", "blocked", "recalled", "consumed")
+	itemTypes    = set("raw", "finished", "cut_part", "by_product", "waste")
+	uoms         = set("kg", "adet")
+	materialCats = set("meat", "spice", "casing", "other")
+	// material_category alabilen urun tipleri: dis uretime girdi olarak gonderilebilenler
+	materialItemTypes = set("raw", "cut_part", "by_product")
+	supplierTypes     = set("material", "external_producer", "livestock")
+	customerTypes     = set("market", "wholesale", "end_customer")
+	warehouseTypes    = set("internal", "external_producer", "quarantine", "vehicle")
+	LotStatuses       = set("active", "blocked", "recalled", "consumed")
 )
 
 func set(v ...string) map[string]bool {
@@ -74,24 +76,41 @@ type Item struct {
 	// Bos olabilir (hammadde, ambalaj gibi kesim olmayan urunler). Kume: CutTypes.
 	CutType *string `json:"cut_type"`
 	BaseUOM string  `json:"base_uom"`
-	// MaterialCategory: yalnizca item_type=raw icin anlamli (Gorev 1 maliyet satirinin kategorisi:
+	// MaterialCategory: item_type raw, cut_part ve by_product icin (Gorev 1 maliyet satirinin kategorisi:
 	// meat|spice|casing|other). CalculateProductionCost'un gectigi her hammadde lotunun urununde
 	// dolu olmasi gerekir; bos kalirsa dis uretime hammadde gonderilemez.
-	MaterialCategory *string   `json:"material_category"`
+	MaterialCategory *string `json:"material_category"`
+	// LotPrefix: mal kabulde onerilen lot numarasinin oneki (LAMM, DANA, SUC). Bos ise urun kodundan turetilir.
+	LotPrefix        *string   `json:"lot_prefix"`
+	LotTracked       bool      `json:"lot_tracked"`
 	UnitWeightKg     *Qty      `json:"unit_weight_kg"`
 	DefaultSalePrice *Amount   `json:"default_sale_price"`
 	ShelfLifeDays    *int      `json:"shelf_life_days"` // raf omru (gun); lot SKT'si verilmezse turetilir (ExpiryFrom)
 	IsActive         bool      `json:"is_active"`
 	CreatedAt        time.Time `json:"created_at"`
+
+	// Istek govdesinde alan hic gelmediyse true: PUT'ta kayitli deger korunur, boylece bu alanlari
+	// bilmeyen istemciler urunu guncellerken lot onekini silmez.
+	LotPrefixOmitted  bool `json:"-"`
+	LotTrackedOmitted bool `json:"-"`
 }
 
-// UnmarshalJSON: is_active gonderilmezse true kabul edilir (yeni urun varsayilan olarak aktif).
+// UnmarshalJSON: is_active ve lot_tracked gonderilmezse true kabul edilir.
 func (i *Item) UnmarshalJSON(b []byte) error {
 	type plain Item
-	p := plain{IsActive: true}
-	err := json.Unmarshal(b, &p)
+	p := plain{IsActive: true, LotTracked: true}
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	var present map[string]json.RawMessage
+	if err := json.Unmarshal(b, &present); err != nil {
+		return err
+	}
 	*i = Item(p)
-	return err
+	_, hasPrefix := present["lot_prefix"]
+	_, hasTracked := present["lot_tracked"]
+	i.LotPrefixOmitted, i.LotTrackedOmitted = !hasPrefix, !hasTracked
+	return nil
 }
 
 func (i *Item) Validate() error {
@@ -114,9 +133,16 @@ func (i *Item) Validate() error {
 			return err
 		}
 	}
+	trimPtr(&i.LotPrefix)
+	if i.LotPrefix != nil && len(*i.LotPrefix) > 20 {
+		return Invalid("lot_prefix en fazla 20 karakter olabilir")
+	}
 	if i.MaterialCategory != nil {
 		if err := oneOf("material_category", *i.MaterialCategory, materialCats); err != nil {
 			return err
+		}
+		if !materialItemTypes[i.ItemType] {
+			return Invalid("material_category yalniz raw, cut_part ve by_product urunlerinde verilebilir")
 		}
 	}
 	if i.UnitWeightKg != nil && !i.UnitWeightKg.IsPositive() {

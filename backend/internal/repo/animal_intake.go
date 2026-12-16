@@ -426,6 +426,7 @@ func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species str
 		 JOIN lot l ON l.id = co.input_lot_id
 		 JOIN cutting_recipe r ON r.id = co.recipe_id
 		 WHERE co.status = 'closed' AND l.supplier_id = ? AND r.animal_type = ?
+		   AND (SELECT COUNT(*) FROM cutting_input ci WHERE ci.cutting_order_id = co.id) <= 1
 		 ORDER BY co.cut_at DESC, co.order_no DESC LIMIT ?`, supplierID, species, intakeHistoryLimit)
 	if err != nil {
 		return nil, err

@@ -3,12 +3,12 @@
 Uygulama: `backend/internal/domain/cutting.go` (saf hesap, `AllocateCutting`/`ResolveCostBasis`),
 `backend/internal/domain/cutting_order.go` (varlıklar/istek govdeleri), `backend/internal/repo/cutting.go`
 (SQL/transaction + ML entegrasyonu), uç noktalar `backend/internal/http/cutting_handlers.go`. Doğruluk
-referansı `docs/golden/cutting_cases.json` (11 senaryo) ve `docs/golden/cutting_case.json` (varsayılan
+referansı `docs/golden/cutting_cases.json` (15 senaryo; PDF kuzu ve Excel tosun dahil) ve `docs/golden/cutting_case.json` (varsayılan
 reçete); `backend/internal/domain/golden_test.go` (`TestGoldenCutting`) bunları doğrudan çağırarak,
 `backend/internal/integration/cutting_test.go` (`TestCuttingGoldenScenarios`) ise **gerçek HTTP uç
 noktalarıyla** (reçete + alış lotu + `POST /cutting-orders` + `PUT .../outputs`) doğrular.
 
-## 1. Dağıtım yöntemleri: `quantity` vs `value`
+## 1. Dağıtım yöntemleri: `quantity`, `value`, `manual`
 
 - **`quantity`** (miktar): havuz (ana parçaların toplam maliyeti) parçalar arasında **kg oranında**
   dağıtılır. Her parçanın birim maliyeti aynı olur (`havuz / toplam_kg`, ufak kuruş farkları hariç).
@@ -22,23 +22,27 @@ noktalarıyla** (reçete + alış lotu + `POST /cutting-orders` + `PUT .../outpu
   fiyatı − dağıtılan maliyet) görünür kılar, `quantity` ise bunu gizler. Kullanıcı her zaman **her iki**
   yöntemi de yan yana görebilir (`PUT /cutting-orders/{id}/outputs` ve `GET /cutting-orders/{id}`
   yanıtlarında `allocation.quantity` + `allocation.value`); hangisinin kapanışta kullanılacağı
-  `allocation_method` ile emir oluşturulurken seçilir, sonradan değiştirilemez (toplam maliyetin
-  sabitlenmesiyle aynı tasarım kararı — bkz. madde 3).
+  `allocation_method` belirler. Gönderilmezse `GET/PUT /settings` ile yönetilen
+  `cutting_default_allocation_method` kullanılır. Emir `draft` iken `PATCH /cutting-orders/{id}` ile
+  değiştirilebilir, kapandıktan sonra `409`.
+- **`manual`** (elle kalkülasyon): her ana ve yan ürün parçası `kg × manual_unit_cost` kadar maliyet
+  taşır (2 ondalık; girilmemiş birim maliyet 0 sayılır). Değerler `PUT .../outputs` satırlarındaki
+  `manual_unit_cost` ile verilir; gönderilmeyen satırın değeri silinir. `allocation_diff =
+  total_input_cost − dağıtılan`; sıfır değilse `ALLOCATION_TOTAL_MISMATCH` uyarısı çıkar ve emir
+  kapanmaz. `allocation.manual` yalnız yöntem `manual` iken ya da en az bir birim maliyet girilmişken
+  döner. Örnek: kemikli tosun 1.200 kg × 7,15 = 8.580 €, bonfile 19,60 €/kg girilince fark kapanır
+  (`XLS-CUT-002`).
 
-Her iki yöntemde de **toplam dağıtılan tutar, toplam giriş maliyetine kuruşu kuruşuna eşittir**
+`quantity` ve `value` yöntemlerinde **toplam dağıtılan tutar, toplam giriş maliyetine kuruşu kuruşuna eşittir**
 (`domain.Distribute`, `docs/assumptions.md`'deki yuvarlama kuralı).
 
 ## 2. Fire ve yan ürün muamelesi
 
 - **Fire (`is_waste=true`):** maliyet TAŞIMAZ (`allocated_cost=0.00`, `unit_cost=0.0000`); maliyeti
-  kaybolmaz, satılabilir (ana) parçalara biner (fire'ın payı diğer parçalara dağıtılır). Fakat fire
-  **fiziksel olarak çıkan bir üründür** — kapanışta normal bir lot (ör. `KUZ-FIRE-2026-001`) ve
-  `cutting_in` hareketi alır, `waste_out` DEĞİL. Bilinçli bir karar: fire'ı deftere hiç yazmasak
-  (yalnızca "kayıp" sayıp hiçbir kayıt oluşturmasak) ağırlık dengesi (`balance_diff_kg`) hiçbir zaman
-  fire'ı göstermez ve "25 kg girdi, 22 kg çıktı, 3 kg nereye gitti" sorusu defterde cevapsız kalırdı —
-  tam da dokümandaki 22/25 kg tutarsızlığının kök nedeni. Fire'ı bir lot olarak kaydetmek, hem ağırlık
-  dengesini defterde de doğrulanabilir kılar hem de ileride fire'ın imhası/satışı ayrı bir iş akışı
-  olarak eklenebilir bırakır (bu görev kapsamında fire lotu üzerinde başka bir işlem yapılmaz).
+  kaybolmaz, satılabilir (ana) parçalara biner. Fire **stoğa girmez**: ağırlığı `cutting_output`
+  satırında durur (`output_lot_id = NULL`) ve ağırlık dengesine dahildir, ama fire için `lot`,
+  `stock_movement` ya da `lot_link` üretilmez. "25 kg girdi, 22 kg çıktı, 3 kg nereye gitti" sorusunun
+  cevabı emrin fire satırıdır. Faz III'ten önce kapatılmış emirlerin fire lotları olduğu gibi kalır.
 - **Yan ürün (`is_by_product=true`, ör. ciğer):** kendi satış değeri kadar maliyet taşır
   (`kg × reference_sale_price`, 2 ondalık — **net gerçekleşebilir değer** yöntemi). Bu tutar toplam
   maliyetten düşülür (`allocation_pool = total_input_cost − by_product_value`), kalan havuz ana
@@ -59,7 +63,8 @@ hesaplanır, ikinci bir yuvarlama yapılmaz.
 ## 4. Ağırlık dengesi kontrolü
 
 `balance_diff_kg = input_weight_kg − Σ(tüm parçaların + fire'ın + yan ürünün fiili ağırlığı)`.
-`|balance_diff_kg| > 0,05 kg` ⇒ `WEIGHT_IMBALANCE` uyarısı ve `closable=false` — denge tutmuyorsa emir
+Tolerans `cutting_weight_tolerance_kg` ayarıdır (varsayılan `0,050`, `0`–`5` kg).
+`|balance_diff_kg| > tolerans` ⇒ `WEIGHT_IMBALANCE` uyarısı ve `closable=false` — denge tutmuyorsa emir
 kapatılamaz (dağıtım önizleme olarak yine hesaplanır ve gösterilir, ama kapanış reddedilir, `422`).
 Tam `0,05 kg` fark KABUL edilir (eşitlik, tolerans dahil — `docs/golden/cutting_cases.json`,
 `KZ-2026-006`). Bu kontrol, henüz hiçbir fiili ağırlık girilmemiş bir emirde de (tüm parçalar `0 kg`
@@ -85,17 +90,50 @@ Her iki tutarsızlık da dokümanın verdiği örnek senaryodan (bütün kuzu, 2
    `PUT .../outputs`'a fire satırı (`is_waste=true`) eklenmeden kapanış denenirse `balance_diff_kg=3.000`,
    `WEIGHT_IMBALANCE`, `closable=false` (`docs/golden/cutting_cases.json`, `KZ-2026-001-QTY/VAL`). Fire
    3,0 kg olarak girilince denge tam olur (`KZ-2026-002-QTY/VAL`) — bkz. madde 2 (fire'ın neden bir lot
-   olarak kaydedildiği).
+   girilip stoğa girmediği).
 
-## 6. Diğer kurallar (özet, ayrıntı `docs/assumptions.md`)
+## 6. Birden fazla giriş lotu
+
+`POST /cutting-orders` girişleri `inputs: [{"lot_id", "input_weight_kg"}, ...]` ile alır; eski
+`input_lot_id` + `input_weight_kg` gövdesi tek satırlık `inputs` ile aynıdır, ikisi birlikte `422`.
+
+- Girişler `cutting_input` tablosundadır; `cutting_order.input_lot_id` ilk lotu, `input_weight_kg`
+  toplamı tutar.
+- Hesaplanan maliyet, lot başına `round2(kg × unit_cost)` tutarlarının toplamıdır. Beyan edilen toplam,
+  en az bir lotta beyan varsa oluşur; beyanı olmayan lot hesaplanan tutarıyla girer.
+- Kapanışta her lot kendi deposundan ayrı bir `cutting_consume` ile düşülür. Çıktı lotları ilk giriş
+  lotunun deposuna girer; tedarikçileri, tüm girişler aynı tedarikçidense odur, değilse boştur.
+- Her çıktı lotu **her** giriş lotuna `lot_link` ile bağlanır; `qty_from_parent` çıktı ağırlığının giriş
+  ağırlıkları oranında dağıtılmış payıdır. Geri çağırma hangi giriş lotundan açılırsa açılsın
+  çıktılara ulaşır.
+- Çoklu girişli emirler tedarikçi öğrenmesine (hayvan girişi tahmini) dahil edilmez.
+
+## 7. Parti sonucu
+
+Her `allocation.*` önizlemesi şunları da taşır: `total_sale_value` (fire hariç `kg × referans fiyat`),
+`gross_profit`, `markup_pct` (kâr / alış), `margin_pct` (kâr / satış), `yield_pct` (ana parça kg /
+giriş kg), `fire_kg`, `fire_pct`, `effective_sellable_unit_cost` (alış / ana parça kg) ve yalnız
+`manual` için `allocation_diff`.
+
+## 8. Kuzu dışındaki türler ve lot numaraları
+
+- Seed iki tosun reçetesiyle gelir: `REC-TOSUN-KEMIKSIZ` (`beef_boneless`), `REC-TOSUN-KEMIKLI`
+  (`beef_bone_in`).
+- Çıktı lot öneki ürün kodundan türetilir: ilk bölümün ilk üç harfi + kalanı (`KUZU-BUT` → `KUZ-BUT`,
+  `DANA-BONFILE` → `DAN-BONFILE`).
+- Mal kabul lot numarası önerisi ayrıdır: `GET /lots/suggest-no?item_id=` ürünün `lot_prefix` alanını
+  (boşsa kodun ilk bölümünü) kullanır ve sayaç tüketmeden `LAMM-2026-0001` biçiminde öneri döner.
+
+## 9. Diğer kurallar (özet, ayrıntı `docs/assumptions.md`)
 
 - Parça sırası girdi (reçete satırı) sırasıdır; uyarı sırası sabittir: `PURCHASE_TOTAL_MISMATCH`,
-  `MISMATCH_RESOLUTION_MISSING`, `WEIGHT_IMBALANCE`.
+  `MISMATCH_RESOLUTION_MISSING`, `WEIGHT_IMBALANCE`, `ALLOCATION_TOTAL_MISMATCH`.
 - `cost_basis`/`resolution_note` yalnızca **emir oluşturulurken** belirlenebilir (sonradan
   düzeltilemez) — bu, dış üretimdeki "hizmet faturası `close`'da da verilebilir" kararının tersi bir
   seçimdir: burada uyuşmazlık kaynağı (alış belgesi) emirden önce zaten sabittir, geriye dönük
   değişikliğe izin vermek "önce kapanmaz dedik, sonra esası değiştirip kapattık" gibi denetim izi
   bozan bir senaryoya yol açardı. Web arayüzü bu alanları yalnızca "Yeni Parçalama Emri" formunda sorar;
   emir oluşturulduktan sonra uyuşmazlık çözümlenmemişse emir kapanamaz ve yeniden oluşturulmalıdır.
-- ML (`/predict/cutting`) en iyi gayrettir: kapalıysa/zaman aşımına uğrarsa emir oluşturma
+- ML (`/predict/cutting`) yalnız `animal_type = lamb` reçeteli ve tek girişli emirlerde çağrılır ve
+  en iyi gayrettir: kapalıysa/zaman aşımına uğrarsa emir oluşturma
   **başarısız olmaz**, `ml_prediction` boş kalır (bkz. `docs/assumptions.md`).

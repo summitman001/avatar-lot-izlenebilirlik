@@ -63,6 +63,9 @@ func run(ctx context.Context) error {
 	if err := s.recipe(ctx, cfg.GoldenDir); err != nil {
 		return err
 	}
+	if err := s.faz3(ctx); err != nil {
+		return err
+	}
 	if err := s.purchases(ctx); err != nil {
 		return err
 	}
@@ -235,7 +238,7 @@ func (s *seeder) items(ctx context.Context, goldenDir string) error {
 		cutPart("KUZU-KIYMA", "Kuzu Kıyma", "kiyma", 2),
 		{Code: "KUZU-FIRE", Name: "Kuzu Fire", ItemType: "waste", CutType: str("fire"), BaseUOM: "kg"}, // fire: satilmaz, SKT'siz
 	} {
-		v.IsActive = true
+		v.IsActive, v.LotTracked = true, true
 		existing, err := s.lookup(ctx, "item", v.Code)
 		if err != nil {
 			return err
@@ -335,6 +338,126 @@ func (s *seeder) recipe(ctx context.Context, goldenDir string) error {
 	return nil
 }
 
+// faz3ItemFields Faz III'te mevcut urunlere eklenen alanlar: lot oneki ve dis uretime et olarak
+// gonderilebilmeleri icin malzeme kategorisi.
+var faz3ItemFields = []struct{ code, lotPrefix, materialCategory string }{
+	{code: "KUZU-BUTUN", lotPrefix: "LAMM"},
+	{code: "ET-DANA", lotPrefix: "DANA"},
+	{code: "SUCUK-NARIN-1KG", lotPrefix: "SUC"},
+	{code: "KUZU-BUT", materialCategory: "meat"},
+	{code: "KUZU-KOL", materialCategory: "meat"},
+	{code: "KUZU-SIRT", materialCategory: "meat"},
+	{code: "KUZU-KABURGA", materialCategory: "meat"},
+	{code: "KUZU-GERDAN", materialCategory: "meat"},
+	{code: "KUZU-KIYMA", materialCategory: "meat"},
+}
+
+// faz3 kuzu gulaslik, dana/tosun urunleri ve iki tosun recetesini ekler; mevcut urunlerin yeni
+// alanlarini doldurur. Idempotent: var olan kayitlar kodla bulunup atlanir, alan guncellemesi yalniz
+// deger farkliysa yazilir.
+func (s *seeder) faz3(ctx context.Context) error {
+	days := func(n int) *int { return &n }
+	part := func(code, name, prefix, price string, shelfLife int) domain.Item {
+		return domain.Item{Code: code, Name: name, ItemType: "cut_part", BaseUOM: "kg", MaterialCategory: str("meat"),
+			LotPrefix: str(prefix), DefaultSalePrice: amtP(price), ShelfLifeDays: days(shelfLife)}
+	}
+	for _, v := range []domain.Item{
+		part("KUZU-GULAS", "Kuzu Gulaşlık", "LAMM", "16.0000", 5),
+		{Code: "TOSUN-KEMIKSIZ", Name: "Tüm Tosun (Kemiksiz)", ItemType: "raw", BaseUOM: "kg", LotPrefix: str("TOSUN"), ShelfLifeDays: days(7)},
+		{Code: "TOSUN-KEMIKLI", Name: "Tüm Tosun (Kemikli)", ItemType: "raw", BaseUOM: "kg", LotPrefix: str("TOSUN"), ShelfLifeDays: days(7)},
+		part("DANA-BONFILE", "Dana Bonfile", "DANA", "18.0000", 7),
+		part("DANA-ANTRIKOT", "Dana Antrikot", "DANA", "11.0000", 7),
+		part("DANA-ROASTBEEF", "Dana Roastbeef", "DANA", "11.0000", 7),
+		part("DANA-BUT", "Dana But", "DANA", "9.0000", 7),
+		part("DANA-DOS", "Dana Döş", "DANA", "8.0000", 7),
+		part("DANA-KABURGA", "Dana Kaburga", "DANA", "6.0000", 7),
+		part("DANA-ONKOL", "Dana Ön Kol", "DANA", "7.0000", 7),
+		part("DANA-BOYUN", "Dana Boyun", "DANA", "7.0000", 7),
+		part("DANA-KIYMALIK", "Dana Kıymalık", "DANA", "5.0000", 3),
+		{Code: "DANA-KEMIK-FIRE", Name: "Dana Kemik / Fire", ItemType: "waste", BaseUOM: "kg"},
+	} {
+		v.IsActive, v.LotTracked = true, true
+		existing, err := s.lookup(ctx, "item", v.Code)
+		if err != nil {
+			return err
+		}
+		if existing != "" {
+			s.record("item", v.Code, existing, true)
+			continue
+		}
+		out, err := s.store.CreateItem(ctx, v)
+		if err != nil {
+			return err
+		}
+		s.record("item", v.Code, out.ID, false)
+	}
+
+	for _, f := range faz3ItemFields {
+		it, err := s.store.GetItem(ctx, s.must(ctx, "item", f.code))
+		if err != nil {
+			return err
+		}
+		changed := false
+		if f.lotPrefix != "" && (it.LotPrefix == nil || *it.LotPrefix != f.lotPrefix || !it.LotTracked) {
+			it.LotPrefix, it.LotTracked, changed = str(f.lotPrefix), true, true
+		}
+		if f.materialCategory != "" && (it.MaterialCategory == nil || *it.MaterialCategory != f.materialCategory) {
+			it.MaterialCategory, changed = str(f.materialCategory), true
+		}
+		if !changed {
+			continue
+		}
+		// UpdateItem uzerinden: degisiklik change_log'a da duser, cihazlar pull ile gorur.
+		if _, err := s.store.UpdateItem(ctx, it.ID, *it); err != nil {
+			return fmt.Errorf("%s guncellenemedi: %w", f.code, err)
+		}
+		slog.Info("urun alanlari guncellendi", "kod", f.code)
+	}
+
+	// Excel "Tum Tosun" kalkulasyonu: parca, referans satis fiyati, kemiksiz ve kemikli beklenen oran.
+	meat := []struct{ code, price, boneless, boneIn string }{
+		{"DANA-BONFILE", "18.0000", "0.0500", "0.0417"},
+		{"DANA-ANTRIKOT", "11.0000", "0.1000", "0.0833"},
+		{"DANA-ROASTBEEF", "11.0000", "0.1000", "0.0833"},
+		{"DANA-BUT", "9.0000", "0.1500", "0.1250"},
+		{"DANA-DOS", "8.0000", "0.1500", "0.1250"},
+		{"DANA-KABURGA", "6.0000", "0.1000", "0.0833"},
+		{"DANA-ONKOL", "7.0000", "0.1000", "0.0833"},
+		{"DANA-BOYUN", "7.0000", "0.1500", "0.1250"},
+		{"DANA-KIYMALIK", "5.0000", "0.1000", "0.0833"},
+	}
+	boneless := domain.CuttingRecipe{Code: "REC-TOSUN-KEMIKSIZ", Name: "Tüm tosun parçalama (kemiksiz)", AnimalType: "beef_boneless"}
+	boneIn := domain.CuttingRecipe{Code: "REC-TOSUN-KEMIKLI", Name: "Tüm tosun parçalama (kemikli)", AnimalType: "beef_bone_in"}
+	for _, m := range meat {
+		id := s.must(ctx, "item", m.code)
+		boneless.Lines = append(boneless.Lines, domain.CuttingRecipeLine{PartItemID: id, ExpectedRatio: amt(m.boneless), ReferenceSalePrice: amt(m.price)})
+		boneIn.Lines = append(boneIn.Lines, domain.CuttingRecipeLine{PartItemID: id, ExpectedRatio: amt(m.boneIn), ReferenceSalePrice: amt(m.price)})
+	}
+	boneIn.Lines = append(boneIn.Lines, domain.CuttingRecipeLine{
+		PartItemID: s.must(ctx, "item", "DANA-KEMIK-FIRE"), ExpectedRatio: amt("0.1667"), ReferenceSalePrice: amt("0.0000"), IsWaste: true,
+	})
+	// Yalniz yoksa olusturulur: kullanicinin recete ekranindan yaptigi duzenlemeler ezilmez.
+	for _, r := range []domain.CuttingRecipe{boneless, boneIn} {
+		existing, err := s.lookup(ctx, "cutting_recipe", r.Code)
+		if err != nil {
+			return err
+		}
+		if existing != "" {
+			s.record("cutting_recipe", r.Code, existing, true)
+			continue
+		}
+		if err := r.Validate(); err != nil {
+			return fmt.Errorf("%s gecersiz: %w", r.Code, err)
+		}
+		out, err := s.store.CreateCuttingRecipe(ctx, r)
+		if err != nil {
+			return err
+		}
+		s.record("cutting_recipe", r.Code, out.ID, false)
+	}
+	return nil
+}
+
 func (s *seeder) purchases(ctx context.Context) error {
 	day := domain.NewDate(2026, 3, 2)
 	for _, v := range []struct {
@@ -423,7 +546,7 @@ func (s *seeder) cuttingDemo(ctx context.Context) error {
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM cutting_order WHERE order_no = ?`, orderNo1).Scan(&existingID)
 	switch {
 	case err == nil:
-		s.skipped++
+		s.skipped += 3 // emir + kapanis + parca satisi
 	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	default:
@@ -624,7 +747,7 @@ func (s *seeder) salesAndShipments(ctx context.Context) error {
 		return err
 	}
 	if lineCount >= 3 {
-		s.skipped++
+		s.skipped += 3 // uc musteriye uc satis
 		return nil
 	}
 
@@ -782,7 +905,7 @@ func (s *seeder) independentControlLot(ctx context.Context) error {
 	var existingID string
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM production_order WHERE order_no = ?`, orderNo).Scan(&existingID)
 	if err == nil {
-		s.skipped++
+		s.skipped += 2 // siparis + satis
 		return nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {

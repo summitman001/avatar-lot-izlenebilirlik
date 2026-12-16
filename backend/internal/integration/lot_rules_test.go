@@ -59,6 +59,9 @@ func TestCuttingOutputExpiryAndConsumedInputBalanceSynced(t *testing.T) {
 	want := time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02")
 	for _, raw := range closed.JSON["outputs"].([]any) {
 		o := raw.(map[string]any)
+		if o["is_waste"] == true {
+			continue // fire stoga girmez, lotu yok
+		}
 		lot := e.must(e.do("GET", "/api/v1/lots/"+o["output_lot_id"].(string), nil), 200)
 		switch o["part_item_code"] {
 		case "CUT-But":

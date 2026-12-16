@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"strings"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -292,4 +295,54 @@ func (s *Store) CreatePurchaseLot(ctx context.Context, in domain.PurchaseLotRequ
 	}
 	s.detectPurchaseCostAnomaly(ctx, receiptID, in.ItemID, lotID, in.UnitPrice.Decimal) // en iyi gayret, commit sonrasi
 	return s.GetLot(ctx, lotID)
+}
+
+// LotNoSuggestion GET /lots/suggest-no yanitidir.
+type LotNoSuggestion struct {
+	LotNo  string `json:"lot_no"`
+	Prefix string `json:"prefix"`
+}
+
+// SuggestLotNo urun icin PREFIX-YYYY-NNNN bicimindeki ilk bos lot numarasini onerir. Yalnizca okur:
+// number_sequence sayaci tuketilmez, numara lot kaydedilene kadar ayrilmis sayilmaz.
+func (s *Store) SuggestLotNo(ctx context.Context, itemID string) (*LotNoSuggestion, error) {
+	it, err := getItem(ctx, s.db, itemID)
+	if err != nil {
+		return nil, err
+	}
+	prefix, _, _ := strings.Cut(it.Code, "-")
+	if it.LotPrefix != nil {
+		prefix = *it.LotPrefix
+	}
+	year := time.Now().UTC().Year()
+
+	var last int
+	err = s.db.QueryRowContext(ctx, `SELECT seq_value FROM number_sequence WHERE prefix = ? AND year = ?`, prefix, year).Scan(&last)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	head := fmt.Sprintf("%s-%d-", prefix, year)
+	pattern := strings.TrimPrefix(like(head), "%") // kacirilmis onek + sondaki %
+	rows, err := s.db.QueryContext(ctx, `SELECT lot_no FROM lot WHERE lot_no LIKE ?`, pattern)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	used := map[string]bool{}
+	for rows.Next() {
+		var no string
+		if err := rows.Scan(&no); err != nil {
+			return nil, err
+		}
+		used[strings.ToUpper(no)] = true // uq_lot_no buyuk/kucuk harfe duyarsizdir
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for n := last + 1; ; n++ {
+		no := fmt.Sprintf("%s%04d", head, n)
+		if !used[strings.ToUpper(no)] {
+			return &LotNoSuggestion{LotNo: no, Prefix: prefix}, nil
+		}
+	}
 }
