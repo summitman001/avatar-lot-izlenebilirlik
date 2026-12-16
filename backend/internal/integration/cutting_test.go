@@ -600,6 +600,58 @@ func TestCuttingManualMismatchBlocksCloseAndPatch(t *testing.T) {
 	}
 }
 
+func TestCuttingManualUnitCostIsReturned(t *testing.T) {
+	e := newEnv(t)
+	cf := e.cuttingFixture()
+	order := e.must(e.do("POST", "/api/v1/cutting-orders", map[string]any{
+		"recipe_id": cf.recipeID, "input_lot_id": cf.lotID, "input_weight_kg": "25", "allocation_method": "manual",
+		"cut_at": "2026-03-05T10:00:00Z", "cost_basis": "computed", "resolution_note": "not"}), 201)
+	path := "/api/v1/cutting-orders/" + order.str("id")
+
+	check := func(step string, outputs any, want map[string]any) {
+		t.Helper()
+		lines, _ := outputs.([]any)
+		if len(lines) != 7 {
+			t.Fatalf("%s: 7 cikti satiri beklenirdi, %d", step, len(lines))
+		}
+		for _, raw := range lines {
+			line := raw.(map[string]any)
+			code := line["part_item_code"].(string)
+			got, ok := line["manual_unit_cost"]
+			if !ok || got != want[code] {
+				t.Errorf("%s: %s manual_unit_cost = %v (alan var: %v), beklenen %v", step, code, got, ok, want[code])
+			}
+		}
+	}
+
+	check("agirlik girilmeden", order.JSON["outputs"], map[string]any{})
+
+	// 0,333 kg x 7,1234 = 2,37: tutardan geri hesaplanan birim maliyet 7,1171 olurdu. Kol agirliksiz.
+	body := cf.outputsBody("0.333", "0", "2.5", "3.0", "2.0", "2.5", "3.0")
+	rows := body["outputs"].([]any)
+	rows[0].(map[string]any)["manual_unit_cost"] = "7.1234"
+	rows[1].(map[string]any)["manual_unit_cost"] = "5.5"
+	want := map[string]any{"CUT-But": "7.1234", "CUT-Kol": "5.5000"}
+	updated := e.must(e.do("PUT", path+"/outputs", body), 200)
+	check("PUT yaniti", updated.JSON["outputs"], want)
+	loaded := e.must(e.do("GET", path, nil), 200)
+	check("GET", loaded.JSON["outputs"], want)
+
+	// Istemci okudugu degeri geri gonderince agirlik duzeltmesi birim maliyeti silmez.
+	body = cf.outputsBody("7.5", "4.5", "2.5", "3.0", "2.0", "2.5", "3.0")
+	rows = body["outputs"].([]any)
+	costs := []string{"16.1000", "11.5000", "11.5000", "11.5000", "11.5000", "11.5000"}
+	want = map[string]any{}
+	for i, name := range []string{"But", "Kol", "Sirt", "Kaburga", "Gerdan", "Kiyma"} {
+		rows[i].(map[string]any)["manual_unit_cost"] = costs[i]
+		want["CUT-"+name] = costs[i]
+	}
+	e.must(e.do("PUT", path+"/outputs", body), 200)
+	closed := e.must(e.do("POST", path+"/close", nil), 200)
+	check("kapanis yaniti", closed.JSON["outputs"], want)
+	check("kapali emir GET", e.must(e.do("GET", path, nil), 200).JSON["outputs"], want)
+}
+
 func TestCuttingMultipleInputLots(t *testing.T) {
 	e := newEnv(t)
 	cf := e.cuttingFixture()
