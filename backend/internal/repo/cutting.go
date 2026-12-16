@@ -232,6 +232,60 @@ func scanCuttingOrder(row interface{ Scan(...any) error }) (*domain.CuttingOrder
 	return &o, nil
 }
 
+// loadCuttingInputs emrin giris lotlarini eklenme sirasiyla doner.
+func loadCuttingInputs(ctx context.Context, q DBTX, orderID string) ([]domain.CuttingOrderInput, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT ci.lot_id, l.lot_no, it.code, it.name, ci.input_weight_kg, ci.unit_cost, ci.computed_cost, ci.declared_cost
+		 FROM cutting_input ci JOIN lot l ON l.id = ci.lot_id JOIN item it ON it.id = l.item_id
+		 WHERE ci.cutting_order_id = ? ORDER BY ci.id`, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.CuttingOrderInput
+	for rows.Next() {
+		var in domain.CuttingOrderInput
+		if err := rows.Scan(&in.LotID, &in.LotNo, &in.ItemCode, &in.ItemName, &in.InputWeightKg, &in.UnitCost, &in.ComputedCost, &in.DeclaredCost); err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, rows.Err()
+}
+
+// withCuttingInputs giris lotlarini ve onlardan turetilen toplamlari emre yazar. Giris satiri olmayan
+// emir (migration 000014 ile bu kodun devreye girmesi arasinda acilmis) scanCuttingOrder'in
+// input_lot_id'den hesapladigi degerlerle kalir.
+func withCuttingInputs(ctx context.Context, q DBTX, o *domain.CuttingOrder) error {
+	inputs, err := loadCuttingInputs(ctx, q, o.ID)
+	if err != nil || len(inputs) == 0 {
+		return err
+	}
+	o.Inputs = inputs
+	computed, declared, hasDeclared := decimal.Zero, decimal.Zero, false
+	for _, in := range inputs {
+		computed = computed.Add(in.ComputedCost.Decimal)
+		if in.DeclaredCost != nil {
+			hasDeclared = true
+			declared = declared.Add(in.DeclaredCost.Decimal)
+		} else {
+			declared = declared.Add(in.ComputedCost.Decimal) // beyani olmayan lot hesaplanan tutariyla girer
+		}
+	}
+	o.ComputedTotalCost = domain.NewAmount(computed)
+	o.DeclaredTotalCost = nil
+	if hasDeclared {
+		d := domain.NewAmount(declared)
+		o.DeclaredTotalCost = &d
+	}
+	if len(inputs) == 1 {
+		o.UnitCostPerKg = inputs[0].UnitCost
+	} else {
+		o.UnitCostPerKg = domain.NewAmount(computed.DivRound(o.InputWeightKg.Decimal, 4))
+	}
+	return nil
+}
+
 type cuttingOutputRow struct {
 	ActualWeightKg domain.Qty
 	ManualUnitCost *domain.Amount
@@ -353,7 +407,7 @@ func buildCuttingPreview(o *domain.CuttingOrder, recipeLines []domain.CuttingRec
 		}
 	}
 	if !anyMainPositive {
-		basis, err := domain.ResolveCostBasis(&o.UnitCostPerKg.Decimal, declaredPtr(o), o.InputWeightKg.Decimal, o.CostBasis, o.ResolutionNote)
+		basis, err := domain.ResolveCostBasisTotals(&o.ComputedTotalCost.Decimal, declaredPtr(o), o.CostBasis, o.ResolutionNote)
 		if err != nil {
 			return nil, nil, nil, false, nil, err
 		}
@@ -364,7 +418,7 @@ func buildCuttingPreview(o *domain.CuttingOrder, recipeLines []domain.CuttingRec
 	run := func(method string) (*domain.CuttingResult, error) {
 		res, err := domain.AllocateCutting(domain.CuttingInput{
 			InputWeightKg: o.InputWeightKg.Decimal, Parts: parts, Method: method,
-			UnitCostPerKg: &o.UnitCostPerKg.Decimal, DeclaredTotal: declaredPtr(o),
+			ComputedTotal: &o.ComputedTotalCost.Decimal, DeclaredTotal: declaredPtr(o),
 			CostBasis: o.CostBasis, ResolutionNote: o.ResolutionNote, ToleranceKg: &tolerance,
 		})
 		if err != nil {
@@ -406,6 +460,9 @@ func declaredPtr(o *domain.CuttingOrder) *decimal.Decimal {
 func getCuttingOrderDetail(ctx context.Context, q DBTX, id string) (*domain.CuttingOrder, error) {
 	o, err := scanCuttingOrder(q.QueryRowContext(ctx, `SELECT `+cuttingOrderCols+cuttingOrderFrom+` WHERE co.id = ?`, id))
 	if err != nil {
+		return nil, err
+	}
+	if err := withCuttingInputs(ctx, q, o); err != nil {
 		return nil, err
 	}
 	recipeLines, err := loadCuttingRecipeLines(ctx, q, o.RecipeID)
@@ -460,7 +517,7 @@ func (s *Store) ListCuttingOrders(ctx context.Context, f CuttingOrderFilter) ([]
 		b.add(`co.status = ?`, f.Status)
 	}
 	if f.InputLotID != "" {
-		b.add(`co.input_lot_id = ?`, f.InputLotID)
+		b.add(`(co.input_lot_id = ? OR EXISTS (SELECT 1 FROM cutting_input ci WHERE ci.cutting_order_id = co.id AND ci.lot_id = ?))`, f.InputLotID, f.InputLotID)
 	}
 	limit, offset := f.Page.normalized()
 	rows, err := s.db.QueryContext(ctx,
@@ -478,7 +535,16 @@ func (s *Store) ListCuttingOrders(ctx context.Context, f CuttingOrderFilter) ([]
 		}
 		out = append(out, *o)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		if err := withCuttingInputs(ctx, s.db, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -564,7 +630,7 @@ func (s *Store) recordCuttingPredictionActual(ctx context.Context, tx *sql.Tx, o
 // Yazma: create / outputs / close
 // ---------------------------------------------------------------------------
 
-// CreateCuttingOrder: giris lotu aktif ve yeterli bakiyeli olmali; toplam maliyet VE PURCHASE_TOTAL_MISMATCH/
+// CreateCuttingOrder: her giris lotu aktif ve yeterli bakiyeli olmali; toplam maliyet VE PURCHASE_TOTAL_MISMATCH/
 // MISMATCH_RESOLUTION_MISSING durumu BURADA (domain.ResolveCostBasis ile) sabitlenir, cutting_order'a
 // yazilir -- sonraki outputs/close adimlari bu degerleri DEGISTIRMEZ.
 func (s *Store) CreateCuttingOrder(ctx context.Context, req domain.CreateCuttingOrderRequest) (*domain.CuttingOrder, error) {
@@ -578,30 +644,52 @@ func (s *Store) CreateCuttingOrder(ctx context.Context, req domain.CreateCutting
 		} else if !ok {
 			return domain.Invalid("recipe_id bulunamadi")
 		}
-		lot, err := getLot(ctx, tx, req.InputLotID, true)
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Invalid("input_lot_id bulunamadi")
-		} else if err != nil {
-			return err
+		lines := req.InputLines()
+		inputs := make([]domain.CuttingOrderInput, len(lines))
+		totalKg, computed, declared, hasDeclared := decimal.Zero, decimal.Zero, decimal.Zero, false
+		for i, line := range lines {
+			lot, err := getLot(ctx, tx, line.LotID, true)
+			if errors.Is(err, domain.ErrNotFound) {
+				return domain.Invalid("giris lotu bulunamadi: %s", line.LotID)
+			} else if err != nil {
+				return err
+			}
+			if lot.Status != "active" {
+				return domain.Invalid("lot %s aktif degil (durum: %s), parcalanamaz", lot.LotNo, lot.Status)
+			}
+			if lot.UOM != "kg" && len(lines) > 1 {
+				return domain.Invalid("lot %s kg birimli degil, coklu girisli parcalamaya eklenemez", lot.LotNo)
+			}
+			kg := line.InputWeightKg.Decimal
+			onHand := decimal.Zero
+			if lot.QtyOnHand != nil {
+				onHand = lot.QtyOnHand.Decimal
+			}
+			if onHand.LessThan(kg) {
+				return domain.Conflict("lot stogu yetersiz (lot %s, eldeki %s, istenen %s)",
+					lot.LotNo, onHand.StringFixed(domain.QtyScale), line.InputWeightKg.StringFixed(domain.QtyScale))
+			}
+			in := domain.CuttingOrderInput{
+				LotID: line.LotID, InputWeightKg: line.InputWeightKg, UnitCost: lot.UnitCost,
+				ComputedCost: domain.NewAmount(domain.LineTotal(kg, lot.UnitCost.Decimal)),
+			}
+			if lot.Purchase != nil && lot.Purchase.DeclaredLineTotal != nil && lot.InitialQty.IsPositive() {
+				d := domain.NewAmount(domain.Round2(lot.Purchase.DeclaredLineTotal.Decimal.Mul(kg).Div(lot.InitialQty.Decimal)))
+				in.DeclaredCost = &d
+				hasDeclared = true
+				declared = declared.Add(d.Decimal)
+			} else {
+				declared = declared.Add(in.ComputedCost.Decimal)
+			}
+			totalKg = totalKg.Add(kg)
+			computed = computed.Add(in.ComputedCost.Decimal)
+			inputs[i] = in
 		}
-		if lot.Status != "active" {
-			return domain.Invalid("lot %s aktif degil (durum: %s), parcalanamaz", lot.LotNo, lot.Status)
-		}
-		onHand := decimal.Zero
-		if lot.QtyOnHand != nil {
-			onHand = lot.QtyOnHand.Decimal
-		}
-		if onHand.LessThan(req.InputWeightKg.Decimal) {
-			return domain.Conflict("lot stogu yetersiz (lot %s, eldeki %s, istenen %s)",
-				lot.LotNo, onHand.StringFixed(domain.QtyScale), req.InputWeightKg.StringFixed(domain.QtyScale))
-		}
-
 		var declaredTotal *decimal.Decimal
-		if lot.Purchase != nil && lot.Purchase.DeclaredLineTotal != nil && lot.InitialQty.IsPositive() {
-			prorated := lot.Purchase.DeclaredLineTotal.Decimal.Mul(req.InputWeightKg.Decimal).Div(lot.InitialQty.Decimal)
-			declaredTotal = &prorated
+		if hasDeclared {
+			declaredTotal = &declared
 		}
-		basis, err := domain.ResolveCostBasis(&lot.UnitCost.Decimal, declaredTotal, req.InputWeightKg.Decimal, req.CostBasis, req.ResolutionNote)
+		basis, err := domain.ResolveCostBasisTotals(&computed, declaredTotal, req.CostBasis, req.ResolutionNote)
 		if err != nil {
 			return err
 		}
@@ -626,9 +714,17 @@ func (s *Store) CreateCuttingOrder(ctx context.Context, req domain.CreateCutting
 			`INSERT INTO cutting_order (id, order_no, recipe_id, input_lot_id, input_weight_kg, total_input_cost,
 			                            allocation_method, cost_basis, resolution_note, status, cut_at, closable)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, FALSE)`,
-			id, orderNo, req.RecipeID, req.InputLotID, req.InputWeightKg, domain.NewAmount(basis.TotalCost),
+			id, orderNo, req.RecipeID, inputs[0].LotID, domain.NewQty(totalKg), domain.NewAmount(basis.TotalCost),
 			method, req.CostBasis, req.ResolutionNote, req.CutAt); err != nil {
 			return mapErr(err)
+		}
+		for _, in := range inputs {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO cutting_input (id, cutting_order_id, lot_id, input_weight_kg, unit_cost, computed_cost, declared_cost)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				domain.NewID(), id, in.LotID, in.InputWeightKg, in.UnitCost, in.ComputedCost, in.DeclaredCost); err != nil {
+				return mapErr(err)
+			}
 		}
 		return nil
 	})
@@ -754,24 +850,38 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 		}
 		selected := o.Allocation.Selected(allocationMethod)
 
-		srcWh, err := s.lotSourceWarehouse(ctx, tx, inputLotID, inputWeightKg.Decimal)
-		if err != nil {
-			return err
+		inputs := o.Inputs
+		if len(inputs) == 0 {
+			inputs = []domain.CuttingOrderInput{{LotID: inputLotID, InputWeightKg: inputWeightKg}}
 		}
-		inputLot, err := getLot(ctx, tx, inputLotID, false)
-		if err != nil {
-			return err
-		}
-
-		if _, err := insertMovement(ctx, tx, domain.StockMovement{
-			LotID: inputLotID, WarehouseID: srcWh, MovementType: "cutting_consume",
-			Qty: domain.NewQty(inputWeightKg.Decimal.Neg()), UnitCost: inputLot.UnitCost,
-			RefType: "cutting_order", RefID: orderID,
-		}); err != nil {
-			return err
-		}
-		if err := appendLotBalance(ctx, tx, inputLotID); err != nil {
-			return err
+		var srcWh string       // cikti lotlari ilk giris lotunun deposuna girer
+		var supplierID *string // tum girisler ayni tedarikcidense o, degilse bos
+		weights := make([]decimal.Decimal, len(inputs))
+		for i, in := range inputs {
+			weights[i] = in.InputWeightKg.Decimal
+			wh, err := s.lotSourceWarehouse(ctx, tx, in.LotID, weights[i])
+			if err != nil {
+				return err
+			}
+			inputLot, err := getLot(ctx, tx, in.LotID, false)
+			if err != nil {
+				return err
+			}
+			if i == 0 {
+				srcWh, supplierID = wh, inputLot.SupplierID
+			} else if supplierID != nil && (inputLot.SupplierID == nil || *inputLot.SupplierID != *supplierID) {
+				supplierID = nil
+			}
+			if _, err := insertMovement(ctx, tx, domain.StockMovement{
+				LotID: in.LotID, WarehouseID: wh, MovementType: "cutting_consume",
+				Qty: domain.NewQty(weights[i].Neg()), UnitCost: inputLot.UnitCost,
+				RefType: "cutting_order", RefID: orderID,
+			}); err != nil {
+				return err
+			}
+			if err := appendLotBalance(ctx, tx, in.LotID); err != nil {
+				return err
+			}
 		}
 
 		for i, part := range selected.Parts {
@@ -810,7 +920,7 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 				`INSERT INTO lot (id, lot_no, item_id, supplier_id, origin_type, origin_id, received_or_produced_at,
 				                  expiry_date, initial_qty, uom, unit_cost, status)
 				 VALUES (?, ?, ?, ?, 'cutting', ?, ?, ?, ?, 'kg', ?, 'active')`,
-				outputLotID, lotNo, rl.PartItemID, inputLot.SupplierID, orderID, today,
+				outputLotID, lotNo, rl.PartItemID, supplierID, orderID, today,
 				domain.ExpiryFrom(nil, today, partItem.ShelfLifeDays), domain.NewQty(actualKg), unitCost); err != nil {
 				return mapErr(err)
 			}
@@ -828,11 +938,19 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 			if err := appendChange(ctx, tx, "lot", outputLotID, "upsert", outLot); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO lot_link (id, parent_lot_id, child_lot_id, qty_from_parent, uom, process_type, process_id)
-				 VALUES (?, ?, ?, ?, 'kg', 'cutting', ?)`,
-				domain.NewID(), inputLotID, outputLotID, domain.NewQty(actualKg), orderID); err != nil {
-				return mapErr(err)
+			// Her giris lotundan, agirligi oraninda bir baglanti: geri cagirma hangi lottan baslarsa
+			// baslasin bu ciktiya ulasir.
+			shares, err := domain.Distribute(actualKg, weights, 3)
+			if err != nil {
+				return err
+			}
+			for j, in := range inputs {
+				if _, err := tx.ExecContext(ctx,
+					`INSERT INTO lot_link (id, parent_lot_id, child_lot_id, qty_from_parent, uom, process_type, process_id)
+					 VALUES (?, ?, ?, ?, 'kg', 'cutting', ?)`,
+					domain.NewID(), in.LotID, outputLotID, domain.NewQty(shares[j]), orderID); err != nil {
+					return mapErr(err)
+				}
 			}
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE cutting_output SET output_lot_id = ?, allocated_cost = ?, unit_cost = ? WHERE cutting_order_id = ? AND part_item_id = ?`,
