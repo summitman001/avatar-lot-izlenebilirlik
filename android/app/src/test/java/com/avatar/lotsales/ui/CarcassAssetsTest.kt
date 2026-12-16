@@ -9,22 +9,36 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** Kasap semasi web ve Android'de ayni dosyadir (gorev dosyasi 4.7): kopyalar birebir esit, bolgeler sozlesmedeki bes deger. */
+/** Kasap semalari web ve Android'de ayni dosyadir: kopyalar birebir esit, bolgeler sozlesmedeki degerler. */
 class CarcassAssetsTest {
     // Test gorevi app/ klasorunde calisir.
-    private val android = File("src/main/assets/carcass/lamb.json")
-    private val web = File("../../web/src/assets/carcass/lamb.json")
+    private fun android(species: String) = File("src/main/assets/carcass/$species.json")
+    private fun web(species: String) = File("../../web/src/assets/carcass/$species.json")
+
+    private fun assertSchema(species: String, regions: List<String>) {
+        val schema = AppJson.parseToJsonElement(android(species).readText()).jsonObject
+        assertEquals(species, schema.getValue("species").jsonPrimitive.content)
+        val ids = schema.getValue("regions").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertEquals(regions, ids)
+    }
 
     @Test
     fun webAndAndroidCopiesAreIdentical() {
-        assertArrayEquals(web.readBytes(), android.readBytes())
+        assertArrayEquals(web("lamb").readBytes(), android("lamb").readBytes())
     }
 
     @Test
     fun regionIdsMatchContract() {
-        val schema = AppJson.parseToJsonElement(android.readText()).jsonObject
-        assertEquals("lamb", schema.getValue("species").jsonPrimitive.content)
-        val ids = schema.getValue("regions").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
-        assertEquals(listOf("gerdan", "kol", "sirt", "kaburga", "but"), ids)
+        assertSchema("lamb", listOf("gerdan", "kol", "sirt", "kaburga", "but"))
+    }
+
+    @Test
+    fun beefWebAndAndroidCopiesAreIdentical() {
+        assertArrayEquals(web("beef").readBytes(), android("beef").readBytes())
+    }
+
+    @Test
+    fun beefRegionIdsMatchContract() {
+        assertSchema("beef", listOf("boyun", "onkol", "antrikot", "roastbeef", "bonfile", "kaburga", "dos", "but"))
     }
 }

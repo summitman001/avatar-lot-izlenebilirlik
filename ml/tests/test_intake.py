@@ -135,12 +135,13 @@ def test_history_lists_may_be_omitted(client):
 @pytest.mark.parametrize(
     "change",
     [
-        {"species": "beef"},
+        {"species": "goat"},
+        {"carcass_kind": "bone_in"},  # yalniz dana
         {"mode": "frozen"},
         {"live_weight_kg": None},  # canli modda zorunlu
         {"carcass_weight_kg": "24.000"},  # canli modda gonderilmez
         {"live_weight_kg": "0"},
-        {"live_weight_kg": "1500.001"},
+        {"live_weight_kg": "3000.001"},
         {"live_weight_kg": "50.0001"},  # en cok 3 ondalik
         {"sex": "unknown"},
         {"age_class": "lamb"},
@@ -155,7 +156,7 @@ def test_invalid_live_requests_return_422(client, change):
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize("change", [{"carcass_weight_kg": None}, {"carcass_weight_kg": "1000.001"}])
+@pytest.mark.parametrize("change", [{"carcass_weight_kg": None}, {"carcass_weight_kg": "2000.001"}])
 def test_invalid_carcass_requests_return_422(client, change):
     r = client.post("/predict/intake", json={**carcass_request("25.000"), **change})
     assert r.status_code == 422
