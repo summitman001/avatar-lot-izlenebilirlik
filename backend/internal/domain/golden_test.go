@@ -138,11 +138,12 @@ func TestGoldenProduction(t *testing.T) {
 
 func TestGoldenCutting(t *testing.T) {
 	type part struct {
-		Name           string `json:"name"`
-		Kg             string `json:"kg"`
-		ReferencePrice string `json:"reference_price"`
-		IsWaste        bool   `json:"is_waste"`
-		IsByProduct    bool   `json:"is_by_product"`
+		Name           string  `json:"name"`
+		Kg             string  `json:"kg"`
+		ReferencePrice string  `json:"reference_price"`
+		IsWaste        bool    `json:"is_waste"`
+		IsByProduct    bool    `json:"is_by_product"`
+		ManualUnitCost *string `json:"manual_unit_cost"`
 	}
 	type input struct {
 		InputWeightKg  string  `json:"input_weight_kg"`
@@ -168,7 +169,8 @@ func TestGoldenCutting(t *testing.T) {
 				Method:         in.Method,
 			}
 			for _, p := range in.Parts {
-				ci.Parts = append(ci.Parts, Part{p.Name, dec(t, p.Kg), dec(t, p.ReferencePrice), p.IsWaste, p.IsByProduct})
+				ci.Parts = append(ci.Parts, Part{Name: p.Name, Kg: dec(t, p.Kg), ReferencePrice: dec(t, p.ReferencePrice),
+					IsWaste: p.IsWaste, IsByProduct: p.IsByProduct, ManualUnitCost: decPtr(t, p.ManualUnitCost)})
 			}
 			got, err := AllocateCutting(ci)
 			if err != nil {
