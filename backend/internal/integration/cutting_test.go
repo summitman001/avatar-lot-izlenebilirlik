@@ -8,12 +8,19 @@ package integration
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync/atomic"
 	"testing"
 
 	"github.com/shopspring/decimal"
+
+	apihttp "github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/http"
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/mlclient"
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/repo"
 )
 
 // ---------------------------------------------------------------------------
@@ -473,4 +480,240 @@ func containsStr(list []any, want string) bool {
 		}
 	}
 	return false
+}
+
+// ---------------------------------------------------------------------------
+// Faz III
+// ---------------------------------------------------------------------------
+
+// TestCuttingFaz3GoldenEndToEnd PDF kuzu ve Excel tosun senaryolarini kapanisa kadar kosturur: maliyet
+// cikti lotlarina birebir yazilir, fire stoga girmez.
+func TestCuttingFaz3GoldenEndToEnd(t *testing.T) {
+	want := map[string]struct {
+		lots                    int
+		total, yield, effective string
+	}{
+		"PDF-CUT-001": {6, "253.00", "96.00", "11.9792"},
+		"PDF-CUT-002": {6, "253.00", "96.00", "11.9792"},
+		"XLS-CUT-001": {9, "8500.00", "100.00", "8.5000"},
+		"XLS-CUT-002": {9, "8580.00", "83.33", "8.5800"},
+	}
+	ran := 0
+	for _, c := range loadCuttingGolden(t) {
+		w, ok := want[c.CaseID]
+		if !ok {
+			continue
+		}
+		ran++
+		t.Run(c.CaseID, func(t *testing.T) {
+			e := newEnv(t)
+			f := e.fixture()
+			n := len(c.Input.Parts)
+			ratios := equalRatios(n)
+			lines := make([]map[string]any, n)
+			outputs := make([]map[string]any, n)
+			for i, p := range c.Input.Parts {
+				item := e.must(e.do("POST", "/api/v1/items", map[string]any{
+					"code": fmt.Sprintf("P%d-PART", i), "name": p.Name, "item_type": "cut_part", "base_uom": "kg"}), 201)
+				lines[i] = map[string]any{"part_item_id": item.str("id"), "expected_ratio": ratios[i],
+					"reference_sale_price": p.ReferencePrice, "is_waste": p.IsWaste, "is_by_product": p.IsByProduct}
+				outputs[i] = map[string]any{"part_item_id": item.str("id"), "actual_weight_kg": p.Kg}
+				if p.ManualUnitCost != nil {
+					outputs[i]["manual_unit_cost"] = *p.ManualUnitCost
+				}
+			}
+			recipe := e.must(e.do("POST", "/api/v1/cutting-recipes", map[string]any{
+				"code": "REC-E2E", "name": c.CaseID, "animal_type": "golden", "lines": lines}), 201)
+			lot := e.must(e.do("POST", "/api/v1/lots", f.lotBody("LAMM-2026-0001", c.Input.InputWeightKg, *c.Input.UnitCostPerKg, nil)), 201)
+			order := e.must(e.do("POST", "/api/v1/cutting-orders", map[string]any{
+				"recipe_id": recipe.str("id"), "input_lot_id": lot.str("id"), "input_weight_kg": c.Input.InputWeightKg,
+				"allocation_method": c.Input.Method, "cut_at": "2026-03-05T10:00:00Z"}), 201)
+			path := "/api/v1/cutting-orders/" + order.str("id")
+			e.must(e.do("PUT", path+"/outputs", map[string]any{"outputs": outputs}), 200)
+			closed := e.must(e.do("POST", path+"/close", nil), 200)
+
+			res := closed.JSON["allocation"].(map[string]any)[c.Input.Method].(map[string]any)
+			if res["yield_pct"] != w.yield || res["effective_sellable_unit_cost"] != w.effective {
+				t.Fatalf("verim %v / efektif %v, beklenen %s / %s", res["yield_pct"], res["effective_sellable_unit_cost"], w.yield, w.effective)
+			}
+			if c.CaseID == "PDF-CUT-001" && (res["total_sale_value"] != "360.76" || res["gross_profit"] != "107.76" || res["markup_pct"] != "42.59") {
+				t.Fatalf("PDF parti sonucu beklenmedik: %v", res)
+			}
+			total := decimal.Zero
+			lots := 0
+			for _, raw := range closed.JSON["outputs"].([]any) {
+				o := raw.(map[string]any)
+				total = total.Add(decimal.RequireFromString(o["allocated_cost"].(string)))
+				if o["is_waste"] == true {
+					if o["output_lot_id"] != nil {
+						t.Fatalf("fire icin lot olusmamali: %v", o)
+					}
+				} else if o["output_lot_id"] != nil {
+					lots++
+				}
+			}
+			if lots != w.lots || total.StringFixed(2) != w.total {
+				t.Fatalf("%d lot / %s EUR, beklenen %d / %s", lots, total.StringFixed(2), w.lots, w.total)
+			}
+			if got := count(t, `SELECT COUNT(*) FROM lot WHERE origin_type = 'cutting'`); got != w.lots {
+				t.Fatalf("stokta %d parcalama lotu var, beklenen %d", got, w.lots)
+			}
+		})
+	}
+	if ran != len(want) {
+		t.Fatalf("golden dosyasinda %d Faz III senaryosu bulundu, beklenen %d", ran, len(want))
+	}
+}
+
+func TestCuttingManualMismatchBlocksCloseAndPatch(t *testing.T) {
+	e := newEnv(t)
+	cf := e.cuttingFixture()
+	order := e.must(e.do("POST", "/api/v1/cutting-orders", map[string]any{
+		"recipe_id": cf.recipeID, "input_lot_id": cf.lotID, "input_weight_kg": "25", "allocation_method": "manual",
+		"cut_at": "2026-03-05T10:00:00Z", "cost_basis": "computed", "resolution_note": "not"}), 201)
+	path := "/api/v1/cutting-orders/" + order.str("id")
+	updated := e.must(e.do("PUT", path+"/outputs", cf.outputsBody("7.5", "4.5", "2.5", "3.0", "2.0", "2.5", "3.0")), 200)
+	warnings, _ := updated.JSON["warnings"].([]any)
+	if updated.JSON["closable"] != false || !containsStr(warnings, "ALLOCATION_TOTAL_MISMATCH") {
+		t.Fatalf("maliyet girilmemis manual emir kapanamaz olmali: %s", updated.Raw)
+	}
+	if r := e.do("POST", path+"/close", nil); r.Status != 422 {
+		t.Fatalf("ALLOCATION_TOTAL_MISMATCH ile kapanis 422 beklenirdi: %d %s", r.Status, r.Raw)
+	}
+	if n := count(t, `SELECT COUNT(*) FROM stock_movement WHERE ref_type = 'cutting_order'`); n != 0 {
+		t.Fatalf("reddedilen kapanis hareket yazmamali: %d", n)
+	}
+
+	if r := e.do("PATCH", path, map[string]any{"allocation_method": "weight"}); r.Status != 422 {
+		t.Fatalf("gecersiz yontem 422 beklenirdi: %d %s", r.Status, r.Raw)
+	}
+	patched := e.must(e.do("PATCH", path, map[string]any{"allocation_method": "quantity"}), 200)
+	if patched.str("allocation_method") != "quantity" || patched.JSON["closable"] != true {
+		t.Fatalf("quantity'ye gecince kapanabilir olmali: %s", patched.Raw)
+	}
+	if _, ok := patched.JSON["allocation"].(map[string]any)["manual"]; ok {
+		t.Fatalf("manual secili degil ve maliyet girilmemisken allocation.manual donmemeli: %s", patched.Raw)
+	}
+	e.must(e.do("POST", path+"/close", nil), 200)
+	if r := e.do("PATCH", path, map[string]any{"allocation_method": "value"}); r.Status != 409 {
+		t.Fatalf("kapali emirde PATCH 409 beklenirdi: %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestCuttingMultipleInputLots(t *testing.T) {
+	e := newEnv(t)
+	cf := e.cuttingFixture()
+	second := e.must(e.do("POST", "/api/v1/lots", cf.lotBody("KZ-TEST-002", "15.000", "10.0000", nil)), 201).str("id")
+	body := func(inputs []any) map[string]any {
+		return map[string]any{"recipe_id": cf.recipeID, "inputs": inputs, "allocation_method": "quantity",
+			"cut_at": "2026-03-05T10:00:00Z", "cost_basis": "computed", "resolution_note": "not"}
+	}
+	in := func(id, kg string) any { return map[string]any{"lot_id": id, "input_weight_kg": kg} }
+
+	both := body([]any{in(cf.lotID, "15")})
+	both["input_lot_id"], both["input_weight_kg"] = cf.lotID, "15"
+	for name, b := range map[string]map[string]any{
+		"inputs ve eski alanlar": both,
+		"bos inputs":             body([]any{}),
+		"tekrarli lot":           body([]any{in(cf.lotID, "5"), in(cf.lotID, "5")}),
+		"sifir agirlik":          body([]any{in(cf.lotID, "0")}),
+	} {
+		if r := e.do("POST", "/api/v1/cutting-orders", b); r.Status != 422 {
+			t.Errorf("%s: 422 beklenirdi, %d %s", name, r.Status, r.Raw)
+		}
+	}
+	if r := e.do("POST", "/api/v1/cutting-orders", body([]any{in(cf.lotID, "15"), in(second, "16")})); r.Status != 409 {
+		t.Fatalf("ikinci lotta stok yetersizken 409 beklenirdi: %d %s", r.Status, r.Raw)
+	}
+
+	// 15 kg x 11,50 + 10 kg x 10,00 = 272,50
+	order := e.must(e.do("POST", "/api/v1/cutting-orders", body([]any{in(cf.lotID, "15.000"), in(second, "10.000")})), 201)
+	if order.str("input_weight_kg") != "25.000" || order.str("input_lot_id") != cf.lotID || order.str("computed_total_cost") != "272.5000" {
+		t.Fatalf("emir toplamlari beklenmedik: %s", order.Raw)
+	}
+	inputs, _ := order.JSON["inputs"].([]any)
+	if len(inputs) != 2 || inputs[0].(map[string]any)["lot_no"] != "KZ-TEST-001" || inputs[1].(map[string]any)["computed_cost"] != "100.0000" {
+		t.Fatalf("inputs beklenmedik: %s", order.Raw)
+	}
+	byLot := e.must(e.do("GET", "/api/v1/cutting-orders?input_lot_id="+second, nil), 200)
+	if items, _ := byLot.JSON["items"].([]any); len(items) != 1 {
+		t.Fatalf("ikinci giris lotuyla filtre emri bulmali: %s", byLot.Raw)
+	}
+
+	path := "/api/v1/cutting-orders/" + order.str("id")
+	e.must(e.do("PUT", path+"/outputs", cf.outputsBody("7.5", "4.5", "2.5", "3.0", "2.0", "2.5", "3.0")), 200)
+	closed := e.must(e.do("POST", path+"/close", nil), 200)
+
+	for lotID, wantLeft := range map[string]string{cf.lotID: "10.000", second: "5.000"} {
+		var left string
+		if err := testDB.QueryRow(`SELECT SUM(qty) FROM stock_movement WHERE lot_id = ?`, lotID).Scan(&left); err != nil || left != wantLeft {
+			t.Fatalf("lot %s bakiyesi %s olmali: %q %v", lotID, wantLeft, left, err)
+		}
+	}
+	if n := count(t, `SELECT COUNT(*) FROM stock_movement WHERE ref_id = ? AND movement_type = 'cutting_consume'`, order.str("id")); n != 2 {
+		t.Fatalf("2 cutting_consume beklenirdi, %d", n)
+	}
+	// 6 cikti x 2 giris
+	if n := count(t, `SELECT COUNT(*) FROM lot_link WHERE process_id = ?`, order.str("id")); n != 12 {
+		t.Fatalf("12 lot_link beklenirdi, %d", n)
+	}
+	var but string
+	for _, raw := range closed.JSON["outputs"].([]any) {
+		o := raw.(map[string]any)
+		if o["part_item_code"] == "CUT-But" {
+			but = o["output_lot_id"].(string)
+		}
+	}
+	// 7,5 kg but, 15:10 oraninda 4,5 + 3,0
+	for parent, wantQty := range map[string]string{cf.lotID: "4.500", second: "3.000"} {
+		var qty string
+		if err := testDB.QueryRow(`SELECT qty_from_parent FROM lot_link WHERE parent_lot_id = ? AND child_lot_id = ?`, parent, but).Scan(&qty); err != nil || qty != wantQty {
+			t.Fatalf("but lotuna %s girisinden %s beklenirdi: %q %v", parent, wantQty, qty, err)
+		}
+	}
+	// Geri cagirma ikinci giris lotundan acilinca da ciktilara ulasir.
+	recall := e.must(e.do("POST", "/api/v1/recalls", map[string]any{"root_lot_id": second, "reason": "kalite"}), 201)
+	if recall.JSON["affected_lot_count"].(float64) != 7 {
+		t.Fatalf("kok + 6 cikti beklenirdi: %v", recall.JSON["affected_lot_count"])
+	}
+}
+
+// Tahmin modeli kuzuya ozgudur: dana recetesinde ve coklu giriste ML hic cagrilmaz.
+func TestCuttingPredictionOnlyForSingleInputLamb(t *testing.T) {
+	reset(t)
+	var calls atomic.Int32
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/predict/cutting" {
+			calls.Add(1)
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(mock.Close)
+	store := repo.New(testDB).SetMLClient(mlclient.New(mock.URL))
+	srv := httptest.NewServer(apihttp.NewRouter(apihttp.Deps{DB: testDB, Store: store, CORSOrigins: []string{"*"}}))
+	t.Cleanup(srv.Close)
+	e := &env{t: t, srv: srv}
+
+	f := e.fixture()
+	part := e.must(e.do("POST", "/api/v1/items", map[string]any{"code": "DANA-BONFILE", "name": "Bonfile", "item_type": "cut_part", "base_uom": "kg"}), 201)
+	recipe := func(code, animal string) string {
+		return e.must(e.do("POST", "/api/v1/cutting-recipes", map[string]any{"code": code, "name": code, "animal_type": animal,
+			"lines": []any{map[string]any{"part_item_id": part.str("id"), "expected_ratio": "1.0000", "reference_sale_price": "18.00"}}}), 201).str("id")
+	}
+	lamb, beef := recipe("REC-L", "lamb"), recipe("REC-B", "beef_boneless")
+	a := e.must(e.do("POST", "/api/v1/lots", f.lotBody("ML-A", "50.000", "10.0000", nil)), 201).str("id")
+	b := e.must(e.do("POST", "/api/v1/lots", f.lotBody("ML-B", "50.000", "10.0000", nil)), 201).str("id")
+	in := func(id string) any { return map[string]any{"lot_id": id, "input_weight_kg": "10"} }
+	create := func(recipeID string, inputs ...any) {
+		e.must(e.do("POST", "/api/v1/cutting-orders", map[string]any{"recipe_id": recipeID, "inputs": inputs, "cut_at": "2026-03-05T10:00:00Z"}), 201)
+	}
+	create(beef, in(a))
+	create(lamb, in(a), in(b))
+	if got := calls.Load(); got != 0 {
+		t.Fatalf("dana ve coklu giriste ML cagrilmamali, %d cagri", got)
+	}
+	create(lamb, in(a))
+	if calls.Load() == 0 {
+		t.Fatal("tek girisli kuzu emrinde ML cagrilmali")
+	}
 }
