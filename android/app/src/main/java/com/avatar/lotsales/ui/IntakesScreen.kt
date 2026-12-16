@@ -1,6 +1,7 @@
 package com.avatar.lotsales.ui
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -218,7 +219,8 @@ private fun IntakeRow(intake: IntakeDto, onClick: () -> Unit) {
                     Text(intake.intakeNo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     ModeBadge(intake.mode)
                 }
-                Text(intake.supplierName, style = MaterialTheme.typography.bodySmall, color = StatusColors.neutral, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val species = speciesLabel(intake.species, intake.carcassKind)?.let { stringResource(it) }
+                Text(listOfNotNull(species, intake.supplierName).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = StatusColors.neutral, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(intakeWeight(intake), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -227,6 +229,34 @@ private fun IntakeRow(intake: IntakeDto, onClick: () -> Unit) {
         }
     }
 }
+
+/** Fişte gösterilecek tür etiketi; kuzuda etiket yoktur. */
+@StringRes
+internal fun speciesLabel(species: String, carcassKind: String?): Int? = when {
+    species != "beef" -> null
+    carcassKind == "bone_in" -> R.string.species_beef_bone_in
+    carcassKind == "boneless" -> R.string.species_beef_boneless
+    else -> R.string.species_beef
+}
+
+/** Dana parça anahtarının adı; tanınmayan anahtarda null. */
+@StringRes
+internal fun beefPartLabel(part: String): Int? = when (part) {
+    "bonfile" -> R.string.beef_part_bonfile
+    "antrikot" -> R.string.beef_part_antrikot
+    "roastbeef" -> R.string.beef_part_roastbeef
+    "but" -> R.string.cut_but
+    "dos" -> R.string.beef_part_dos
+    "kaburga" -> R.string.cut_kaburga
+    "onkol" -> R.string.beef_part_onkol
+    "boyun" -> R.string.beef_part_boyun
+    "kiymalik" -> R.string.beef_part_kiymalik
+    "kemik_fire" -> R.string.beef_part_kemik_fire
+    else -> null
+}
+
+/** Satılmayan parça: kuzuda fire, danada kemik + fire. */
+internal fun isWastePart(part: String): Boolean = part == "fire" || part == "kemik_fire"
 
 @Composable
 private fun intakeWeight(intake: IntakeDto): String = if (intake.mode == "live") {
@@ -237,9 +267,14 @@ private fun intakeWeight(intake: IntakeDto): String = if (intake.mode == "live")
 
 @Composable
 private fun ModeBadge(mode: String) {
+    Badge(stringResource(if (mode == "live") R.string.intake_mode_live else R.string.intake_mode_carcass))
+}
+
+@Composable
+private fun Badge(label: String) {
     val c = MaterialTheme.colorScheme
     Text(
-        stringResource(if (mode == "live") R.string.intake_mode_live else R.string.intake_mode_carcass),
+        label,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
         color = c.onSecondaryContainer,
@@ -283,7 +318,7 @@ fun IntakeForecastScreen(vm: IntakeForecastViewModel = hiltViewModel()) {
 /** Üstte maliyet, ciro ve kâr aralığı; sonra rozetler, kasap şeması (bölgede kg aralığı) ve parça listesi. */
 @Composable
 private fun ForecastContent(f: ForecastDto) {
-    val schema = rememberLambSchema()
+    val schema = rememberCarcassSchema(f.inputs.species)
     val c = MaterialTheme.colorScheme
     val live = f.inputs.weightBasis == "live"
     Column(
@@ -296,6 +331,7 @@ private fun ForecastContent(f: ForecastDto) {
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(f.inputs.supplierName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                speciesLabel(f.inputs.species, null)?.let { Badge(stringResource(it)) }
                 ModeBadge(f.inputs.mode)
             }
             Text(weightLine(f.inputs), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
@@ -319,7 +355,7 @@ private fun ForecastContent(f: ForecastDto) {
         SectionCard {
             f.parts.forEachIndexed { i, part ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(StatusColors.cardBorder))
-                PartRow(part)
+                PartRow(part, f.inputs.species)
             }
         }
         (f.warnings + stringResource(R.string.forecast_model, f.model.name, f.model.version, "%" + pct(f.model.coverage))).forEach {
@@ -449,21 +485,22 @@ private fun forecastDescription(schema: CarcassSchema, parts: List<ForecastPartD
 }
 
 @Composable
-private fun PartRow(p: ForecastPartDto) {
+private fun PartRow(p: ForecastPartDto, species: String) {
     val c = MaterialTheme.colorScheme
-    val cut = Cut.of(p.part)
+    val cut = Cut.of(if (p.part == "kemik_fire") "fire" else p.part)
+    val label = (if (species == "beef") beefPartLabel(p.part) else null) ?: cut?.label
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PartIcon(cut?.icon ?: R.drawable.ic_cut_other)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                p.itemName ?: cut?.let { stringResource(it.label) } ?: p.part,
+                p.itemName ?: label?.let { stringResource(it) } ?: p.part,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (p.part == "fire") {
+                if (isWastePart(p.part)) {
                     stringResource(R.string.forecast_part_fire_sub)
                 } else {
                     stringResource(R.string.forecast_part_prices, trDecimal(BigDecimal(p.salePrice), 2), trDecimal(BigDecimal(p.costPerKg), 2))
