@@ -204,6 +204,10 @@ func NewRouter(d Deps) nethttp.Handler {
 		r.Get("/anomaly-alerts/summary", h.anomalyAlertSummary)
 		r.Patch("/anomaly-alerts/{id}", h.patchAnomalyAlert)
 
+		// Faz III: parcalama, ayarlar, lot onerisi
+		r.Get("/settings", h.getSettings)
+		r.Put("/settings", h.updateSettings)
+
 		r.Post("/sync/push", h.syncPush)
 		r.Get("/sync/pull", h.syncPull)
 	})
