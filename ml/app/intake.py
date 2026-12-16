@@ -21,7 +21,7 @@ from oracle.rounding import distribute
 from . import model_store
 from .conformal import finite_sample_quantile
 from .datasets import BEEF_BONE_PART, BEEF_MEAT_PARTS, BEEF_PARTS, CUTTING_PARTS
-from .models import intake_beef_baseline
+from .models.intake_beef_ridge import DressingBeefRidge, IntakeCuttingBeefBonelessRidge, IntakeCuttingBeefRidge
 from .models.intake_ridge import OBSERVATION_VALUES, DressingRidge, IntakeCuttingRidge
 
 # Parca sirasi sozlesmede sabittir ve mevcut parcalama gorevindekiyle aynidir.
@@ -153,13 +153,11 @@ class IntakePredictor:
         dressing: RatioPredictor,
         beef_cutting: dict[str, RatioPredictor],
         beef_dressing: RatioPredictor,
-        beef_info,
     ) -> None:
         self.cutting = cutting
         self.dressing = dressing
         self.beef_cutting = beef_cutting  # carcass_kind -> tahminci
         self.beef_dressing = beef_dressing
-        self.beef_info = beef_info
 
     @classmethod
     def load(cls) -> "IntakePredictor":
@@ -173,13 +171,14 @@ class IntakePredictor:
                 raise RuntimeError(f"egitilmis model yok: {info.task}/{info.name} (python -m train.train_intake)")
             return RatioPredictor(model, entry["residual_quantiles"], sums_to_one)
 
-        base = intake_beef_baseline
         return cls(
             predictor(IntakeCuttingRidge.info, True),
             predictor(DressingRidge.info, False),
-            {"bone_in": RatioPredictor(*base.bone_in(), True), "boneless": RatioPredictor(*base.boneless(), True)},
-            RatioPredictor(*base.dressing(), False),
-            base.INFO,
+            {
+                "bone_in": predictor(IntakeCuttingBeefRidge.info, True),
+                "boneless": predictor(IntakeCuttingBeefBonelessRidge.info, True),
+            },
+            predictor(DressingBeefRidge.info, False),
         )
 
     def _carcass(
@@ -210,7 +209,8 @@ class IntakePredictor:
             ]
         elif inp.species == "beef":
             kind = inp.carcass_kind or "bone_in"
-            cutting, dressing_predictor, info = self.beef_cutting[kind], self.beef_dressing, self.beef_info
+            cutting, dressing_predictor = self.beef_cutting[kind], self.beef_dressing
+            info = cutting.model.info
             history = _beef_history(kind, inp.cutting_history)
         else:
             raise ValueError(f"bilinmeyen tur: {inp.species!r}")
