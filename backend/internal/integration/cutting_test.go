@@ -21,11 +21,12 @@ import (
 // ---------------------------------------------------------------------------
 
 type cuttingGoldenPart struct {
-	Name           string `json:"name"`
-	Kg             string `json:"kg"`
-	ReferencePrice string `json:"reference_price"`
-	IsWaste        bool   `json:"is_waste"`
-	IsByProduct    bool   `json:"is_by_product"`
+	Name           string  `json:"name"`
+	Kg             string  `json:"kg"`
+	ReferencePrice string  `json:"reference_price"`
+	IsWaste        bool    `json:"is_waste"`
+	IsByProduct    bool    `json:"is_by_product"`
+	ManualUnitCost *string `json:"manual_unit_cost"`
 }
 
 type cuttingGoldenInput struct {
@@ -111,9 +112,6 @@ func TestCuttingGoldenScenarios(t *testing.T) {
 	for ci, c := range loadCuttingGolden(t) {
 		c := c
 		t.Run(c.CaseID, func(t *testing.T) {
-			if c.Input.Method == "manual" {
-				t.Skip("manual yontemi HTTP katmanina PR-3 ile baglanir; hesap domain golden testinde dogrulanir")
-			}
 			n := len(c.Input.Parts)
 			ratios := equalRatios(n)
 
@@ -158,6 +156,9 @@ func TestCuttingGoldenScenarios(t *testing.T) {
 			outputs := make([]map[string]any, n)
 			for i, p := range c.Input.Parts {
 				outputs[i] = map[string]any{"part_item_id": partItemIDs[i], "actual_weight_kg": p.Kg}
+				if p.ManualUnitCost != nil {
+					outputs[i]["manual_unit_cost"] = *p.ManualUnitCost
+				}
 			}
 			updated := e.must(e.do("PUT", "/api/v1/cutting-orders/"+order.str("id")+"/outputs", map[string]any{"outputs": outputs}), 200)
 

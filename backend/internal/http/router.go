@@ -208,6 +208,7 @@ func NewRouter(d Deps) nethttp.Handler {
 		r.Get("/settings", h.getSettings)
 		r.Put("/settings", h.updateSettings)
 		r.Get("/lots/suggest-no", h.suggestLotNo)
+		r.Patch("/cutting-orders/{id}", h.patchCuttingOrder)
 
 		r.Post("/sync/push", h.syncPush)
 		r.Get("/sync/pull", h.syncPull)

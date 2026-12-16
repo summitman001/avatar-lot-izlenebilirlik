@@ -61,6 +61,24 @@ func (h *handlers) getCuttingOrder(w nethttp.ResponseWriter, r *nethttp.Request)
 	writeJSON(w, nethttp.StatusOK, out)
 }
 
+func (h *handlers) patchCuttingOrder(w nethttp.ResponseWriter, r *nethttp.Request) {
+	var req domain.CuttingOrderPatchRequest
+	if err := decodeBody(w, r, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	out, err := h.store.PatchCuttingOrder(r.Context(), chi.URLParam(r, "id"), req)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, nethttp.StatusOK, out)
+}
+
 func (h *handlers) updateCuttingOutputs(w nethttp.ResponseWriter, r *nethttp.Request) {
 	var req domain.UpdateCuttingOutputsRequest
 	if err := decodeBody(w, r, &req); err != nil {

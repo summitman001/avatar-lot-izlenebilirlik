@@ -18,7 +18,7 @@ import (
 //
 // Akis: POST /cutting-orders (draft, toplam maliyet VE PURCHASE_TOTAL_MISMATCH/MISMATCH_RESOLUTION_MISSING
 // SIPARIS OLUSTURULURKEN sabitlenir) -> PUT .../outputs (fiili agirliklar, draft iken coklu cagri,
-// her cagrida her IKI yontemle (quantity/value) taze onizleme) -> POST .../close (closable degilse 422;
+// her cagrida yontemlerin (quantity/value/manual) taze onizlemesi) -> POST .../close (closable degilse 422;
 // tek transaction'da cutting_consume + her parca icin yeni lot + cutting_in + lot_link + prediction
 // actual/error). Domain hesabi domain.AllocateCutting'tir (bkz. domain/cutting.go); bu dosya SQL/
 // transaction mantigini ve ML entegrasyonunu (en iyi gayret) tasir.
@@ -234,6 +234,7 @@ func scanCuttingOrder(row interface{ Scan(...any) error }) (*domain.CuttingOrder
 
 type cuttingOutputRow struct {
 	ActualWeightKg domain.Qty
+	ManualUnitCost *domain.Amount
 	OutputLotID    *string
 	OutputLotNo    *string
 	AllocatedCost  *domain.Amount
@@ -242,7 +243,7 @@ type cuttingOutputRow struct {
 
 func loadCuttingOutputRows(ctx context.Context, q DBTX, orderID string) (map[string]cuttingOutputRow, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT co.part_item_id, co.actual_weight_kg, co.output_lot_id, l.lot_no, co.allocated_cost, co.unit_cost
+		`SELECT co.part_item_id, co.actual_weight_kg, co.manual_unit_cost, co.output_lot_id, l.lot_no, co.allocated_cost, co.unit_cost
 		 FROM cutting_output co LEFT JOIN lot l ON l.id = co.output_lot_id
 		 WHERE co.cutting_order_id = ?`, orderID)
 	if err != nil {
@@ -254,7 +255,7 @@ func loadCuttingOutputRows(ctx context.Context, q DBTX, orderID string) (map[str
 		var partID string
 		var r cuttingOutputRow
 		var lotNo sql.NullString
-		if err := rows.Scan(&partID, &r.ActualWeightKg, &r.OutputLotID, &lotNo, &r.AllocatedCost, &r.UnitCost); err != nil {
+		if err := rows.Scan(&partID, &r.ActualWeightKg, &r.ManualUnitCost, &r.OutputLotID, &lotNo, &r.AllocatedCost, &r.UnitCost); err != nil {
 			return nil, err
 		}
 		if lotNo.Valid {
@@ -294,20 +295,26 @@ func loadCuttingPrediction(ctx context.Context, q DBTX, orderID string) (*domain
 	}, nil
 }
 
-// buildCuttingPreview recete satirlari + fiili agirliklar (girilmemisse 0) uzerinden HER IKI dagitim
-// yontemini de (quantity/value) hesaplar; secilen yontem (order.AllocationMethod) closable/balance_diff_kg/
+// buildCuttingPreview recete satirlari + fiili agirliklar (girilmemisse 0) uzerinden dagitim
+// yontemlerini hesaplar; secilen yontem (order.AllocationMethod) closable/balance_diff_kg/
 // warnings'i belirler. Outputs recipeLines ile AYNI sirada doner (CloseCuttingOrder index ile eslestirir).
 func buildCuttingPreview(o *domain.CuttingOrder, recipeLines []domain.CuttingRecipeLine,
-	outputs map[string]cuttingOutputRow, pred *domain.CuttingPredictionView,
+	outputs map[string]cuttingOutputRow, pred *domain.CuttingPredictionView, tolerance decimal.Decimal,
 ) ([]domain.CuttingOutputLine, *domain.CuttingAllocationPreview, *domain.Qty, bool, []string, error) {
 	parts := make([]domain.Part, len(recipeLines))
+	anyManualCost := false
 	for i, rl := range recipeLines {
 		kg := decimal.Zero
+		var manual *decimal.Decimal
 		if out, ok := outputs[rl.PartItemID]; ok {
 			kg = out.ActualWeightKg.Decimal
+			if out.ManualUnitCost != nil {
+				manual = &out.ManualUnitCost.Decimal
+				anyManualCost = true
+			}
 		}
 		parts[i] = domain.Part{Name: rl.PartItemName, Kg: kg, ReferencePrice: rl.ReferenceSalePrice.Decimal,
-			IsWaste: rl.IsWaste, IsByProduct: rl.IsByProduct}
+			IsWaste: rl.IsWaste, IsByProduct: rl.IsByProduct, ManualUnitCost: manual}
 	}
 
 	// outLines; recomputed cost/unit alanlari (AllocatedCost/UnitCost) KAPANISTA persist edilen
@@ -358,28 +365,32 @@ func buildCuttingPreview(o *domain.CuttingOrder, recipeLines []domain.CuttingRec
 		res, err := domain.AllocateCutting(domain.CuttingInput{
 			InputWeightKg: o.InputWeightKg.Decimal, Parts: parts, Method: method,
 			UnitCostPerKg: &o.UnitCostPerKg.Decimal, DeclaredTotal: declaredPtr(o),
-			CostBasis: o.CostBasis, ResolutionNote: o.ResolutionNote,
+			CostBasis: o.CostBasis, ResolutionNote: o.ResolutionNote, ToleranceKg: &tolerance,
 		})
 		if err != nil {
 			return nil, err
 		}
 		return &res, nil
 	}
-	qtyResult, err := run(domain.MethodQuantity)
-	if err != nil {
+	allocation := &domain.CuttingAllocationPreview{}
+	// Secili olmayan oransal yontem hesaplanamayabilir (ornegin yan urun degeri maliyeti asiyor);
+	// bu, elle dagitilan bir emri engellemez.
+	manualSelected := o.AllocationMethod == domain.MethodManual
+	var err error
+	if allocation.Quantity, err = run(domain.MethodQuantity); err != nil && !manualSelected {
 		return nil, nil, nil, false, nil, err
 	}
-	valResult, err := run(domain.MethodValue)
-	if err != nil {
+	if allocation.Value, err = run(domain.MethodValue); err != nil && !manualSelected {
 		return nil, nil, nil, false, nil, err
 	}
-	selected := qtyResult
-	if o.AllocationMethod == domain.MethodValue {
-		selected = valResult
+	if manualSelected || anyManualCost {
+		if allocation.Manual, err = run(domain.MethodManual); err != nil {
+			return nil, nil, nil, false, nil, err
+		}
 	}
+	selected := allocation.Selected(o.AllocationMethod)
 	balanceDiff := domain.NewQty(decimal.RequireFromString(selected.BalanceDiffKg))
 
-	allocation := &domain.CuttingAllocationPreview{Quantity: qtyResult, Value: valResult}
 	return outLines, allocation, &balanceDiff, selected.Closable, selected.Warnings, nil
 }
 
@@ -410,7 +421,16 @@ func getCuttingOrderDetail(ctx context.Context, q DBTX, id string) (*domain.Cutt
 		return nil, err
 	}
 	o.MLPrediction = pred
-	outLines, allocation, balanceDiff, closable, warnings, err := buildCuttingPreview(o, recipeLines, outputs, pred)
+	settings, err := getSettings(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	tolerance := settings.CuttingWeightToleranceKg.Decimal
+	// Kapanmis emir, kapandigi andaki toleransla gecerliydi; ayar sonradan daralsa da uyari uretmez.
+	if o.Status == domain.CuttingClosed && o.BalanceDiffKg != nil && o.BalanceDiffKg.Decimal.Abs().GreaterThan(tolerance) {
+		tolerance = o.BalanceDiffKg.Decimal.Abs()
+	}
+	outLines, allocation, balanceDiff, closable, warnings, err := buildCuttingPreview(o, recipeLines, outputs, pred, tolerance)
 	if err != nil {
 		return nil, err
 	}
@@ -586,6 +606,15 @@ func (s *Store) CreateCuttingOrder(ctx context.Context, req domain.CreateCutting
 			return err
 		}
 
+		method := req.AllocationMethod
+		if method == "" {
+			settings, err := getSettings(ctx, tx)
+			if err != nil {
+				return err
+			}
+			method = settings.CuttingDefaultAllocationMethod
+		}
+
 		orderNo := ""
 		if req.OrderNo != nil {
 			orderNo = *req.OrderNo
@@ -598,7 +627,7 @@ func (s *Store) CreateCuttingOrder(ctx context.Context, req domain.CreateCutting
 			                            allocation_method, cost_basis, resolution_note, status, cut_at, closable)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, FALSE)`,
 			id, orderNo, req.RecipeID, req.InputLotID, req.InputWeightKg, domain.NewAmount(basis.TotalCost),
-			req.AllocationMethod, req.CostBasis, req.ResolutionNote, req.CutAt); err != nil {
+			method, req.CostBasis, req.ResolutionNote, req.CutAt); err != nil {
 			return mapErr(err)
 		}
 		return nil
@@ -628,8 +657,30 @@ func (s *Store) recomputeCuttingPreview(ctx context.Context, tx *sql.Tx, orderID
 	return o, nil
 }
 
-// UpdateCuttingOutputs fiili agirliklari UPSERT eder (draft iken birden cok kez cagrilabilir) ve her
-// cagrida HER IKI yontemle (quantity/value) taze onizleme hesaplar.
+// PatchCuttingOrder taslak emrin dagitim yontemini degistirir ve closable'i yeniden hesaplar.
+func (s *Store) PatchCuttingOrder(ctx context.Context, orderID string, req domain.CuttingOrderPatchRequest) (*domain.CuttingOrder, error) {
+	err := s.InTx(ctx, func(tx *sql.Tx) error {
+		var status string
+		if err := tx.QueryRowContext(ctx, `SELECT status FROM cutting_order WHERE id = ? FOR UPDATE`, orderID).Scan(&status); err != nil {
+			return mapErr(err)
+		}
+		if status != domain.CuttingDraft {
+			return domain.Conflict("gecersiz durum: %s (dagitim yontemi yalniz draft iken degistirilebilir)", status)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE cutting_order SET allocation_method = ? WHERE id = ?`, req.AllocationMethod, orderID); err != nil {
+			return mapErr(err)
+		}
+		_, err := s.recomputeCuttingPreview(ctx, tx, orderID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.GetCuttingOrder(ctx, orderID)
+}
+
+// UpdateCuttingOutputs fiili agirliklari ve varsa elle birim maliyetleri UPSERT eder (draft iken birden
+// cok kez cagrilabilir; gonderilmeyen manual_unit_cost silinir) ve taze onizleme hesaplar.
 func (s *Store) UpdateCuttingOutputs(ctx context.Context, orderID string, req domain.UpdateCuttingOutputsRequest) (*domain.CuttingOrder, error) {
 	err := s.InTx(ctx, func(tx *sql.Tx) error {
 		var status, recipeID string
@@ -655,10 +706,10 @@ func (s *Store) UpdateCuttingOutputs(ctx context.Context, orderID string, req do
 				return domain.Invalid("outputs[%d].part_item_id recetede yok", i)
 			}
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO cutting_output (id, cutting_order_id, part_item_id, actual_weight_kg, sale_price_basis)
-				 VALUES (?, ?, ?, ?, ?) AS new
-				 ON DUPLICATE KEY UPDATE actual_weight_kg = new.actual_weight_kg`,
-				domain.NewID(), orderID, line.PartItemID, line.ActualWeightKg, refPrice[line.PartItemID]); err != nil {
+				`INSERT INTO cutting_output (id, cutting_order_id, part_item_id, actual_weight_kg, sale_price_basis, manual_unit_cost)
+				 VALUES (?, ?, ?, ?, ?, ?) AS new
+				 ON DUPLICATE KEY UPDATE actual_weight_kg = new.actual_weight_kg, manual_unit_cost = new.manual_unit_cost`,
+				domain.NewID(), orderID, line.PartItemID, line.ActualWeightKg, refPrice[line.PartItemID], line.ManualUnitCost); err != nil {
 				return mapErr(err)
 			}
 		}
@@ -683,6 +734,7 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 	var out *domain.CuttingOrder
 	err := s.InTx(ctx, func(tx *sql.Tx) error {
 		var status, inputLotID, allocationMethod string
+		// allocationMethod satir kilidiyle okunur: es zamanli PATCH ile farkli yontemle kapanmaz
 		var inputWeightKg domain.Qty
 		if err := tx.QueryRowContext(ctx,
 			`SELECT status, input_lot_id, allocation_method, input_weight_kg FROM cutting_order WHERE id = ? FOR UPDATE`, orderID).
@@ -700,10 +752,7 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 		if !o.Closable {
 			return domain.Invalid("parcalama kapatilamaz, uyarilar: %s", strings.Join(o.Warnings, ", "))
 		}
-		selected := o.Allocation.Quantity
-		if allocationMethod == domain.MethodValue {
-			selected = o.Allocation.Value
-		}
+		selected := o.Allocation.Selected(allocationMethod)
 
 		srcWh, err := s.lotSourceWarehouse(ctx, tx, inputLotID, inputWeightKg.Decimal)
 		if err != nil {
