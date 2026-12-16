@@ -274,6 +274,12 @@ func TestCuttingOrderFullLifecycleAndTraceability(t *testing.T) {
 	for _, raw := range outputs {
 		o := raw.(map[string]any)
 		code := o["part_item_code"].(string)
+		if o["is_waste"] == true {
+			if o["output_lot_id"] != nil || o["actual_weight_kg"] != "3.000" || o["allocated_cost"] != "0.0000" || o["unit_cost"] != "0.0000" {
+				t.Fatalf("fire satiri lotsuz, maliyetsiz ve 3 kg olmali: %v", o)
+			}
+			continue
+		}
 		if o["output_lot_id"] == nil {
 			t.Fatalf("parca %s icin cikti lotu olusmali: %v", code, o)
 		}
@@ -298,10 +304,13 @@ func TestCuttingOrderFullLifecycleAndTraceability(t *testing.T) {
 		t.Fatal("But/Kol cikti lotlari bulunamadi")
 	}
 
-	// lot_link: 7 child (6 parca + fire), miktarlar fiili agirliklara esit.
+	// lot_link: 6 child; fire stoga girmedigi icin lotu ve baglantisi yok.
 	if n := count(t, `SELECT COUNT(*) FROM lot_link WHERE parent_lot_id = ? AND process_type = 'cutting' AND process_id = ?`,
-		cf.lotID, order.str("id")); n != 7 {
-		t.Fatalf("7 lot_link beklenirdi, %d geldi", n)
+		cf.lotID, order.str("id")); n != 6 {
+		t.Fatalf("6 lot_link beklenirdi, %d geldi", n)
+	}
+	if n := count(t, `SELECT COUNT(*) FROM lot l JOIN item i ON i.id = l.item_id WHERE i.code = 'CUT-Fire'`); n != 0 {
+		t.Fatalf("fire lotu olusmamali, %d geldi", n)
 	}
 
 	// Parcalama -> satis zinciri: But lotunu MKT-CUT'a sat.
@@ -313,8 +322,8 @@ func TestCuttingOrderFullLifecycleAndTraceability(t *testing.T) {
 	// trace-forward (giris lotu): parca lotlari VE But'tan yapilan satis gorunmeli.
 	fwd := e.must(e.do("GET", "/api/v1/lots/"+cf.lotID+"/trace-forward", nil), 200)
 	nodes, _ := fwd.JSON["nodes"].([]any)
-	if len(nodes) != 8 { // kok + 7 parca
-		t.Fatalf("8 dugum (kok+7 parca) beklenirdi: %d", len(nodes))
+	if len(nodes) != 7 { // kok + 6 parca
+		t.Fatalf("7 dugum (kok+6 parca) beklenirdi: %d", len(nodes))
 	}
 	var sawSaleOnBut bool
 	for _, raw := range nodes {
@@ -350,10 +359,10 @@ func TestCuttingOrderFullLifecycleAndTraceability(t *testing.T) {
 		t.Fatalf("Kol lotundan geri izlemede giris lotu bulunmali: %s", bwd.Raw)
 	}
 
-	// Geri cagirma: giris lotu icin acilinca TUM parca lotlari (7) + giris lotu bloke olmali.
+	// Geri cagirma: giris lotu icin acilinca TUM parca lotlari (6) + giris lotu bloke olmali.
 	recall := e.must(e.do("POST", "/api/v1/recalls", map[string]any{"root_lot_id": cf.lotID, "reason": "kalite sikayeti"}), 201)
-	if recall.JSON["affected_lot_count"].(float64) != 8 {
-		t.Fatalf("8 etkilenen lot (kok+7 parca) beklenirdi: %v", recall.JSON["affected_lot_count"])
+	if recall.JSON["affected_lot_count"].(float64) != 7 {
+		t.Fatalf("7 etkilenen lot (kok+6 parca) beklenirdi: %v", recall.JSON["affected_lot_count"])
 	}
 	for _, lotID := range []string{cf.lotID, butLotID, kolLotID} {
 		got := e.must(e.do("GET", "/api/v1/lots/"+lotID, nil), 200)

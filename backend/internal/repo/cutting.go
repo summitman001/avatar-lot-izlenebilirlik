@@ -731,6 +731,15 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 			if perr != nil {
 				return perr
 			}
+			if rl.IsWaste {
+				// Fire stoga girmez: agirligi cutting_output'ta kalir, lot/hareket/lot_link uretilmez.
+				if _, err := tx.ExecContext(ctx,
+					`UPDATE cutting_output SET output_lot_id = NULL, allocated_cost = 0, unit_cost = 0 WHERE cutting_order_id = ? AND part_item_id = ?`,
+					orderID, rl.PartItemID); err != nil {
+					return mapErr(err)
+				}
+				continue
+			}
 			if !actualKg.IsPositive() {
 				continue // bu parcalamada hic cikmadi (ornek: girilmemis/0 yan urun)
 			}
