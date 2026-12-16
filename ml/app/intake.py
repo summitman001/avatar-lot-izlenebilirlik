@@ -1,6 +1,7 @@
 """Hayvan girisi parcalama tahmini (/predict/intake).
 
 Sozlesme: docs/hayvan-girisi-gorev-dosyasi.md Bolum 4.5; hesap: Bolum 6.1 adim 4-8.
+Dana eklentisi: docs/main-kontrol-raporu-ve-faz4-gorev-dosyasi.md Bolum 3.3.
 
 Oranlar float ile hesaplanir; karkas ve parca kg degerleri Decimal'dir. Disariya kg 3, oran
 4 ondalikli string verilir.
@@ -19,11 +20,13 @@ from oracle.rounding import distribute
 
 from . import model_store
 from .conformal import finite_sample_quantile
-from .datasets import CUTTING_PARTS
+from .datasets import BEEF_BONE_PART, BEEF_MEAT_PARTS, BEEF_PARTS, CUTTING_PARTS
+from .models.intake_beef_ridge import DressingBeefRidge, IntakeCuttingBeefBonelessRidge, IntakeCuttingBeefRidge
 from .models.intake_ridge import OBSERVATION_VALUES, DressingRidge, IntakeCuttingRidge
 
 # Parca sirasi sozlesmede sabittir ve mevcut parcalama gorevindekiyle aynidir.
 INTAKE_PARTS: tuple[str, ...] = tuple(CUTTING_PARTS)
+SPECIES_PARTS: dict[str, tuple[str, ...]] = {"lamb": INTAKE_PARTS, "beef": tuple(BEEF_PARTS)}
 
 # Gozlem alanlari; unknown_fields bu sirayla yazilir.
 OBSERVATION_FIELDS: tuple[str, ...] = ("sex", "age_class", "fat_class")
@@ -47,6 +50,8 @@ class IntakeInput:
     observations: dict[str, str | None] = field(default_factory=dict)
     cutting_history: list[tuple[Decimal, dict[str, Decimal]]] = field(default_factory=list)  # (karkas, parcalar)
     dressing_history: list[tuple[Decimal, Decimal]] = field(default_factory=list)  # (canli, karkas)
+    species: str = "lamb"
+    carcass_kind: str | None = None  # yalniz dana: bone_in (bos ise) | boneless
 
 
 @dataclass(frozen=True)
@@ -122,10 +127,37 @@ def _range(values: tuple[Decimal, Decimal, Decimal]) -> dict[str, str]:
     return dict(zip(("low", "mid", "high"), map(dstr, values)))
 
 
+def _beef_history(
+    kind: str, history: list[tuple[Decimal, dict[str, Decimal]]]
+) -> list[tuple[float, np.ndarray]]:
+    """Gecmis kesimleri istenen karkas turunun hedeflerine cevirir.
+
+    Kemiksizde oranlar et parcalarinin kendi toplamina goredir, bu yuzden kemikli kayitlar da
+    kullanilir. Kemikli tahminde kemik payi olmayan (kemiksiz) kayit bilgi tasimaz, atlanir.
+    """
+    out = []
+    for carcass, parts in history:
+        if kind == "boneless":
+            total = sum(parts[p] for p in BEEF_MEAT_PARTS)
+            if total > 0:
+                out.append((float(carcass), np.array([float(parts[p] / total) for p in BEEF_MEAT_PARTS])))
+        elif parts[BEEF_BONE_PART] > 0:
+            out.append((float(carcass), np.array([float(parts[p] / carcass) for p in BEEF_PARTS])))
+    return out
+
+
 class IntakePredictor:
-    def __init__(self, cutting: RatioPredictor, dressing: RatioPredictor) -> None:
+    def __init__(
+        self,
+        cutting: RatioPredictor,
+        dressing: RatioPredictor,
+        beef_cutting: dict[str, RatioPredictor],
+        beef_dressing: RatioPredictor,
+    ) -> None:
         self.cutting = cutting
         self.dressing = dressing
+        self.beef_cutting = beef_cutting  # carcass_kind -> tahminci
+        self.beef_dressing = beef_dressing
 
     @classmethod
     def load(cls) -> "IntakePredictor":
@@ -139,9 +171,19 @@ class IntakePredictor:
                 raise RuntimeError(f"egitilmis model yok: {info.task}/{info.name} (python -m train.train_intake)")
             return RatioPredictor(model, entry["residual_quantiles"], sums_to_one)
 
-        return cls(predictor(IntakeCuttingRidge.info, True), predictor(DressingRidge.info, False))
+        return cls(
+            predictor(IntakeCuttingRidge.info, True),
+            predictor(DressingRidge.info, False),
+            {
+                "bone_in": predictor(IntakeCuttingBeefRidge.info, True),
+                "boneless": predictor(IntakeCuttingBeefBonelessRidge.info, True),
+            },
+            predictor(DressingBeefRidge.info, False),
+        )
 
-    def _carcass(self, inp: IntakeInput) -> tuple[tuple[Decimal, Decimal, Decimal], dict[str, str] | None]:
+    def _carcass(
+        self, inp: IntakeInput, dressing_predictor: RatioPredictor
+    ) -> tuple[tuple[Decimal, Decimal, Decimal], dict[str, str] | None]:
         """Karkas low/mid/high ve canli modda randiman araligi."""
         if inp.mode == "carcass":
             if inp.carcass_weight_kg is None:
@@ -153,28 +195,44 @@ class IntakePredictor:
         if inp.live_weight_kg is None:
             raise ValueError("live modunda live_weight_kg zorunlu")
         history = [(float(live), np.array([float(carcass / live)])) for live, carcass in inp.dressing_history]
-        r = self.dressing.predict(float(inp.live_weight_kg), inp.observations, history)
+        r = dressing_predictor.predict(float(inp.live_weight_kg), inp.observations, history)
         # Karkas, yanitta gosterilen (yuvarlanmis) randimanla hesaplanir: ekrandaki sayilar birbirini tutar.
         dressing = tuple(ratio4(_dec(v[0])) for v in (r.low, r.mid, r.high))
         return tuple(qty3(inp.live_weight_kg * d) for d in dressing), _range(dressing)
 
     def predict(self, inp: IntakeInput) -> dict[str, object]:
-        (carcass_low, carcass_mid, carcass_high), dressing = self._carcass(inp)
-        history = [
-            (float(carcass), np.array([float(parts[p] / carcass) for p in INTAKE_PARTS]))
-            for carcass, parts in inp.cutting_history
-        ]
-        r = self.cutting.predict(float(carcass_mid), inp.observations, history)
+        if inp.species == "lamb":
+            cutting, dressing_predictor, info = self.cutting, self.dressing, IntakeCuttingRidge.info
+            history = [
+                (float(carcass), np.array([float(parts[p] / carcass) for p in INTAKE_PARTS]))
+                for carcass, parts in inp.cutting_history
+            ]
+        elif inp.species == "beef":
+            kind = inp.carcass_kind or "bone_in"
+            cutting, dressing_predictor = self.beef_cutting[kind], self.beef_dressing
+            info = cutting.model.info
+            history = _beef_history(kind, inp.cutting_history)
+        else:
+            raise ValueError(f"bilinmeyen tur: {inp.species!r}")
+
+        (carcass_low, carcass_mid, carcass_high), dressing = self._carcass(inp, dressing_predictor)
+        r = cutting.predict(float(carcass_mid), inp.observations, history)
+        # Modelin hedefi olmayan parca (kemiksizde kemik_fire) sozlesmede sifir olarak yer alir.
+        all_parts = SPECIES_PARTS[inp.species]
+        position = {part: i for i, part in enumerate(cutting.model.targets)}
 
         # Ortalar toplami tam olarak carcass_mid olur; yuvarlama artigi en buyuk parcaya eklenir.
         mids = distribute(carcass_mid, [_dec(v) for v in r.mid], 3)
         parts = []
-        for i, part in enumerate(INTAKE_PARTS):
+        for part in all_parts:
+            i = position.get(part)
+            if i is None:
+                parts.append({"part": part, **_range((qty3(Decimal(0)),) * 3)})
+                continue
             low, high = qty3(_dec(r.low[i]) * carcass_low), qty3(_dec(r.high[i]) * carcass_high)
             # Cok kucuk karkaslarda yuvarlama artigi ortayi sinirin disina itebilir.
             parts.append({"part": part, **_range((min(low, mids[i]), mids[i], max(high, mids[i])))})
 
-        info = IntakeCuttingRidge.info
         return {
             "model": {
                 "name": info.name,
@@ -189,6 +247,6 @@ class IntakePredictor:
             "dressing_ratio": dressing,
             "parts": parts,
             "unknown_fields": [f for f in OBSERVATION_FIELDS if inp.observations.get(f) is None],
-            "supplier_history_used": {"cutting": len(inp.cutting_history), "dressing": len(inp.dressing_history)},
+            "supplier_history_used": {"cutting": len(history), "dressing": len(inp.dressing_history)},
             "warnings": [SYNTHETIC_WARNING],
         }

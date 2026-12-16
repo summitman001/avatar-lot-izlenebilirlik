@@ -13,10 +13,17 @@ PRODUCTION_CSV = "production_orders.csv"
 CUTTING_CSV = "cutting_records.csv"
 INTAKE_CUTTING_CSV = "intake_cutting.csv"
 DRESSING_CSV = "dressing.csv"
+INTAKE_CUTTING_BEEF_CSV = "intake_cutting_beef.csv"
+DRESSING_BEEF_CSV = "dressing_beef.csv"
 
 TEST_FRACTION = 0.2
 CUTTING_SPLIT_SEED = 42
 CUTTING_PARTS = ["but", "kol", "sirt", "kaburga", "gerdan", "kiyma", "fire"]
+
+# Dana parca anahtarlari; sira /predict/intake sozlesmesinde sabittir. kemik_fire yalniz kemikli karkasta cikar.
+BEEF_MEAT_PARTS = ["bonfile", "antrikot", "roastbeef", "but", "dos", "kaburga", "onkol", "boyun", "kiymalik"]
+BEEF_BONE_PART = "kemik_fire"
+BEEF_PARTS = [*BEEF_MEAT_PARTS, BEEF_BONE_PART]
 
 
 def ensure_data(data_dir: Path | None = None) -> Path:
@@ -59,6 +66,24 @@ def load_intake_cutting(data_dir: Path | None = None) -> pd.DataFrame:
 
 def load_dressing(data_dir: Path | None = None) -> pd.DataFrame:
     return pd.read_csv(ensure_intake_data(data_dir) / DRESSING_CSV, dtype=str)
+
+
+def ensure_intake_beef_data(data_dir: Path | None = None) -> Path:
+    """Dana hayvan girisi CSV'leri; yalniz egitim ve degerlendirme kullanir."""
+    data_dir = data_dir or DATA_DIR
+    if not all((data_dir / name).exists() for name in (INTAKE_CUTTING_BEEF_CSV, DRESSING_BEEF_CSV)):
+        from data import generate_intake_beef
+
+        generate_intake_beef.main(["--out", str(data_dir)])
+    return data_dir
+
+
+def load_intake_cutting_beef(data_dir: Path | None = None) -> pd.DataFrame:
+    return pd.read_csv(ensure_intake_beef_data(data_dir) / INTAKE_CUTTING_BEEF_CSV, dtype=str)
+
+
+def load_dressing_beef(data_dir: Path | None = None) -> pd.DataFrame:
+    return pd.read_csv(ensure_intake_beef_data(data_dir) / DRESSING_BEEF_CSV, dtype=str)
 
 
 def split_time_ordered(df: pd.DataFrame, test_fraction: float = TEST_FRACTION) -> tuple[pd.DataFrame, pd.DataFrame]:

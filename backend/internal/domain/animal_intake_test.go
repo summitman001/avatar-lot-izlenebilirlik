@@ -53,17 +53,34 @@ func TestAnimalIntakeValidate(t *testing.T) {
 	}{
 		{"kesilmis gecerli", func(*AnimalIntakeInput) {}, carcassInput, true},
 		{"canli gecerli", func(*AnimalIntakeInput) {}, liveInput, true},
-		{"tur yalniz lamb", func(in *AnimalIntakeInput) { in.Species = "beef" }, carcassInput, false},
+		{"dana bone_in gecerli", func(in *AnimalIntakeInput) {
+			in.Species, in.CarcassKind, in.CarcassWeightKg = SpeciesBeef, strp(CarcassKindBoneIn), qp("1200.000")
+		}, carcassInput, true},
+		{"dana boneless gecerli", func(in *AnimalIntakeInput) {
+			in.Species, in.CarcassKind, in.CarcassWeightKg = SpeciesBeef, strp(CarcassKindBoneless), qp("1000.000")
+		}, carcassInput, true},
+		{"dana carcass_kind varsayilan bone_in", func(in *AnimalIntakeInput) {
+			in.Species, in.CarcassKind, in.CarcassWeightKg = SpeciesBeef, nil, qp("1000.000")
+		}, carcassInput, true},
+		{"dana gecersiz carcass_kind", func(in *AnimalIntakeInput) {
+			in.Species, in.CarcassKind = SpeciesBeef, strp("half")
+		}, carcassInput, false},
+		{"kuzuda carcass_kind olamaz", func(in *AnimalIntakeInput) {
+			in.CarcassKind = strp(CarcassKindBoneIn)
+		}, carcassInput, false},
+		{"tur gecersiz", func(in *AnimalIntakeInput) { in.Species = "goat" }, carcassInput, false},
 		{"mod gecersiz", func(in *AnimalIntakeInput) { in.Mode = "frozen" }, carcassInput, false},
 		{"tartim zamani zorunlu", func(in *AnimalIntakeInput) { in.WeighedAt = nil }, carcassInput, false},
 		{"kesilmiste karkas zorunlu", func(in *AnimalIntakeInput) { in.CarcassWeightKg = nil }, carcassInput, false},
 		{"kesilmiste karkas sifir olamaz", func(in *AnimalIntakeInput) { in.CarcassWeightKg = qp("0") }, carcassInput, false},
-		{"kesilmiste karkas en fazla 1000", func(in *AnimalIntakeInput) { in.CarcassWeightKg = qp("1000.001") }, carcassInput, false},
+		{"kesilmiste karkas 2000 gecerli", func(in *AnimalIntakeInput) { in.CarcassWeightKg = qp("2000.000") }, carcassInput, true},
+		{"kesilmiste karkas en fazla 2000", func(in *AnimalIntakeInput) { in.CarcassWeightKg = qp("2000.001") }, carcassInput, false},
 		{"kesilmiste karkas durumu zorunlu", func(in *AnimalIntakeInput) { in.CarcassState = nil }, carcassInput, false},
 		{"kesilmiste canli agirlik girilmez", func(in *AnimalIntakeInput) { in.LiveWeightKg = qp("50") }, carcassInput, false},
 		{"kesilmiste kesimhane ucreti girilmez", func(in *AnimalIntakeInput) { in.SlaughterCost = mp("10.00") }, carcassInput, false},
 		{"canlida canli agirlik zorunlu", func(in *AnimalIntakeInput) { in.LiveWeightKg = nil }, liveInput, false},
-		{"canlida en fazla 1500", func(in *AnimalIntakeInput) { in.LiveWeightKg = qp("1500.001") }, liveInput, false},
+		{"canlida 3000 gecerli", func(in *AnimalIntakeInput) { in.LiveWeightKg = qp("3000.000") }, liveInput, true},
+		{"canlida en fazla 3000", func(in *AnimalIntakeInput) { in.LiveWeightKg = qp("3000.001") }, liveInput, false},
 		{"canlida kesimden once karkas girilmez", func(in *AnimalIntakeInput) { in.CarcassWeightKg = qp("24") }, liveInput, false},
 		{"canlida kesimden once karkas durumu girilmez", func(in *AnimalIntakeInput) { in.CarcassState = strp("cold") }, liveInput, false},
 		{"fiyat esasi gecersiz", func(in *AnimalIntakeInput) { in.PriceBasis = "per_box" }, carcassInput, false},
@@ -75,6 +92,8 @@ func TestAnimalIntakeValidate(t *testing.T) {
 		{"yaglilik kumesi", func(in *AnimalIntakeInput) { in.FatClass = strp("very_fat") }, carcassInput, false},
 		{"gozlemler bos olabilir", func(in *AnimalIntakeInput) { in.Sex, in.AgeClass, in.FatClass = nil, nil, nil }, liveInput, true},
 		{"fatura no en fazla 60", func(in *AnimalIntakeInput) { in.InvoiceNo = strp(strings.Repeat("A", 61)) }, carcassInput, false},
+		{"manuel lot no 40 gecerli", func(in *AnimalIntakeInput) { in.ManualLotNo = strp(strings.Repeat("L", 40)) }, carcassInput, true},
+		{"manuel lot no en fazla 40", func(in *AnimalIntakeInput) { in.ManualLotNo = strp(strings.Repeat("L", 41)) }, carcassInput, false},
 	}
 	for _, c := range cases {
 		in := c.base()
@@ -137,11 +156,28 @@ func TestColdEquivalentKg(t *testing.T) {
 	}
 }
 
+func TestAnimalIntakeBeefDefaultsAndTrim(t *testing.T) {
+	in := carcassInput()
+	in.Species = SpeciesBeef
+	in.CarcassKind = nil
+	in.ManualLotNo = strp("   ")
+	if err := in.Validate(); err != nil {
+		t.Fatalf("beef gecerli olmali: %v", err)
+	}
+	if in.CarcassKind == nil || *in.CarcassKind != CarcassKindBoneIn {
+		t.Fatalf("beef carcass_kind varsayilan bone_in olmali: %v", in.CarcassKind)
+	}
+	if in.ManualLotNo != nil {
+		t.Fatalf("bosluklu manual_lot_no nil olmali: %v", *in.ManualLotNo)
+	}
+}
+
 func intakeFrom(in AnimalIntakeInput, status string, lot *string) AnimalIntake {
 	price, cost := in.Totals()
 	return AnimalIntake{
 		ID: "01a19b00-0000-7000-8000-000000000001", Mode: in.Mode, Status: status, Species: in.Species,
-		SupplierID: in.SupplierID, WeighedAt: *in.WeighedAt, LiveWeightKg: in.LiveWeightKg, CarcassWeightKg: in.CarcassWeightKg,
+		CarcassKind: in.CarcassKind, SupplierID: in.SupplierID, InvoiceNo: in.InvoiceNo, ManualLotNo: in.ManualLotNo,
+		WeighedAt: *in.WeighedAt, LiveWeightKg: in.LiveWeightKg, CarcassWeightKg: in.CarcassWeightKg,
 		CarcassState: in.CarcassState, PriceBasis: in.PriceBasis, UnitPrice: *in.UnitPrice, TotalPrice: NewMoney(price),
 		TransportCost: in.TransportCost, SlaughterCost: in.SlaughterCost, TotalCost: NewMoney(cost),
 		Sex: in.Sex, AgeClass: in.AgeClass, FatClass: in.FatClass, LotID: lot,
@@ -175,17 +211,20 @@ func TestApplyIntakePatch(t *testing.T) {
 		t.Fatalf("mode hicbir durumda degismez: %v", err)
 	}
 
-	// canli ve teslim alinmis: gozlemler ve maliyetler degisebilir, agirlik degisemez
+	// canli ve teslim alinmis: gozlemler, maliyetler ve manual_lot_no degisebilir, agirlik degisemez
 	received := intakeFrom(liveInput(), IntakeReceived, nil)
 	in = InputFromIntake(received)
-	if err := ApplyIntakePatch(&in, received, patchOf(t, `{"fat_class":"medium","slaughter_cost":"20.00"}`)); err != nil {
+	if err := ApplyIntakePatch(&in, received, patchOf(t, `{"fat_class":"medium","slaughter_cost":"20.00","manual_lot_no":"FAT-CANLI-01"}`)); err != nil {
 		t.Fatal(err)
+	}
+	if in.ManualLotNo == nil || *in.ManualLotNo != "FAT-CANLI-01" {
+		t.Fatalf("live+received manual_lot_no guncellenmeli: %+v", in.ManualLotNo)
 	}
 	if err := ApplyIntakePatch(&in, received, patchOf(t, `{"live_weight_kg":"51.000"}`)); !isConflict(err) {
 		t.Fatalf("teslimden sonra agirlik degismemeli: %v", err)
 	}
 
-	// lotu olusmus: yalniz gozlemler ve not
+	// lotu olusmus: yalniz gozlemler ve not (manual_lot_no kilitli)
 	lot := "01a19b00-0000-7000-8000-0000000000bb"
 	withLot := intakeFrom(carcassInput(), IntakeReceived, &lot)
 	in = InputFromIntake(withLot)
@@ -194,6 +233,21 @@ func TestApplyIntakePatch(t *testing.T) {
 	}
 	if err := ApplyIntakePatch(&in, withLot, patchOf(t, `{"transport_cost":"5.00"}`)); !isConflict(err) {
 		t.Fatalf("lot olustuktan sonra maliyet degismemeli: %v", err)
+	}
+	if err := ApplyIntakePatch(&in, withLot, patchOf(t, `{"manual_lot_no":"YENI-LOT"}`)); !isConflict(err) {
+		t.Fatalf("lot olustuktan sonra manual_lot_no degismemeli: %v", err)
+	}
+
+	// taslak danadan koyuna donunce carcass_kind otomatik temizlenir
+	beefIn := carcassInput()
+	beefIn.Species, beefIn.CarcassKind = SpeciesBeef, strp(CarcassKindBoneless)
+	beefDraft := intakeFrom(beefIn, IntakeDraft, nil)
+	in = InputFromIntake(beefDraft)
+	if err := ApplyIntakePatch(&in, beefDraft, patchOf(t, `{"species":"lamb"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if in.CarcassKind != nil {
+		t.Fatalf("lamb'a donunce carcass_kind nil olmali: %v", *in.CarcassKind)
 	}
 
 	cancelled := intakeFrom(carcassInput(), IntakeCancelled, nil)
@@ -254,5 +308,58 @@ func TestCompleteForecastLiveCostRange(t *testing.T) {
 	c := f.Totals.EffectiveCostPerKg
 	if c.Low.StringFixed(4) != "12.2000" || c.Mid.StringFixed(4) != "12.7083" || c.High.StringFixed(4) != "13.2609" {
 		t.Fatalf("karkas kg maliyeti %s / %s / %s", c.Low.StringFixed(4), c.Mid.StringFixed(4), c.High.StringFixed(4))
+	}
+}
+
+func TestCompleteForecastBeef(t *testing.T) {
+	// Kemikli: 1200 kg, 1000 kg et + 200 kg kemik_fire (maliyet almaz).
+	boneInRows := []struct{ part, kg, price string }{
+		{"bonfile", "50.000", "18"}, {"antrikot", "100.000", "11"}, {"roastbeef", "100.000", "11"},
+		{"but", "150.000", "9"}, {"dos", "150.000", "8"}, {"kaburga", "100.000", "6"},
+		{"onkol", "100.000", "7"}, {"boyun", "150.000", "7"}, {"kiymalik", "100.000", "5"},
+		{"kemik_fire", "200.000", "0"},
+	}
+	fb := AnimalIntakeForecast{
+		Inputs:  ForecastInputs{Species: SpeciesBeef, CarcassKind: strp(CarcassKindBoneIn)},
+		Carcass: CarcassForecast{QtyRange: QtyRange{Low: *qp("1200"), Mid: *qp("1200"), High: *qp("1200")}, Source: "given"},
+	}
+	for _, r := range boneInRows {
+		fb.Parts = append(fb.Parts, ForecastPart{Part: r.part, KgLow: *qp(r.kg), KgMid: *qp(r.kg), KgHigh: *qp(r.kg), SalePrice: *ap(r.price)})
+	}
+	if err := CompleteForecast(&fb, decimal.RequireFromString("8580.00")); err != nil {
+		t.Fatal(err)
+	}
+	if waste := fb.Parts[9]; !waste.AllocatedCost.IsZero() || !waste.CostPerKg.IsZero() {
+		t.Fatalf("kemik_fire maliyet almamali: %+v", waste)
+	}
+	allocated := decimal.Zero
+	for _, p := range fb.Parts {
+		allocated = allocated.Add(p.AllocatedCost.Decimal)
+	}
+	if allocated.StringFixed(2) != "8580.00" {
+		t.Fatalf("dana dagitim toplami 8580.00 olmali: %s", allocated.StringFixed(2))
+	}
+	// Satis degeri: 50*18 + 100*11 + 100*11 + 150*9 + 150*8 + 100*6 + 100*7 + 150*7 + 100*5 = 8500.00
+	if fb.Totals.Revenue.Mid.StringFixed(2) != "8500.00" || fb.Totals.Profit.Mid.StringFixed(2) != "-80.00" {
+		t.Fatalf("kemikli dana ciro/kar beklenmeyen: %+v", fb.Totals)
+	}
+
+	// Kemiksiz: 1000 kg, kemik_fire = 0.000.
+	fl := AnimalIntakeForecast{
+		Inputs:  ForecastInputs{Species: SpeciesBeef, CarcassKind: strp(CarcassKindBoneless)},
+		Carcass: CarcassForecast{QtyRange: QtyRange{Low: *qp("1000"), Mid: *qp("1000"), High: *qp("1000")}, Source: "given"},
+	}
+	for _, r := range boneInRows {
+		kg := r.kg
+		if r.part == "kemik_fire" {
+			kg = "0.000"
+		}
+		fl.Parts = append(fl.Parts, ForecastPart{Part: r.part, KgLow: *qp(kg), KgMid: *qp(kg), KgHigh: *qp(kg), SalePrice: *ap(r.price)})
+	}
+	if err := CompleteForecast(&fl, decimal.RequireFromString("8500.00")); err != nil {
+		t.Fatal(err)
+	}
+	if fl.Totals.Revenue.Mid.StringFixed(2) != "8500.00" || fl.Totals.Profit.Mid.StringFixed(2) != "0.00" {
+		t.Fatalf("kemiksiz dana ciro/kar beklenmeyen: %+v", fl.Totals)
 	}
 }

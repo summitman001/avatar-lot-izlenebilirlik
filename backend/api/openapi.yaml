@@ -185,6 +185,7 @@ paths:
       parameters:
         - { name: status, in: query, schema: { $ref: "#/components/schemas/AnimalIntakeStatus" } }
         - { name: mode, in: query, schema: { $ref: "#/components/schemas/AnimalIntakeMode" } }
+        - { name: species, in: query, schema: { enum: [lamb, beef] } }
         - { name: supplier_id, in: query, schema: { $ref: "#/components/schemas/Id" } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - $ref: "#/components/parameters/Offset"
@@ -198,8 +199,10 @@ paths:
       tags: [animal-intake]
       summary: Taslak hayvan giris fisi (HG-YYYY-NNN); id ile idempotent
       description: |
-        live: live_weight_kg zorunlu (0 < x <= 1500), carcass_weight_kg ve carcass_state bos.
-        carcass: carcass_weight_kg (0 < x <= 1000) ve carcass_state zorunlu, live_weight_kg ve slaughter_cost bos.
+        species: lamb veya beef. beef icin carcass_kind (bone_in|boneless, varsayilan bone_in); lamb icin null.
+        manual_lot_no opsiyonel (<=40 karakter); bos birakilirsa teslim/kesimde KZ-YYYY-NNN veya DN-YYYY-NNN uretilir.
+        live: live_weight_kg zorunlu (0 < x <= 3000), carcass_weight_kg ve carcass_state bos.
+        carcass: carcass_weight_kg (0 < x <= 2000) ve carcass_state zorunlu, live_weight_kg ve slaughter_cost bos.
         Tedarikci supplier_type = livestock olmali. total_price ve total_cost sunucuda hesaplanir.
       requestBody:
         required: true
@@ -220,8 +223,8 @@ paths:
       tags: [animal-intake]
       summary: Fis alanlarini duzelt (gonderilmeyen alan degismez, null bosaltir)
       description: |
-        draft: mode disindaki tum alanlar. live + received: sex, age_class, fat_class, transport_cost, slaughter_cost, note.
-        Lotu olusmus fis: yalniz sex, age_class, fat_class, note. cancelled: hicbiri.
+        draft: mode disindaki tum alanlar. live + received: sex, age_class, fat_class, transport_cost, slaughter_cost, manual_lot_no, note.
+        Lotu olusmus fis: yalniz sex, age_class, fat_class, note (manual_lot_no kilitlidir). cancelled: hicbiri.
         Bilinmeyen alan 400, durumda izinli olmayan alan 409.
       requestBody:
         required: true
@@ -236,7 +239,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Id" }]
     post:
       tags: [animal-intake]
-      summary: Taslak fisi teslim al (kesilmiste alis fisi + KZ lotu olusur)
+      summary: Taslak fisi teslim al (kesilmiste alis fisi + lot olusur; KZ/DN veya manuel lot_no)
       requestBody:
         content:
           application/json:
@@ -244,6 +247,7 @@ paths:
               type: object
               properties:
                 warehouse_id: { description: "carcass fiste zorunlu, live fiste verilmez", oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+                lot_no: { description: "Opsiyonel manuel lot no (<=40); verilirse manual_lot_no degerini ezer, bos ise otomatik KZ/DN uretilir", type: [string, "null"], maxLength: 40 }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
         "404": { $ref: "#/components/responses/Error" }
@@ -253,7 +257,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Id" }]
     post:
       tags: [animal-intake]
-      summary: Teslim alinmis canli fisin kesimi (karkas tartimi; alis fisi + KZ lotu olusur)
+      summary: Teslim alinmis canli fisin kesimi (karkas tartimi; alis fisi + lot olusur)
       requestBody:
         required: true
         content:
@@ -267,6 +271,7 @@ paths:
                 slaughtered_at: { $ref: "#/components/schemas/DateTime" }
                 slaughter_cost: { description: "verilirse fisteki degerin yerine gecer", oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
                 warehouse_id: { $ref: "#/components/schemas/Id" }
+                lot_no: { description: "Opsiyonel manuel lot no (<=40); verilirse manual_lot_no degerini ezer, bos ise otomatik KZ/DN uretilir", type: [string, "null"], maxLength: 40 }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AnimalIntake" } } } }
         "404": { $ref: "#/components/responses/Error" }
@@ -467,7 +472,7 @@ paths:
       parameters:
         - { name: item_id, in: query, schema: { $ref: "#/components/schemas/Id" } }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/LotStatus" } }
-        - { name: q, in: query, schema: { type: string }, description: "lot_no, urun kodu veya adinda arar" }
+        - { name: q, in: query, schema: { type: string }, description: "lot_no, urun kodu, urun adi veya root_lot.lot_no icinde arar" }
         - { name: has_mismatch, in: query, schema: { type: boolean }, description: "Alis belgesinde tutar uyusmazligi olanlar" }
         - { name: warehouse_id, in: query, schema: { $ref: "#/components/schemas/Id" }, description: "Yalnizca bu depoda stogu olan lotlar; yanitta balances da doner" }
         - $ref: "#/components/parameters/Limit"
@@ -489,6 +494,23 @@ paths:
       summary: Lot getir (depo bazli bakiyeler dahil)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Lot" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /lots/{id}/detail:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [lots]
+      summary: Lot detay ve hayvan/parca takip gorunumu
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LotDetail" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /lots/by-no/{lot_no}/detail:
+    parameters:
+      - { name: lot_no, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [lots]
+      summary: Lot numarasina gore detay ve hayvan/parca takip gorunumu
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LotDetail" } } } }
         "404": { $ref: "#/components/responses/Error" }
 
   /purchase-receipts:
@@ -918,7 +940,7 @@ paths:
     get:
       tags: [reports]
       summary: Dis uretim Herstellkosten / Selbstkosten ozeti (received/closed)
-      description: "Sorgu parametreleri: from, to (cikti lotu uretim tarihi), product_item_id, producer_supplier_id, status. JSON bicimi docs/faz3-eksikler-gorev-dosyasi.md Bolum 3.3."
+      description: "Sorgu parametreleri: from, to (cikti lotu uretim tarihi), product_item_id, producer_supplier_id, status. summary.total_producer_cost = SUM(service_cost + producer_expense_total). JSON bicimi docs/faz3-eksikler-gorev-dosyasi.md Bolum 3.3."
       responses:
         "200": { description: OK }
         "422": { $ref: "#/components/responses/Error" }
@@ -1240,9 +1262,11 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         mode: { $ref: "#/components/schemas/AnimalIntakeMode" }
-        species: { enum: [lamb] }
+        species: { enum: [lamb, beef] }
+        carcass_kind: { enum: [bone_in, boneless, null], description: "beef icin varsayilan bone_in; lamb icin null zorunlu" }
         supplier_id: { $ref: "#/components/schemas/Id" }
         invoice_no: { type: [string, "null"], maxLength: 60 }
+        manual_lot_no: { type: [string, "null"], maxLength: 40, description: "Faturadaki lot no; bos ise otomatik KZ/DN-YYYY-NNN uretilir" }
         weighed_at: { $ref: "#/components/schemas/DateTime" }
         live_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
         carcass_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
@@ -1292,7 +1316,8 @@ components:
           type: object
           properties:
             mode: { $ref: "#/components/schemas/AnimalIntakeMode" }
-            species: { enum: [lamb] }
+            species: { enum: [lamb, beef] }
+            carcass_kind: { enum: [bone_in, boneless, null] }
             weight_basis: { enum: [carcass_given, live, carcass_measured] }
             live_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
             carcass_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
@@ -1314,12 +1339,12 @@ components:
         dressing_ratio: { oneOf: [{ $ref: "#/components/schemas/AmountRange" }, { type: "null" }] }
         parts:
           type: array
-          description: "Sira: but, kol, sirt, kaburga, gerdan, kiyma, fire"
+          description: "lamb (7 parca): but, kol, sirt, kaburga, gerdan, kiyma, fire. beef (10 parca): bonfile, antrikot, roastbeef, but, dos, kaburga, onkol, boyun, kiymalik, kemik_fire"
           items:
             type: object
             properties:
-              part: { enum: [but, kol, sirt, kaburga, gerdan, kiyma, fire] }
-              region: { enum: [gerdan, kol, sirt, kaburga, but, null] }
+              part: { enum: [but, kol, sirt, kaburga, gerdan, kiyma, fire, bonfile, antrikot, roastbeef, dos, onkol, boyun, kiymalik, kemik_fire] }
+              region: { enum: [gerdan, kol, sirt, kaburga, but, boyun, onkol, antrikot, roastbeef, bonfile, dos, null] }
               item_id: { $ref: "#/components/schemas/Id" }
               item_code: { type: string }
               item_name: { type: string }
@@ -1431,6 +1456,8 @@ components:
         supplier_name: { type: [string, "null"] }
         origin_type: { enum: [purchase, production, cutting, reprocess, return] }
         origin_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        root_lot_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        root_lot_no: { type: [string, "null"] }
         received_or_produced_at: { $ref: "#/components/schemas/Date" }
         expiry_date: { oneOf: [{ $ref: "#/components/schemas/Date" }, { type: "null" }] }
         initial_qty: { $ref: "#/components/schemas/Qty" }
@@ -1443,6 +1470,81 @@ components:
         qty_on_hand: { $ref: "#/components/schemas/Qty", description: "Tum depolardaki toplam (yalniz GET /lots ve /lots/{id})" }
         balances: { type: array, items: { $ref: "#/components/schemas/LotBalance" }, description: "Depo kirilimi (GET /lots/{id} ve warehouse_id filtreli GET /lots)" }
     LotList: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Lot" } } } }
+    LotDetail:
+      type: object
+      properties:
+        lot: { $ref: "#/components/schemas/Lot" }
+        root_lot:
+          type: [object, "null"]
+          properties:
+            id: { $ref: "#/components/schemas/Id" }
+            lot_no: { type: string }
+            item_code: { type: string }
+            item_name: { type: string }
+            received_or_produced_at: { $ref: "#/components/schemas/Date" }
+            supplier_name: { type: [string, "null"] }
+            invoice_no: { type: [string, "null"] }
+        animal_origins:
+          type: array
+          items:
+            type: object
+            properties:
+              intake_id: { $ref: "#/components/schemas/Id" }
+              intake_no: { type: string }
+              species: { enum: [lamb, beef] }
+              carcass_kind: { enum: [bone_in, boneless, null] }
+              mode: { $ref: "#/components/schemas/AnimalIntakeMode" }
+              status: { $ref: "#/components/schemas/AnimalIntakeStatus" }
+              supplier_id: { $ref: "#/components/schemas/Id" }
+              supplier_name: { type: string }
+              invoice_no: { type: [string, "null"] }
+              weighed_at: { $ref: "#/components/schemas/DateTime" }
+              carcass_weight_kg: { oneOf: [{ $ref: "#/components/schemas/Qty" }, { type: "null" }] }
+              carcass_state: { oneOf: [{ $ref: "#/components/schemas/CarcassState" }, { type: "null" }] }
+              total_cost: { $ref: "#/components/schemas/Money" }
+              sex: { type: [string, "null"] }
+              age_class: { type: [string, "null"] }
+              fat_class: { type: [string, "null"] }
+              lot_id: { $ref: "#/components/schemas/Id" }
+              lot_no: { type: string }
+        sibling_lots:
+          type: array
+          items:
+            type: object
+            properties:
+              lot_id: { $ref: "#/components/schemas/Id" }
+              lot_no: { type: string }
+              item_code: { type: string }
+              item_name: { type: string }
+              qty_on_hand: { $ref: "#/components/schemas/Qty" }
+              initial_qty: { $ref: "#/components/schemas/Qty" }
+              uom: { $ref: "#/components/schemas/Uom" }
+              unit_cost: { $ref: "#/components/schemas/Amount" }
+              status: { $ref: "#/components/schemas/LotStatus" }
+        cutting_orders:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: "#/components/schemas/Id" }
+              order_no: { type: string }
+              recipe_name: { type: string }
+              role: { enum: [produced_by, consumed_in] }
+              cut_at: { $ref: "#/components/schemas/DateTime" }
+              status: { type: string }
+        production_orders:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: "#/components/schemas/Id" }
+              order_no: { type: string }
+              product_name: { type: string }
+              role: { enum: [produced_by, consumed_in] }
+              status: { type: string }
+        trace_backward: { type: [object, "null"] }
+        trace_forward: { type: [object, "null"] }
+        movements: { type: array, items: { $ref: "#/components/schemas/StockMovement" } }
     PurchaseLotRequest:
       type: object
       required: [lot_no, item_id, supplier_id, warehouse_id, received_at, qty, unit_price]

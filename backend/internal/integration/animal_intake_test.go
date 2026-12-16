@@ -28,7 +28,7 @@ func newEnvIntakeML(t *testing.T) (*env, func() *mlclient.IntakePredictionInput)
 	var mu sync.Mutex
 	var last *mlclient.IntakePredictionInput
 
-	baseRatio := map[string]decimal.Decimal{
+	lambBaseRatio := map[string]decimal.Decimal{
 		"but":     decimal.RequireFromString("0.31"),
 		"kol":     decimal.RequireFromString("0.17"),
 		"sirt":    decimal.RequireFromString("0.105"),
@@ -36,6 +36,30 @@ func newEnvIntakeML(t *testing.T) (*env, func() *mlclient.IntakePredictionInput)
 		"gerdan":  decimal.RequireFromString("0.085"),
 		"kiyma":   decimal.RequireFromString("0.10"),
 		"fire":    decimal.RequireFromString("0.11"),
+	}
+	beefBoneInRatio := map[string]decimal.Decimal{
+		"bonfile":    decimal.RequireFromString("0.0417"),
+		"antrikot":   decimal.RequireFromString("0.0833"),
+		"roastbeef":  decimal.RequireFromString("0.0833"),
+		"but":        decimal.RequireFromString("0.1250"),
+		"dos":        decimal.RequireFromString("0.1250"),
+		"kaburga":    decimal.RequireFromString("0.0833"),
+		"onkol":      decimal.RequireFromString("0.0833"),
+		"boyun":      decimal.RequireFromString("0.1250"),
+		"kiymalik":   decimal.RequireFromString("0.0833"),
+		"kemik_fire": decimal.RequireFromString("0.1667"),
+	}
+	beefBonelessRatio := map[string]decimal.Decimal{
+		"bonfile":    decimal.RequireFromString("0.0500"),
+		"antrikot":   decimal.RequireFromString("0.1000"),
+		"roastbeef":  decimal.RequireFromString("0.1000"),
+		"but":        decimal.RequireFromString("0.1500"),
+		"dos":        decimal.RequireFromString("0.1500"),
+		"kaburga":    decimal.RequireFromString("0.1000"),
+		"onkol":      decimal.RequireFromString("0.1000"),
+		"boyun":      decimal.RequireFromString("0.1500"),
+		"kiymalik":   decimal.RequireFromString("0.1000"),
+		"kemik_fire": decimal.RequireFromString("0.0000"),
 	}
 	f094 := decimal.RequireFromString("0.94")
 	f106 := decimal.RequireFromString("1.06")
@@ -89,11 +113,20 @@ func newEnvIntakeML(t *testing.T) (*env, func() *mlclient.IntakePredictionInput)
 				}
 			}
 
-			partsMid := make([]decimal.Decimal, len(domain.IntakeParts))
-			partsLow := make([]decimal.Decimal, len(domain.IntakeParts))
-			partsHigh := make([]decimal.Decimal, len(domain.IntakeParts))
+			partKeys := domain.IntakePartsFor(in.Species)
+			baseRatio := lambBaseRatio
+			if in.Species == domain.SpeciesBeef {
+				if in.CarcassKind != nil && *in.CarcassKind == domain.CarcassKindBoneless {
+					baseRatio = beefBonelessRatio
+				} else {
+					baseRatio = beefBoneInRatio
+				}
+			}
+			partsMid := make([]decimal.Decimal, len(partKeys))
+			partsLow := make([]decimal.Decimal, len(partKeys))
+			partsHigh := make([]decimal.Decimal, len(partKeys))
 			sumMid := decimal.Zero
-			for i, key := range domain.IntakeParts {
+			for i, key := range partKeys {
 				ratio := baseRatio[key]
 				mid := domain.Round3(ratio.Mul(cMid))
 				var low, high decimal.Decimal
@@ -109,8 +142,8 @@ func newEnvIntakeML(t *testing.T) (*env, func() *mlclient.IntakePredictionInput)
 			}
 			partsMid[0] = partsMid[0].Add(cMid.Sub(sumMid))
 
-			parts := make([]mlclient.IntakePartRange, len(domain.IntakeParts))
-			for i, key := range domain.IntakeParts {
+			parts := make([]mlclient.IntakePartRange, len(partKeys))
+			for i, key := range partKeys {
 				parts[i] = mlclient.IntakePartRange{
 					Part: key,
 					IntakeRange: mlclient.IntakeRange{
@@ -206,6 +239,7 @@ func (e *env) intakeFixture() intakeFixture {
 		}
 		if !d.isWaste {
 			body["default_sale_price"] = d.price
+			body["material_category"] = "meat"
 		}
 		it := e.must(e.do("POST", "/api/v1/items", body), 201)
 		partIDs[d.cutType] = it.str("id")
@@ -218,6 +252,76 @@ func (e *env) intakeFixture() intakeFixture {
 		"code": "REC-LAMB-INTAKE", "name": "Kuzu Parçalama", "animal_type": "lamb", "lines": lines,
 	}), 201)
 	return intakeFixture{fixture: f, recipeID: recipe.str("id"), partItemIDs: partIDs}
+}
+
+type beefFixture struct {
+	boneInRecipeID   string
+	bonelessRecipeID string
+	boneInItemID     string
+	bonelessItemID   string
+	partItemIDs      map[string]string
+}
+
+func (e *env) beefIntakeFixture() beefFixture {
+	e.t.Helper()
+	boneIn := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "TOSUN-KEMIKLI", "name": "Tüm Tosun (Kemikli)", "item_type": "raw", "base_uom": "kg",
+	}), 201).str("id")
+	boneless := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "TOSUN-KEMIKSIZ", "name": "Tüm Tosun (Kemiksiz)", "item_type": "raw", "base_uom": "kg",
+	}), 201).str("id")
+
+	defs := []struct {
+		key, code, name, price, boneInRatio, bonelessRatio string
+		isWaste                                            bool
+	}{
+		{"bonfile", "DANA-BONFILE", "Dana Bonfile", "18.0000", "0.0417", "0.0500", false},
+		{"antrikot", "DANA-ANTRIKOT", "Dana Antrikot", "11.0000", "0.0833", "0.1000", false},
+		{"roastbeef", "DANA-ROASTBEEF", "Dana Roastbeef", "11.0000", "0.0833", "0.1000", false},
+		{"but", "DANA-BUT", "Dana But", "9.0000", "0.1250", "0.1500", false},
+		{"dos", "DANA-DOS", "Dana Döş", "8.0000", "0.1250", "0.1500", false},
+		{"kaburga", "DANA-KABURGA", "Dana Kaburga", "6.0000", "0.0833", "0.1000", false},
+		{"onkol", "DANA-ONKOL", "Dana Ön Kol", "7.0000", "0.0833", "0.1000", false},
+		{"boyun", "DANA-BOYUN", "Dana Boyun", "7.0000", "0.1250", "0.1500", false},
+		{"kiymalik", "DANA-KIYMALIK", "Dana Kıymalık", "5.0000", "0.0833", "0.1000", false},
+		{"kemik_fire", "DANA-KEMIK-FIRE", "Dana Kemik / Fire", "0.0000", "0.1667", "0.0000", true},
+	}
+	partIDs := make(map[string]string, len(defs))
+	boneInLines := make([]map[string]any, 0, len(defs))
+	bonelessLines := make([]map[string]any, 0, len(defs)-1)
+	for _, d := range defs {
+		itemType := "cut_part"
+		body := map[string]any{"code": d.code, "name": d.name, "base_uom": "kg"}
+		if d.isWaste {
+			itemType = "waste"
+		} else {
+			body["material_category"] = "meat"
+			body["default_sale_price"] = d.price
+		}
+		body["item_type"] = itemType
+		id := e.must(e.do("POST", "/api/v1/items", body), 201).str("id")
+		partIDs[d.key] = id
+		boneInLines = append(boneInLines, map[string]any{
+			"part_item_id": id, "expected_ratio": d.boneInRatio, "reference_sale_price": d.price,
+			"is_waste": d.isWaste, "is_by_product": false,
+		})
+		if !d.isWaste {
+			bonelessLines = append(bonelessLines, map[string]any{
+				"part_item_id": id, "expected_ratio": d.bonelessRatio, "reference_sale_price": d.price,
+				"is_waste": false, "is_by_product": false,
+			})
+		}
+	}
+	rBoneIn := e.must(e.do("POST", "/api/v1/cutting-recipes", map[string]any{
+		"code": "REC-TOSUN-KEMIKLI", "name": "Tüm tosun parçalama (kemikli)", "animal_type": "beef_bone_in", "lines": boneInLines,
+	}), 201).str("id")
+	rBoneless := e.must(e.do("POST", "/api/v1/cutting-recipes", map[string]any{
+		"code": "REC-TOSUN-KEMIKSIZ", "name": "Tüm tosun parçalama (kemiksiz)", "animal_type": "beef_boneless", "lines": bonelessLines,
+	}), 201).str("id")
+	return beefFixture{
+		boneInRecipeID: rBoneIn, bonelessRecipeID: rBoneless,
+		boneInItemID: boneIn, bonelessItemID: boneless, partItemIDs: partIDs,
+	}
 }
 
 // 1) Kesilmis fis: olustur -> forecast (7 parca, 287.50, effective 11.5000, ciro 300.58/319.75/338.95)
@@ -579,5 +683,139 @@ func TestAnimalIntakeMLDisabled(t *testing.T) {
 	received := e.must(e.do("POST", "/api/v1/animal-intakes/"+id+"/receive", map[string]any{"warehouse_id": fx.warehouse}), 200)
 	if received.str("status") != "received" || received.str("lot_id") == "" {
 		t.Fatalf("ML kapaliyken receive calismali: %s", received.Raw)
+	}
+}
+
+// 8) Dana (bone_in 1200 kg + boneless 1000 kg), manuel lot, otomatik DN-<yil>-001, 409 cakisma,
+// canli kesim lot_no ezme, species filtresi ve lamb carcass_kind dogrulamasi.
+func TestAnimalIntakeBeefBoneInBonelessAndManualLot(t *testing.T) {
+	e, lastReq := newEnvIntakeML(t)
+	fx := e.intakeFixture()
+	bf := e.beefIntakeFixture()
+	yearPrefix := fmt.Sprintf("-%d-", time.Now().UTC().Year())
+
+	// lamb icin carcass_kind 422
+	if bad := e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "lamb", "carcass_kind": "bone_in", "supplier_id": fx.supplier,
+		"weighed_at": "2026-12-16T08:00:00Z", "carcass_weight_kg": "25.000", "carcass_state": "cold",
+		"price_basis": "per_kg", "unit_price": "11.5000",
+	}); bad.Status != 422 {
+		t.Fatalf("lamb icin carcass_kind 422 olmali: %d %s", bad.Status, bad.Raw)
+	}
+
+	// Dana kemikli: carcass_kind bos -> varsayilan bone_in, manuel lot FAT-DANA-2026-01
+	beef1 := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "beef", "supplier_id": fx.supplier, "invoice_no": "INV-DANA-01",
+		"manual_lot_no": "FAT-DANA-2026-01", "weighed_at": "2026-12-16T09:00:00Z",
+		"carcass_weight_kg": "1200.000", "carcass_state": "cold", "price_basis": "per_kg", "unit_price": "7.1500",
+	}), 201)
+	if beef1.str("carcass_kind") != "bone_in" || beef1.str("manual_lot_no") != "FAT-DANA-2026-01" || beef1.str("total_cost") != "8580.00" {
+		t.Fatalf("dana bone_in olusturma beklenmeyen: %s", beef1.Raw)
+	}
+	fc1 := e.must(e.do("GET", "/api/v1/animal-intakes/"+beef1.str("id")+"/forecast", nil), 200)
+	if fc1.str("inputs", "carcass_kind") != "bone_in" {
+		t.Fatalf("forecast carcass_kind bone_in olmali: %s", fc1.Raw)
+	}
+	parts1 := fc1.JSON["parts"].([]any)
+	if len(parts1) != 10 {
+		t.Fatalf("dana forecast 10 parca olmali: %d", len(parts1))
+	}
+	for i, want := range domain.BeefIntakeParts {
+		pm := parts1[i].(map[string]any)
+		if pm["part"] != want {
+			t.Fatalf("dana parca sirasi [%d] = %v, beklenen %s", i, pm["part"], want)
+		}
+		if (want == "kiymalik" || want == "kemik_fire") && pm["region"] != nil {
+			t.Fatalf("%s region nil olmali: %v", want, pm["region"])
+		}
+		if want != "kiymalik" && want != "kemik_fire" && pm["region"] != want {
+			t.Fatalf("%s region eslesmedi: %v", want, pm["region"])
+		}
+	}
+	if waste := parts1[9].(map[string]any); waste["allocated_cost"] != "0.00" || waste["cost_per_kg"] != "0.0000" {
+		t.Fatalf("kemik_fire maliyet almamali: %v", waste)
+	}
+	if req := lastReq(); req == nil || req.CarcassKind == nil || *req.CarcassKind != "bone_in" {
+		t.Fatalf("ML isteginde carcass_kind=bone_in gitmeli: %+v", req)
+	}
+
+	rec1 := e.must(e.do("POST", "/api/v1/animal-intakes/"+beef1.str("id")+"/receive", map[string]any{"warehouse_id": fx.warehouse}), 200)
+	if rec1.str("lot_no") != "FAT-DANA-2026-01" {
+		t.Fatalf("manuel lot no kullanilmali: %s", rec1.Raw)
+	}
+	lot1 := e.must(e.do("GET", "/api/v1/lots/"+rec1.str("lot_id"), nil), 200)
+	if lot1.str("item_code") != "TOSUN-KEMIKLI" || lot1.str("root_lot_id") != lot1.str("id") || lot1.str("root_lot_no") != "FAT-DANA-2026-01" {
+		t.Fatalf("dana bone_in lot alanlari beklenmeyen: %s", lot1.Raw)
+	}
+	if bad := e.do("PATCH", "/api/v1/animal-intakes/"+beef1.str("id"), map[string]any{"manual_lot_no": "DEGISTIR"}); bad.Status != 409 {
+		t.Fatalf("lot olustuktan sonra manual_lot_no PATCH 409 olmali: %d %s", bad.Status, bad.Raw)
+	}
+	co1 := e.must(e.do("POST", "/api/v1/animal-intakes/"+beef1.str("id")+"/cutting-order", map[string]any{}), 201)
+	if co1.str("recipe_id") != bf.boneInRecipeID {
+		t.Fatalf("bone_in cutting-order REC-TOSUN-KEMIKLI kullanmali: %s", co1.Raw)
+	}
+
+	// Dana kemiksiz: 1000 kg, lot bos -> otomatik DN-<yil>-001
+	beef2 := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "beef", "carcass_kind": "boneless", "supplier_id": fx.supplier,
+		"weighed_at": "2026-12-16T10:00:00Z", "carcass_weight_kg": "1000.000", "carcass_state": "cold",
+		"price_basis": "per_kg", "unit_price": "8.5000",
+	}), 201)
+	fc2 := e.must(e.do("GET", "/api/v1/animal-intakes/"+beef2.str("id")+"/forecast", nil), 200)
+	if waste := fc2.JSON["parts"].([]any)[9].(map[string]any); waste["kg_mid"] != "0.000" {
+		t.Fatalf("boneless kemik_fire 0.000 olmali: %v", waste)
+	}
+	rec2 := e.must(e.do("POST", "/api/v1/animal-intakes/"+beef2.str("id")+"/receive", map[string]any{"warehouse_id": fx.warehouse}), 200)
+	wantAuto := "DN" + yearPrefix + "001"
+	if rec2.str("lot_no") != wantAuto {
+		t.Fatalf("otomatik dana lot %s olmali: %s", wantAuto, rec2.Raw)
+	}
+	lot2 := e.must(e.do("GET", "/api/v1/lots/"+rec2.str("lot_id"), nil), 200)
+	if lot2.str("item_code") != "TOSUN-KEMIKSIZ" {
+		t.Fatalf("boneless urun TOSUN-KEMIKSIZ olmali: %s", lot2.Raw)
+	}
+	co2 := e.must(e.do("POST", "/api/v1/animal-intakes/"+beef2.str("id")+"/cutting-order", map[string]any{}), 201)
+	if co2.str("recipe_id") != bf.bonelessRecipeID {
+		t.Fatalf("boneless cutting-order REC-TOSUN-KEMIKSIZ kullanmali: %s", co2.Raw)
+	}
+
+	// Cakisan manuel lot 409 (hem manual_lot_no hem receive lot_no override ile)
+	dup := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "beef", "carcass_kind": "bone_in", "supplier_id": fx.supplier,
+		"manual_lot_no": "FAT-DANA-2026-01", "weighed_at": "2026-12-16T11:00:00Z",
+		"carcass_weight_kg": "500.000", "carcass_state": "cold", "price_basis": "per_kg", "unit_price": "7.0000",
+	}), 201)
+	if r := e.do("POST", "/api/v1/animal-intakes/"+dup.str("id")+"/receive", map[string]any{"warehouse_id": fx.warehouse}); r.Status != 409 {
+		t.Fatalf("cakisan manual_lot_no 409 olmali: %d %s", r.Status, r.Raw)
+	}
+	if r := e.do("POST", "/api/v1/animal-intakes/"+dup.str("id")+"/receive", map[string]any{
+		"warehouse_id": fx.warehouse, "lot_no": "FAT-DANA-2026-01",
+	}); r.Status != 409 {
+		t.Fatalf("cakisan receive lot_no 409 olmali: %d %s", r.Status, r.Raw)
+	}
+
+	// Canli dana: draft + received asamasinda manual_lot_no duzenlenebilir, slaughter lot_no ile ezilir.
+	liveBeef := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "live", "species": "beef", "carcass_kind": "bone_in", "supplier_id": fx.supplier,
+		"weighed_at": "2026-12-16T07:00:00Z", "live_weight_kg": "600.000", "price_basis": "per_kg", "unit_price": "4.0000",
+	}), 201)
+	e.must(e.do("POST", "/api/v1/animal-intakes/"+liveBeef.str("id")+"/receive", map[string]any{}), 200)
+	e.must(e.do("PATCH", "/api/v1/animal-intakes/"+liveBeef.str("id"), map[string]any{"manual_lot_no": "TASLAK-LOT"}), 200)
+	sl := e.must(e.do("POST", "/api/v1/animal-intakes/"+liveBeef.str("id")+"/slaughter", map[string]any{
+		"carcass_weight_kg": "320.000", "carcass_state": "cold", "slaughtered_at": "2026-12-16T12:00:00Z",
+		"warehouse_id": fx.warehouse, "lot_no": "KESIM-DANA-01",
+	}), 200)
+	if sl.str("lot_no") != "KESIM-DANA-01" || sl.str("manual_lot_no") != "KESIM-DANA-01" {
+		t.Fatalf("slaughter lot_no ezilmeli: %s", sl.Raw)
+	}
+
+	// species filtresi
+	beefList := e.must(e.do("GET", "/api/v1/animal-intakes?species=beef", nil), 200)
+	if len(beefList.JSON["items"].([]any)) != 4 {
+		t.Fatalf("4 dana fisi beklenirdi: %s", beefList.Raw)
+	}
+	lambList := e.must(e.do("GET", "/api/v1/animal-intakes?species=lamb", nil), 200)
+	if len(lambList.JSON["items"].([]any)) != 0 {
+		t.Fatalf("0 koyun fisi beklenirdi: %s", lambList.Raw)
 	}
 }
