@@ -16,20 +16,28 @@ import (
 //     yoksa MISMATCH_RESOLUTION_MISSING ve closable=false (gecici olarak hesaplanan uzerinden gosterilir)
 //   - fire maliyet tasimaz; yan urun kendi satis degeri kadar tasir, kalan havuz ana parcalara dagitilir
 //   - quantity: kg oraninda, value: kg x referans fiyat oraninda; toplam her zaman kaynaga esit (Distribute)
+//   - manual: kg x manual_unit_cost; dagitilan toplam kaynaga esit degilse ALLOCATION_TOTAL_MISMATCH ve closable=false
 
 const (
 	WarnWeightImbalance           = "WEIGHT_IMBALANCE"
 	WarnPurchaseTotalMismatch     = "PURCHASE_TOTAL_MISMATCH"
 	WarnMismatchResolutionMissing = "MISMATCH_RESOLUTION_MISSING"
+	WarnAllocationTotalMismatch   = "ALLOCATION_TOTAL_MISMATCH"
 
 	MethodQuantity = "quantity"
 	MethodValue    = "value"
+	MethodManual   = "manual"
 	BasisComputed  = "computed"
 	BasisDeclared  = "declared"
 )
 
-// WeightToleranceKg: bu degere kadar (dahil) agirlik farki kabul edilir.
+// WeightToleranceKg: bu degere kadar (dahil) agirlik farki kabul edilir. CuttingInput.ToleranceKg
+// verilmezse kullanilir (calisan sistemde deger app_setting'den gelir).
 var WeightToleranceKg = decimal.RequireFromString("0.05")
+
+func ValidAllocationMethod(m string) bool {
+	return m == MethodQuantity || m == MethodValue || m == MethodManual
+}
 
 type Part struct {
 	Name           string
@@ -37,6 +45,7 @@ type Part struct {
 	ReferencePrice decimal.Decimal // EUR/kg
 	IsWaste        bool
 	IsByProduct    bool
+	ManualUnitCost *decimal.Decimal // EUR/kg, yalniz manual yonteminde; nil => 0
 }
 
 func (p Part) role() string {
@@ -52,7 +61,8 @@ func (p Part) role() string {
 type CuttingInput struct {
 	InputWeightKg  decimal.Decimal
 	Parts          []Part
-	Method         string           // quantity|value
+	Method         string           // quantity|value|manual
+	ToleranceKg    *decimal.Decimal // nil => WeightToleranceKg
 	UnitCostPerKg  *decimal.Decimal // hesaplanan toplam icin
 	DeclaredTotal  *decimal.Decimal // belgede beyan edilen toplam
 	CostBasis      *string          // computed|declared; uyusmazlikta zorunlu
@@ -99,10 +109,24 @@ type CuttingResult struct {
 	TotalAllocated    string              `json:"total_allocated"`
 	AlternativeBasis  *AlternativeBasis   `json:"alternative_basis"`
 	Warnings          []string            `json:"warnings"`
+
+	// Parti karliligi ve verim
+	TotalSaleValue            string  `json:"total_sale_value"`
+	GrossProfit               string  `json:"gross_profit"`
+	MarkupPct                 *string `json:"markup_pct"`
+	MarginPct                 *string `json:"margin_pct"`
+	YieldPct                  string  `json:"yield_pct"`
+	FireKg                    string  `json:"fire_kg"`
+	FirePct                   string  `json:"fire_pct"`
+	EffectiveSellableUnitCost *string `json:"effective_sellable_unit_cost"`
+	AllocationDiff            *string `json:"allocation_diff"` // yalniz manual
 }
 
 // distributeCosts: (parca maliyetleri, ana parca havuzu, yan urun degeri toplami)
 func distributeCosts(total decimal.Decimal, parts []Part, method string) ([]decimal.Decimal, decimal.Decimal, decimal.Decimal, error) {
+	if method == MethodManual {
+		return manualCosts(total, parts)
+	}
 	byProduct := map[int]decimal.Decimal{}
 	byProductTotal := decimal.Zero
 	var mainIdx []int
@@ -146,6 +170,64 @@ func distributeCosts(total decimal.Decimal, parts []Part, method string) ([]deci
 		costs[i] = v
 	}
 	return costs, pool, byProductTotal, nil
+}
+
+// manualCosts: her ana ve yan urun parcasi kg x manual_unit_cost kadar tasir; toplamin kaynaga
+// esit olmasi burada saglanmaz, cagiran allocation_diff ile denetler.
+func manualCosts(total decimal.Decimal, parts []Part) ([]decimal.Decimal, decimal.Decimal, decimal.Decimal, error) {
+	costs := make([]decimal.Decimal, len(parts))
+	byProductTotal := decimal.Zero
+	hasMain := false
+	for i, p := range parts {
+		costs[i] = decimal.Zero.Round(2)
+		if p.role() == "waste" {
+			continue
+		}
+		if p.ManualUnitCost != nil {
+			costs[i] = LineTotal(p.Kg, *p.ManualUnitCost)
+		}
+		if p.role() == "by_product" {
+			byProductTotal = byProductTotal.Add(costs[i])
+		} else {
+			hasMain = true
+		}
+	}
+	if !hasMain {
+		return nil, decimal.Zero, decimal.Zero, Invalid("en az bir ana parca gerekli")
+	}
+	return costs, total.Sub(byProductTotal), byProductTotal, nil
+}
+
+// setMetrics parti karliligi ve verim alanlarini doldurur; dagitim yonteminden bagimsizdir.
+func (r *CuttingResult) setMetrics(inputKg, totalCost decimal.Decimal, parts []Part, sellable decimal.Decimal) {
+	hundred := decimal.NewFromInt(100)
+	saleValue, fire := decimal.Zero, decimal.Zero
+	for _, p := range parts {
+		if p.IsWaste {
+			fire = fire.Add(p.Kg)
+		} else {
+			saleValue = saleValue.Add(LineTotal(p.Kg, p.ReferencePrice))
+		}
+	}
+	profit := Round2(saleValue.Sub(totalCost))
+	fire = Round3(fire)
+	r.TotalSaleValue = fix(saleValue, 2)
+	r.GrossProfit = fix(profit, 2)
+	if totalCost.IsPositive() {
+		s := fix(profit.Mul(hundred).DivRound(totalCost, 2), 2)
+		r.MarkupPct = &s
+	}
+	if saleValue.IsPositive() {
+		s := fix(profit.Mul(hundred).DivRound(saleValue, 2), 2)
+		r.MarginPct = &s
+	}
+	r.YieldPct = fix(sellable.Mul(hundred).DivRound(inputKg, 2), 2)
+	r.FireKg = fix(fire, 3)
+	r.FirePct = fix(fire.Mul(hundred).DivRound(inputKg, 2), 2)
+	if sellable.IsPositive() {
+		s := fix(totalCost.DivRound(sellable, 4), 4)
+		r.EffectiveSellableUnitCost = &s
+	}
 }
 
 func sum(ds []decimal.Decimal) decimal.Decimal {
@@ -226,7 +308,7 @@ func ResolveCostBasis(unitCostPerKg, declaredTotal *decimal.Decimal, inputWeight
 
 func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 	var zero CuttingResult
-	if in.Method != MethodQuantity && in.Method != MethodValue {
+	if !ValidAllocationMethod(in.Method) {
 		return zero, Invalid("gecersiz yontem: %s", in.Method)
 	}
 	if !in.InputWeightKg.IsPositive() {
@@ -239,7 +321,7 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		if p.IsWaste && p.IsByProduct {
 			return zero, Invalid("parca hem fire hem yan urun olamaz: %s", p.Name)
 		}
-		if p.Kg.IsNegative() || p.ReferencePrice.IsNegative() {
+		if p.Kg.IsNegative() || p.ReferencePrice.IsNegative() || (p.ManualUnitCost != nil && p.ManualUnitCost.IsNegative()) {
 			return zero, Invalid("negatif deger: %s", p.Name)
 		}
 	}
@@ -261,7 +343,11 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		}
 	}
 	balanceDiff := in.InputWeightKg.Sub(partsWeight)
-	balanced := balanceDiff.Abs().LessThanOrEqual(WeightToleranceKg)
+	tolerance := WeightToleranceKg
+	if in.ToleranceKg != nil {
+		tolerance = *in.ToleranceKg
+	}
+	balanced := balanceDiff.Abs().LessThanOrEqual(tolerance)
 	if !balanced {
 		warnings = append(warnings, WarnWeightImbalance)
 	}
@@ -271,7 +357,16 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		return zero, err
 	}
 	totalAllocated := sum(costs)
-	if !totalAllocated.Equal(totalCost) { // Distribute bunu garanti eder; savunma amacli
+	var allocationDiff *string
+	allocated := true
+	if in.Method == MethodManual {
+		diff := totalCost.Sub(totalAllocated)
+		allocationDiff = fixP(diff, 2)
+		if !diff.IsZero() {
+			allocated = false
+			warnings = append(warnings, WarnAllocationTotalMismatch)
+		}
+	} else if !totalAllocated.Equal(totalCost) { // Distribute bunu garanti eder; savunma amacli
 		return zero, Invalid("dagitim toplami maliyete esit olmali: %s != %s", totalAllocated, totalCost)
 	}
 
@@ -322,7 +417,7 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		TotalInputCost:   fix(totalCost, 2),
 		PartsWeightKg:    fix(partsWeight, 3),
 		BalanceDiffKg:    fix(balanceDiff, 3),
-		Closable:         balanced && !unresolved,
+		Closable:         balanced && !unresolved && allocated,
 		SellableKg:       fix(sellable, 3),
 		ByProductValue:   fix(byProductTotal, 2),
 		AllocationPool:   fix(pool, 2),
@@ -330,7 +425,9 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		TotalAllocated:   fix(totalAllocated, 2),
 		AlternativeBasis: alt,
 		Warnings:         warnings,
+		AllocationDiff:   allocationDiff,
 	}
+	res.setMetrics(in.InputWeightKg, totalCost, in.Parts, sellable)
 	if computed != nil {
 		res.ComputedTotalCost = fixP(*computed, 2)
 	}

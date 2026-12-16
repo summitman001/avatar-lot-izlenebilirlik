@@ -200,7 +200,10 @@ def frac_distribute(total: Fraction, weights: list[Fraction]) -> list[Fraction]:
     return r
 
 
-@pytest.mark.parametrize("case", cli.cutting_cases(), ids=lambda c: c["case_id"])
+# manual (kalkulasyon) oransal dagitim degildir; kendi testleri test_cutting_faz3.py'dedir
+@pytest.mark.parametrize(
+    "case", [c for c in cli.cutting_cases() if c["input"]["method"] != "manual"], ids=lambda c: c["case_id"]
+)
 def test_fraction_capraz_kontrol(case):
     inp = case["input"]
     parts = inp["parts"]
