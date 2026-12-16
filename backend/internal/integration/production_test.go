@@ -61,6 +61,15 @@ type productionGoldenInput struct {
 	ServiceUnitPrice string                `json:"service_unit_price"`
 	InvoicedQty      *string               `json:"invoiced_qty"`
 	SalePrice        *string               `json:"sale_price"`
+	ActualOutputKg   *string               `json:"actual_output_weight_kg"`
+	ProducerExpenses []goldenExpense       `json:"producer_expenses"`
+	OverheadExpenses []goldenExpense       `json:"overhead_expenses"`
+}
+
+type goldenExpense struct {
+	Category    string `json:"category"`
+	Description string `json:"description"`
+	Amount      string `json:"amount"`
 }
 
 func loadProductionGolden(t *testing.T) []productionGoldenCase {
@@ -718,4 +727,161 @@ func TestProductionOrderNumberingIsAtomicUnderConcurrency(t *testing.T) {
 	if got := count(t, `SELECT COUNT(DISTINCT order_no) FROM production_order WHERE order_no LIKE 'URT-%'`); got != n {
 		t.Fatalf("DB'de %d benzersiz order_no beklenirdi, %d bulundu", n, got)
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Faz III: kalemli giderler, Herstellkosten / Selbstkosten (PDF-PROD-001)
+// ---------------------------------------------------------------------------
+
+func goldenCase(t *testing.T, id string) productionGoldenCase {
+	t.Helper()
+	for _, c := range loadProductionGolden(t) {
+		if c.CaseID == id {
+			return c
+		}
+	}
+	t.Fatalf("golden %s yok", id)
+	return productionGoldenCase{}
+}
+
+// pdfProduction PDF-PROD-001'i gercek API ile kurar ve teslim alir: kuzu kiymalik bir cut_part (meat)
+// ve dana eti raw (meat) lotu, golden'daki kalemli giderler ve tartilan cikti agirligi.
+func (e *env) pdfProduction(c productionGoldenCase) (orderID, mainWh string) {
+	e.t.Helper()
+	kiyma := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "KUZU-KIYMA", "name": "Kuzu kiymalik", "item_type": "cut_part", "base_uom": "kg", "material_category": "meat"}), 201).str("id")
+	dana := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "ET-DANA", "name": "Dana eti", "item_type": "raw", "base_uom": "kg", "material_category": "meat"}), 201).str("id")
+	product := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "SUCUK-NARIN-1KG", "name": "Narin Sucuk 1 kg", "item_type": "finished", "base_uom": "adet",
+		"unit_weight_kg": *c.Input.UnitWeightKg}), 201).str("id")
+	supplier := e.must(e.do("POST", "/api/v1/suppliers", map[string]any{
+		"code": "SUP-PDF", "name": "Kuzu Tedarikci", "supplier_type": "material"}), 201).str("id")
+	producer := e.must(e.do("POST", "/api/v1/suppliers", map[string]any{
+		"code": "SUP-PDF-PRD", "name": "Sucuk Ureticisi", "supplier_type": "external_producer"}), 201).str("id")
+	mainWh = e.must(e.do("POST", "/api/v1/warehouses", map[string]any{
+		"code": "WH-PDF", "name": "Ana Depo", "warehouse_type": "internal"}), 201).str("id")
+	extWh := e.must(e.do("POST", "/api/v1/warehouses", map[string]any{
+		"code": "WH-PDF-EXT", "name": "Uretici Deposu", "warehouse_type": "external_producer"}), 201).str("id")
+
+	var lines []map[string]any
+	for i, l := range c.Input.Lots {
+		item := kiyma
+		if i > 0 {
+			item = dana
+		}
+		lot := e.must(e.do("POST", "/api/v1/lots", map[string]any{
+			"lot_no": goldenLotNo(c.CaseID, i), "item_id": item, "supplier_id": supplier, "warehouse_id": mainWh,
+			"received_at": "2026-03-02", "qty": l.Quantity, "unit_price": l.UnitCost,
+		}), 201)
+		lines = append(lines, map[string]any{"lot_id": lot.str("id"), "qty": l.Quantity})
+	}
+	orderID = e.must(e.do("POST", "/api/v1/production-orders", map[string]any{
+		"product_item_id": product, "producer_supplier_id": producer, "external_warehouse_id": extWh,
+		"planned_qty": c.Input.DeliveredQty, "service_unit_price": c.Input.ServiceUnitPrice,
+	}), 201).str("id")
+	for group, list := range map[string][]goldenExpense{"producer": c.Input.ProducerExpenses, "overhead": c.Input.OverheadExpenses} {
+		for _, x := range list {
+			e.must(e.do("POST", "/api/v1/production-orders/"+orderID+"/expenses", map[string]any{
+				"expense_group": group, "category": x.Category, "description": x.Description, "amount": x.Amount}), 201)
+		}
+	}
+	e.must(e.do("POST", "/api/v1/production-orders/"+orderID+"/send-materials", map[string]any{"lines": lines}), 200)
+	e.must(e.do("POST", "/api/v1/production-orders/"+orderID+"/receive", map[string]any{
+		"received_qty": c.Input.DeliveredQty, "actual_output_weight_kg": *c.Input.ActualOutputKg,
+		"output_lot_no": "SUC-PDF-0001"}), 200)
+	return orderID, mainWh
+}
+
+func TestProductionPDFExpensesAndFullCost(t *testing.T) {
+	e := newEnv(t)
+	c := goldenCase(t, "PDF-PROD-001")
+	orderID, _ := e.pdfProduction(c)
+	base := "/api/v1/production-orders/" + orderID
+
+	g := e.must(e.do("GET", base+"/cost-report", nil), 200).JSON
+	for _, k := range []string{"material_cost", "total_cost", "ekp_unit", "output_kg", "input_kg_total", "yield_input_pct",
+		"producer_expense_total", "herstellkosten_total", "herstellkosten_unit", "herstellkosten_display",
+		"overhead_total", "overhead_unit", "overhead_display", "selbstkosten_total", "selbstkosten_unit",
+		"selbstkosten_display", "actual_output_weight_kg", "drying_loss_kg"} {
+		eqPtrStr(t, k, rawStr(t, c.Expected, k), g[k])
+	}
+	if n := len(g["producer_expense_lines"].([]any)); n != 5 {
+		t.Fatalf("5 uretici gider satiri beklenirdi: %d", n)
+	}
+	if n := len(g["overhead_lines"].([]any)); n != 8 {
+		t.Fatalf("8 genel gider satiri beklenirdi: %d", n)
+	}
+
+	o := e.must(e.do("GET", base, nil), 200)
+	if o.str("full_cost") != "2346.0000" || o.str("full_cost_unit") != "24.6947" || o.str("producer_expense_total") != "656.0000" ||
+		o.str("actual_output_weight_kg") != "95.000" {
+		t.Fatalf("siparis tam maliyet alanlari: %s", o.Raw)
+	}
+	// Stok degeri Herstellkosten'dir; genel gider lot maliyetine girmez.
+	lot := e.must(e.do("GET", "/api/v1/lots/"+o.str("output_lot_id"), nil), 200)
+	if lot.str("unit_cost") != "19.6421" {
+		t.Fatalf("cikti lot maliyeti ekp_unit olmali: %s", lot.Raw)
+	}
+
+	// Teslim alindiktan sonra uretici gideri kilitli, genel gider degisebilir.
+	e.must(e.do("POST", base+"/expenses", map[string]any{
+		"expense_group": "producer", "category": "spice", "description": "gec baharat", "amount": "5.00"}), 409)
+	oh := e.must(e.do("POST", base+"/expenses", map[string]any{
+		"expense_group": "overhead", "category": "other_overhead", "description": "ek nakliye", "amount": "19.00"}), 201)
+	o = e.must(e.do("GET", base, nil), 200)
+	if o.str("overhead_cost") != "499.0000" || o.str("full_cost") != "2365.0000" || o.str("full_cost_unit") != "24.8947" {
+		t.Fatalf("genel gider eklenince tam maliyet yenilenmeli: %s", o.Raw)
+	}
+	if r := e.must(e.do("GET", base+"/cost-report", nil), 200); r.str("selbstkosten_total") != "2365.00" || r.str("herstellkosten_total") != "1866.00" {
+		t.Fatalf("rapor yeni genel gideri yansitmali: %s", r.Raw)
+	}
+	e.must(e.do("PUT", base+"/expenses/"+oh.str("id"), map[string]any{
+		"expense_group": "overhead", "category": "other_overhead", "description": "ek nakliye", "amount": "95.00"}), 200)
+	if o = e.must(e.do("GET", base, nil), 200); o.str("full_cost_unit") != "25.6947" {
+		t.Fatalf("guncelleme sonrasi: %s", o.Raw)
+	}
+	// Uretici giderini overhead'e cevirmek de kilitli (eski grup producer).
+	list := e.must(e.do("GET", base+"/expenses", nil), 200).JSON["items"].([]any)
+	if len(list) != 14 {
+		t.Fatalf("14 gider beklenirdi: %d", len(list))
+	}
+	var producerID string
+	for _, x := range list {
+		if m := x.(map[string]any); m["expense_group"] == "producer" {
+			producerID = m["id"].(string)
+		}
+	}
+	e.must(e.do("PUT", base+"/expenses/"+producerID, map[string]any{
+		"expense_group": "overhead", "category": "sales", "description": "x", "amount": "1.00"}), 409)
+	e.must(e.do("DELETE", base+"/expenses/"+producerID, nil), 409)
+	e.must(e.do("DELETE", base+"/expenses/"+oh.str("id"), nil), 204)
+	if o = e.must(e.do("GET", base, nil), 200); o.str("full_cost") != "2346.0000" {
+		t.Fatalf("silme sonrasi: %s", o.Raw)
+	}
+
+	// Gecersiz istekler ve kapanis kilidi.
+	e.must(e.do("POST", base+"/expenses", map[string]any{
+		"expense_group": "overhead", "category": "spice", "description": "yanlis grup", "amount": "1.00"}), 422)
+	e.must(e.do("POST", base+"/expenses", map[string]any{
+		"expense_group": "overhead", "category": "sales", "description": "x", "amount": "1.001"}), 400)
+	e.must(e.do("POST", base+"/close", map[string]any{"service_invoice_no": "HZM-PDF-1"}), 200)
+	e.must(e.do("POST", base+"/expenses", map[string]any{
+		"expense_group": "overhead", "category": "sales", "description": "x", "amount": "1.00"}), 409)
+	e.must(e.do("GET", "/api/v1/production-orders/"+domain.NewID()+"/expenses", nil), 404)
+}
+
+func TestProductionSendRawWithoutCategoryRejected(t *testing.T) {
+	e := newEnv(t)
+	f := e.prodFixture()
+	raw := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "KUZU-BUTUN", "name": "Butun kuzu", "item_type": "raw", "base_uom": "kg"}), 201).str("id")
+	lot := e.must(e.do("POST", "/api/v1/lots", map[string]any{
+		"lot_no": "LAMM-T-1", "item_id": raw, "supplier_id": f.supplier, "warehouse_id": f.mainWh,
+		"received_at": "2026-03-02", "qty": "10.000", "unit_price": "10.0000"}), 201).str("id")
+	order := e.must(e.do("POST", "/api/v1/production-orders", map[string]any{
+		"product_item_id": f.product, "producer_supplier_id": f.producer, "external_warehouse_id": f.extWh,
+		"planned_qty": "5", "service_unit_price": "1.0000"}), 201).str("id")
+	e.must(e.do("POST", "/api/v1/production-orders/"+order+"/send-materials", map[string]any{
+		"lines": []map[string]any{{"lot_id": lot, "qty": "10.000"}}}), 422)
 }

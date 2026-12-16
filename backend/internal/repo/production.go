@@ -100,6 +100,7 @@ const productionOrderCols = `po.id, po.order_no, po.product_item_id, item.code, 
        po.producer_supplier_id, sup.name, po.external_warehouse_id, wh.code,
        po.planned_qty, po.received_qty, po.service_unit_price, po.service_invoice_no, po.service_invoiced_qty,
        po.status, po.output_lot_id, out_lot.lot_no, po.material_cost, po.service_cost, po.total_cost, po.ekp_unit,
+       po.actual_output_weight_kg, po.producer_expense_total, po.overhead_cost, po.full_cost, po.full_cost_unit,
        po.sale_price, po.closed_at, po.created_at`
 
 const productionOrderFrom = ` FROM production_order po
@@ -115,6 +116,7 @@ func scanProductionOrder(row interface{ Scan(...any) error }) (*domain.Productio
 		&o.ProducerSupplierID, &o.ProducerSupplierName, &o.ExternalWarehouseID, &o.ExternalWarehouseCode,
 		&o.PlannedQty, &o.ReceivedQty, &o.ServiceUnitPrice, &o.ServiceInvoiceNo, &o.ServiceInvoicedQty,
 		&o.Status, &o.OutputLotID, &outputLotNo, &o.MaterialCost, &o.ServiceCost, &o.TotalCost, &o.EkpUnit,
+		&o.ActualOutputWeightKg, &o.ProducerExpenseTotal, &o.OverheadCost, &o.FullCost, &o.FullCostUnit,
 		&o.SalePrice, &o.ClosedAt, &o.CreatedAt)
 	if err != nil {
 		return nil, mapErr(err)
@@ -805,9 +807,19 @@ func (s *Store) ReceiveProduction(ctx context.Context, orderID string, req domai
 		if salePrice != nil {
 			sp = &salePrice.Decimal
 		}
+		expenses, err := loadProductionExpenses(ctx, tx, orderID)
+		if err != nil {
+			return err
+		}
+		producerExp, overheadExp := splitExpenses(expenses)
+		var actualKg *decimal.Decimal
+		if req.ActualOutputWeightKg != nil {
+			actualKg = &req.ActualOutputWeightKg.Decimal
+		}
 		result, err := domain.CalculateProductionCost(domain.ProductionInput{
 			Lots: materialLots, DeliveredQty: req.ReceivedQty.Decimal, ServiceUnitPrice: serviceUnitPrice.Decimal,
 			InvoicedQty: &invoicedQty.Decimal, SalePrice: sp, UnitWeightKg: unitWeight,
+			ProducerExpenses: producerExp, OverheadExpenses: overheadExp, ActualOutputWeightKg: actualKg,
 		})
 		if err != nil {
 			return err
@@ -861,13 +873,14 @@ func (s *Store) ReceiveProduction(ctx context.Context, orderID string, req domai
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE production_order
 			 SET status = 'received', received_qty = ?, output_lot_id = ?, service_invoice_no = ?,
-			     service_invoiced_qty = ?, material_cost = ?, service_cost = ?, total_cost = ?, ekp_unit = ?
+			     service_invoiced_qty = ?, material_cost = ?, service_cost = ?, total_cost = ?, ekp_unit = ?,
+			     actual_output_weight_kg = ?, producer_expense_total = ?, overhead_cost = ?, full_cost = ?, full_cost_unit = ?
 			 WHERE id = ?`,
 			req.ReceivedQty, outputLotID, req.ServiceInvoiceNo, domain.NewQty(invoicedQty.Decimal),
-			domain.NewAmount(decimal.RequireFromString(result.MaterialCost)),
-			domain.NewAmount(decimal.RequireFromString(result.ServiceCost)),
-			domain.NewAmount(decimal.RequireFromString(result.TotalCost)),
-			domain.NewAmount(ekp), orderID); err != nil {
+			amountOf(result.MaterialCost), amountOf(result.ServiceCost), amountOf(result.TotalCost),
+			domain.NewAmount(ekp), req.ActualOutputWeightKg, amountOf(result.ProducerExpenseTotal),
+			amountOf(result.OverheadTotal), amountOf(result.SelbstkostenTotal), amountOf(result.SelbstkostenUnit),
+			orderID); err != nil {
 			return mapErr(err)
 		}
 
@@ -957,9 +970,19 @@ func (s *Store) GetProductionCostReport(ctx context.Context, orderID string) (*d
 	if o.ServiceInvoicedQty != nil {
 		invoiced = o.ServiceInvoicedQty.Decimal
 	}
+	expenses, err := loadProductionExpenses(ctx, s.db, orderID)
+	if err != nil {
+		return nil, err
+	}
+	producerExp, overheadExp := splitExpenses(expenses)
+	var actualKg *decimal.Decimal
+	if o.ActualOutputWeightKg != nil {
+		actualKg = &o.ActualOutputWeightKg.Decimal
+	}
 	result, err := domain.CalculateProductionCost(domain.ProductionInput{
 		Lots: materialLots, DeliveredQty: o.ReceivedQty.Decimal, ServiceUnitPrice: o.ServiceUnitPrice.Decimal,
 		InvoicedQty: &invoiced, SalePrice: sp, UnitWeightKg: unitWeight,
+		ProducerExpenses: producerExp, OverheadExpenses: overheadExp, ActualOutputWeightKg: actualKg,
 	})
 	if err != nil {
 		return nil, err
@@ -986,5 +1009,174 @@ func (s *Store) GetProductionCostReport(ctx context.Context, orderID string) (*d
 		SalePrice: result.SalePrice, Revenue: result.Revenue, GrossProfitUnit: result.GrossProfitUnit,
 		GrossProfitTotal: result.GrossProfitTotal, MarginPct: result.MarginPct,
 		Warnings: warnings, Prediction: o.Prediction,
+
+		ProducerExpenseLines: costLines(result.ProducerExpenseLines), ProducerExpenseTotal: result.ProducerExpenseTotal,
+		HerstellkostenTotal: result.HerstellkostenTotal, HerstellkostenUnit: result.HerstellkostenUnit,
+		HerstellkostenDisp: result.HerstellkostenDisp,
+		OverheadLines:      costLines(result.OverheadLines), OverheadTotal: result.OverheadTotal,
+		OverheadUnit: result.OverheadUnit, OverheadDisplay: result.OverheadDisplay,
+		SelbstkostenTotal: result.SelbstkostenTotal, SelbstkostenUnit: result.SelbstkostenUnit,
+		SelbstkostenDisplay: result.SelbstkostenDisplay, ActualOutputWeightKg: result.ActualOutputWeightKg,
+		DryingLossKg: result.DryingLossKg, NetProfitUnit: result.NetProfitUnit,
+		NetProfitTotal: result.NetProfitTotal, NetMarginPct: result.NetMarginPct,
 	}, nil
+}
+
+func costLines(in []domain.ExpenseLineResult) []domain.CostReportLine {
+	out := make([]domain.CostReportLine, len(in))
+	for i, e := range in {
+		out[i] = domain.CostReportLine{Label: e.Description, Amount: e.Amount}
+	}
+	return out
+}
+
+func amountOf(s string) domain.Amount { return domain.NewAmount(decimal.RequireFromString(s)) }
+
+// ---------------------------------------------------------------------------
+// Kalemli giderler (production_expense)
+// ---------------------------------------------------------------------------
+
+func loadProductionExpenses(ctx context.Context, q DBTX, orderID string) ([]domain.ProductionExpense, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, production_order_id, expense_group, category, description, amount, created_at
+		 FROM production_expense WHERE production_order_id = ? ORDER BY created_at, id`, orderID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.ProductionExpense{}
+	for rows.Next() {
+		var e domain.ProductionExpense
+		if err := rows.Scan(&e.ID, &e.ProductionOrderID, &e.ExpenseGroup, &e.Category, &e.Description, &e.Amount, &e.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, e)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func splitExpenses(in []domain.ProductionExpense) (producer, overhead []domain.ExpenseLine) {
+	for _, e := range in {
+		l := domain.ExpenseLine{Category: e.Category, Description: e.Description, Amount: e.Amount.Decimal}
+		if e.ExpenseGroup == domain.ExpenseGroupProducer {
+			producer = append(producer, l)
+		} else {
+			overhead = append(overhead, l)
+		}
+	}
+	return producer, overhead
+}
+
+func (s *Store) ListProductionExpenses(ctx context.Context, orderID string) ([]domain.ProductionExpense, error) {
+	if _, err := getProductionOrderRow(ctx, s.db, orderID); err != nil {
+		return nil, err
+	}
+	return loadProductionExpenses(ctx, s.db, orderID)
+}
+
+// lockOrderForExpense siparisi kilitler ve gider grubunun bu durumda degistirilebildigini dogrular.
+func lockOrderForExpense(ctx context.Context, tx *sql.Tx, orderID string, groups ...string) (string, error) {
+	var status string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM production_order WHERE id = ? FOR UPDATE`, orderID).Scan(&status); err != nil {
+		return "", mapErr(err)
+	}
+	for _, g := range groups {
+		if err := domain.CanEditExpense(status, g); err != nil {
+			return "", err
+		}
+	}
+	return status, nil
+}
+
+// refreshFullCost teslim alinmis sipariste genel gider degisince tam maliyeti ayni transaction'da yeniler
+// (Herstellkosten ve lot maliyeti degismez).
+func refreshFullCost(ctx context.Context, tx *sql.Tx, orderID, status string) error {
+	if status != domain.ProductionReceived {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx,
+		`UPDATE production_order po
+		 JOIN (SELECT COALESCE(SUM(amount), 0) AS oh FROM production_expense
+		       WHERE production_order_id = ? AND expense_group = 'overhead') e
+		 SET po.overhead_cost = e.oh,
+		     po.full_cost = po.total_cost + e.oh,
+		     po.full_cost_unit = ROUND((po.total_cost + e.oh) / po.received_qty, 4)
+		 WHERE po.id = ?`, orderID, orderID)
+	return mapErr(err)
+}
+
+func getProductionExpense(ctx context.Context, q DBTX, orderID, id string) (*domain.ProductionExpense, error) {
+	var e domain.ProductionExpense
+	err := q.QueryRowContext(ctx,
+		`SELECT id, production_order_id, expense_group, category, description, amount, created_at
+		 FROM production_expense WHERE id = ? AND production_order_id = ?`, id, orderID).
+		Scan(&e.ID, &e.ProductionOrderID, &e.ExpenseGroup, &e.Category, &e.Description, &e.Amount, &e.CreatedAt)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return &e, nil
+}
+
+func (s *Store) CreateProductionExpense(ctx context.Context, orderID string, req domain.ProductionExpenseRequest) (*domain.ProductionExpense, error) {
+	var out *domain.ProductionExpense
+	err := s.InTx(ctx, func(tx *sql.Tx) error {
+		status, err := lockOrderForExpense(ctx, tx, orderID, req.ExpenseGroup)
+		if err != nil {
+			return err
+		}
+		id := domain.NewID()
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO production_expense (id, production_order_id, expense_group, category, description, amount)
+			 VALUES (?, ?, ?, ?, ?, ?)`, id, orderID, req.ExpenseGroup, req.Category, req.Description, req.Amount); err != nil {
+			return mapErr(err)
+		}
+		if err := refreshFullCost(ctx, tx, orderID, status); err != nil {
+			return err
+		}
+		out, err = getProductionExpense(ctx, tx, orderID, id)
+		return err
+	})
+	return out, err
+}
+
+func (s *Store) UpdateProductionExpense(ctx context.Context, orderID, id string, req domain.ProductionExpenseRequest) (*domain.ProductionExpense, error) {
+	var out *domain.ProductionExpense
+	err := s.InTx(ctx, func(tx *sql.Tx) error {
+		old, err := getProductionExpense(ctx, tx, orderID, id)
+		if err != nil {
+			return err
+		}
+		status, err := lockOrderForExpense(ctx, tx, orderID, old.ExpenseGroup, req.ExpenseGroup)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE production_expense SET expense_group = ?, category = ?, description = ?, amount = ? WHERE id = ?`,
+			req.ExpenseGroup, req.Category, req.Description, req.Amount, id); err != nil {
+			return mapErr(err)
+		}
+		if err := refreshFullCost(ctx, tx, orderID, status); err != nil {
+			return err
+		}
+		out, err = getProductionExpense(ctx, tx, orderID, id)
+		return err
+	})
+	return out, err
+}
+
+func (s *Store) DeleteProductionExpense(ctx context.Context, orderID, id string) error {
+	return s.InTx(ctx, func(tx *sql.Tx) error {
+		old, err := getProductionExpense(ctx, tx, orderID, id)
+		if err != nil {
+			return err
+		}
+		status, err := lockOrderForExpense(ctx, tx, orderID, old.ExpenseGroup)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM production_expense WHERE id = ?`, id); err != nil {
+			return mapErr(err)
+		}
+		return refreshFullCost(ctx, tx, orderID, status)
+	})
 }

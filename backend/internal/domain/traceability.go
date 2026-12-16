@@ -128,6 +128,8 @@ type TraceBackwardNode struct {
 	ProcessType          *string `json:"process_type"`
 	ProcessID            *string `json:"process_id"`
 	OrderNo              *string `json:"order_no"`
+	PurchaseInvoiceNo    *string `json:"purchase_invoice_no"`
+	PurchaseDocNo        *string `json:"purchase_doc_no"`
 }
 
 type TraceBackwardSummary struct {
@@ -176,30 +178,33 @@ type GenealogyResponse struct {
 // ---------------------------------------------------------------------------
 
 type RecallLot struct {
-	LotID    string `json:"lot_id"`
-	LotNo    string `json:"lot_no"`
-	ItemName string `json:"item_name"`
-	Depth    int    `json:"depth"`
-	Path     string `json:"path"`
-	Status   string `json:"status"`
+	LotID     string `json:"lot_id"`
+	LotNo     string `json:"lot_no"`
+	ItemName  string `json:"item_name"`
+	Depth     int    `json:"depth"`
+	Path      string `json:"path"`
+	Status    string `json:"status"`
+	QtyOnHand Qty    `json:"qty_on_hand"`
+	UOM       string `json:"uom"`
 }
 
 type RecallCustomerView struct {
-	ID              string  `json:"id"`
-	CustomerID      string  `json:"customer_id"`
-	CustomerName    string  `json:"customer_name"`
-	CustomerPhone   *string `json:"customer_phone"`
-	CustomerEmail   *string `json:"customer_email"`
-	LotID           string  `json:"lot_id"`
-	LotNo           string  `json:"lot_no"`
-	QtyShipped      Qty     `json:"qty_shipped"`
-	QtyReturned     Qty     `json:"qty_returned"`
-	RemainingRisk   Qty     `json:"remaining_risk_qty"`
-	ContactStatus   string  `json:"contact_status"`
-	Notes           *string `json:"notes"`
-	DownstreamKnown bool    `json:"downstream_known"`
-	DownstreamNote  *string `json:"downstream_note,omitempty"`
-	HasViolation    bool    `json:"has_violation"`
+	ID              string   `json:"id"`
+	CustomerID      string   `json:"customer_id"`
+	CustomerName    string   `json:"customer_name"`
+	CustomerPhone   *string  `json:"customer_phone"`
+	CustomerEmail   *string  `json:"customer_email"`
+	LotID           string   `json:"lot_id"`
+	LotNo           string   `json:"lot_no"`
+	QtyShipped      Qty      `json:"qty_shipped"`
+	QtyReturned     Qty      `json:"qty_returned"`
+	RemainingRisk   Qty      `json:"remaining_risk_qty"`
+	ContactStatus   string   `json:"contact_status"`
+	Notes           *string  `json:"notes"`
+	DownstreamKnown bool     `json:"downstream_known"`
+	DownstreamNote  *string  `json:"downstream_note,omitempty"`
+	HasViolation    bool     `json:"has_violation"`
+	ShipmentNos     []string `json:"shipment_nos"`
 	// Downstream: bu müşterinin bu lottan kayıtlı ikinci kademe dağıtımları (kayıt yoksa boş).
 	Downstream []DownstreamDistribution `json:"downstream"`
 }

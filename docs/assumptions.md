@@ -344,3 +344,11 @@ noktalarıyla, `docs/golden/cutting_cases.json`'dan okunan beklenen değerlerle)
    üretimdeki "draft → materials_sent" gibi iki aşamalı bir tahmin gerekmez: tek bir tahmin (siparişin
    OLUŞTURULDUĞU an, `carcass_kg=input_weight_kg` ile) yeterlidir. ML erişilemezse/zaman aşımına
    uğrarsa sipariş oluşturma **başarısız olmaz**, `ml_prediction` boş kalır.
+
+## Faz III: Herstellkosten, Selbstkosten ve raporlar
+
+- **Herstellkosten** = malzeme + hizmet + üretici giderleri (baharat, bağırsak, ambalaj, etiket, işçilik); stok (lot) maliyeti budur (`ekp_unit`). **Selbstkosten** = Herstellkosten + genel giderler; genel gider stok değerine girmez, yalnız raporlarda görünür.
+- Üretici gideri teslim almadan sonra kilitlidir (stok maliyeti kesinleşti). Genel gider kapanışa kadar değişebilir; teslim alınmış siparişte tam maliyet aynı transaction'da yeniden hesaplanır.
+- PDF-PROD-001: görev dosyası üretici giderini 630 € yazıyor, ama kalemlerin toplamı 656 € (48+58+80+20+450). Golden ve testler kalemleri esas alır: Herstellkosten 1.866,00 € (19,6421 €/paket), Selbstkosten 2.346,00 € (24,6947 €/paket). Müşteri onayı gerekir.
+- `cut_part` ürünü `material_category` ile dış üretime gidebilir; kategorisiz `raw` hâlâ 422.
+- Fire stoğa girmez; stok değerleme `round2(qty_on_hand × lot.unit_cost)`. Rapor tarih filtresi parçalamada `cut_at`, dış üretimde çıktı lotunun üretim tarihidir.
