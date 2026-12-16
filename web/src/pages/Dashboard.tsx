@@ -1,7 +1,8 @@
 // Özet pano: mevcut uç noktalardan beslenen kartlar. Yeni iş hesabı yoktur; API'den geleni gösterir,
 // yalnızca satış tutarlarını güne göre toplar. Açık anomali özeti docs/anomaly-integration.md; diğerleri
 // ilgili sayfanın kendi uç noktasıdır (recalls/sales-orders/lots/production-orders/anomaly-alerts).
-import { ActionIcon, Alert, Box, Button, Card, Group, Loader, SimpleGrid, Stack, Table, Text } from '@mantine/core'
+import { ActionIcon, Alert, Box, Button, Card, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Table } from '../components/Table'
 import { IconArrowUpRight, IconRoute, IconTruckDelivery } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'

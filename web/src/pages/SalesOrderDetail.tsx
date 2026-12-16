@@ -1,5 +1,6 @@
 import { IconArrowBackUp } from '@tabler/icons-react'
-import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, NumberInput, Stack, Table, Text, Textarea } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, NumberInput, Stack, Text, Textarea } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'

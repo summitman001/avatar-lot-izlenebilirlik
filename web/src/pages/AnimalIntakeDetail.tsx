@@ -1,7 +1,8 @@
 import {
   Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Modal, NumberInput,
-  SegmentedControl, Select, SimpleGrid, Stack, Table, Text, TextInput,
+  SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPrinter } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,8 +14,8 @@ import { LotLink } from '../components/LotLink'
 import { NewAnimalIntakeModal } from '../components/NewAnimalIntakeModal'
 import { PageHeader } from '../components/Page'
 import {
-  AGE_CLASS_LABEL, CARCASS_STATE_LABEL, FAT_CLASS_LABEL, INTAKE_MODE_LABEL, INTAKE_STATUS,
-  PRICE_BASIS_LABEL, SEX_LABEL, localDateTimeToUtcIso, speciesText, toLocalDateTimeInput,
+  CARCASS_STATE_LABEL, FAT_CLASS_LABEL, INTAKE_MODE_LABEL, INTAKE_STATUS,
+  PRICE_BASIS_LABEL, SEX_LABEL, ageClassLabel, localDateTimeToUtcIso, speciesText, toLocalDateTimeInput,
 } from '../lib/animalIntake'
 import {
   ApiError, apiGet, apiPatch, apiPost,
@@ -221,7 +222,7 @@ export default function AnimalIntakeDetail() {
 
         <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
           <Stat label="Cinsiyet" value={a.sex ? SEX_LABEL[a.sex] : '—'} />
-          <Stat label="Yaş sınıfı" value={a.age_class ? AGE_CLASS_LABEL[a.species][a.age_class] : '—'} />
+          <Stat label="Yaş sınıfı" value={a.age_class ? ageClassLabel(a.species, a.age_class, a.sex) : '—'} />
           <Stat label="Yağlılık" value={a.fat_class ? FAT_CLASS_LABEL[a.fat_class] : '—'} />
           <Stat label="Not" value={a.note ?? '—'} />
         </SimpleGrid>

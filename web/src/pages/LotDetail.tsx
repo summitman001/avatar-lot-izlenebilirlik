@@ -1,6 +1,7 @@
 import {
-  Alert, Anchor, Button, Card, Divider, Group, Loader, SimpleGrid, Stack, Table, Text,
+  Alert, Anchor, Button, Card, Divider, Group, Loader, SimpleGrid, Stack, Text,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { IconArrowLeft, IconHistory, IconRoute } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'

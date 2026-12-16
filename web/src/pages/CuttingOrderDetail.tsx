@@ -1,7 +1,8 @@
 import {
   Alert, Anchor, Badge, Button, Card, Group, List as MantineList, Loader, NumberInput, Progress, Select, SimpleGrid, Stack,
-  Switch, Table, Text, Tooltip,
+  Switch, Text, Tooltip,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -259,7 +260,7 @@ function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => v
         </Alert>
       )}
       <Table.ScrollContainer minWidth={manual ? 960 : 640} type="native">
-        <Table>
+        <Table filterable={false}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Parça</Table.Th>

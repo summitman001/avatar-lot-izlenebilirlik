@@ -1,7 +1,8 @@
 // "Uyarılar" sayfası: anomaly_alert listesi (bkz. docs/anomaly-integration.md). SADECE
 // BİLGİLENDİRMEDİR: burada hesap yapılmaz, API'den gelen severity/mesaj/kanıt doğrudan gösterilir.
 import { IconCheck } from '@tabler/icons-react'
-import { Alert, Badge, Button, Group, Loader, Select, Stack, Table, Text, Textarea } from '@mantine/core'
+import { Alert, Badge, Button, Group, Loader, Select, Stack, Text, Textarea } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'

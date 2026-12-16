@@ -1,5 +1,6 @@
 // Rapor sekmelerinin ortak parçaları: sütunlar bir kez tanımlanır, aynı tanım hem tabloyu hem CSV'yi üretir.
-import { Anchor, Button, Card, Group, Loader, Select, Table, Text, TextInput, type SelectProps } from '@mantine/core'
+import { Anchor, Button, Card, Group, Loader, Select, Text, TextInput, type SelectProps } from '@mantine/core'
+import { Table } from '../Table'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconDownload, IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'

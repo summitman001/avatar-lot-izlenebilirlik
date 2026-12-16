@@ -1,7 +1,8 @@
 import {
   ActionIcon, Alert, Anchor, Badge, Button, Card, Grid, Group, Image, Loader, Modal, NumberInput,
-  Select, Stack, Table, Text, TextInput, Tooltip,
+  Select, Stack, Text, TextInput, Tooltip,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash, IconX } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -263,7 +264,7 @@ export default function InvoiceImportDetailPage() {
           <Card withBorder mb="sm">
             <Text fw={500} mb="xs">Satırlar</Text>
             <Table.ScrollContainer minWidth={1180} type="native">
-            <Table>
+            <Table filterable={false}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Lot No</Table.Th>

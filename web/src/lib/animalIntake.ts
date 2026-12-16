@@ -62,6 +62,16 @@ export const AGE_CLASS_LABEL: Record<AnimalSpecies, Record<AgeClass, string>> = 
   },
 }
 
+/** Sığırda yaş sınıfı adı seçilen cinsiyete göre değişir (Erkek: Dana/Tosun, Dişi: Düve/İnek). */
+export function ageClassLabel(species: AnimalSpecies, ageClass: AgeClass, sex?: AnimalSex | '' | null): string {
+  if (species !== 'beef') return AGE_CLASS_LABEL[species][ageClass]
+  if (ageClass === 'young') return AGE_CLASS_LABEL.beef.young
+  if (ageClass === 'yearling') {
+    return sex === 'female' ? 'Düve (12–24 ay)' : sex === 'male' ? 'Dana (12–24 ay)' : 'Dana / Düve (12–24 ay)'
+  }
+  return sex === 'female' ? 'İnek (24 aydan büyük)' : sex === 'male' ? 'Tosun (24 aydan büyük)' : 'Tosun / İnek (24 aydan büyük)'
+}
+
 export const FAT_CLASS_LABEL: Record<FatClass, string> = {
   lean: 'Az yağlı',
   medium: 'Orta',

@@ -1,6 +1,7 @@
 import {
-  ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Modal, NumberInput, Select, Stack, Table, Text, TextInput,
+  ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Modal, NumberInput, Select, Stack, Text, TextInput,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -143,7 +144,7 @@ function RecipeForm({ recipe, onSaved }: { recipe?: CuttingRecipe; onSaved: () =
         <Select label="Hayvan türü" required allowDeselect={false} data={typeOptions} value={animalType} onChange={setAnimalType} />
       </Group>
       <Table.ScrollContainer minWidth={860} type="native">
-        <Table>
+        <Table filterable={false}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Parça</Table.Th>

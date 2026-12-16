@@ -1,4 +1,5 @@
-import { Alert, Button, Group, Loader, Modal, NumberInput, Select, Table, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Loader, Modal, NumberInput, Select, TextInput } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

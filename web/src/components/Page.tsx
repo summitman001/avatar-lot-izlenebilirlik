@@ -22,7 +22,7 @@ export function PageHeader({ eyebrow, title, badges, actions, mb = 'lg' }: {
           {badges}
         </Group>
       </div>
-      {actions && <Group gap="xs">{actions}</Group>}
+      {actions && <Group gap="xs" className="page-actions">{actions}</Group>}
     </Group>
   )
 }
