@@ -15,6 +15,8 @@ PRODUCTION = "production"
 CUTTING = "cutting"
 INTAKE_CUTTING = "intake_cutting"
 DRESSING = "dressing"
+INTAKE_CUTTING_BEEF = "intake_cutting_beef"
+DRESSING_BEEF = "dressing_beef"
 
 
 @dataclass(frozen=True)
