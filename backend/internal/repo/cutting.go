@@ -398,6 +398,7 @@ func buildCuttingPreview(o *domain.CuttingOrder, recipeLines []domain.CuttingRec
 			w := out.ActualWeightKg
 			line.ActualWeightKg, line.OutputLotID, line.OutputLotNo = &w, out.OutputLotID, out.OutputLotNo
 			line.AllocatedCost, line.UnitCost = out.AllocatedCost, out.UnitCost
+			line.ManualUnitCost = out.ManualUnitCost
 		}
 		outLines[i] = line
 	}

@@ -27,7 +27,9 @@ noktalarıyla** (reçete + alış lotu + `POST /cutting-orders` + `PUT .../outpu
   değiştirilebilir, kapandıktan sonra `409`.
 - **`manual`** (elle kalkülasyon): her ana ve yan ürün parçası `kg × manual_unit_cost` kadar maliyet
   taşır (2 ondalık; girilmemiş birim maliyet 0 sayılır). Değerler `PUT .../outputs` satırlarındaki
-  `manual_unit_cost` ile verilir; gönderilmeyen satırın değeri silinir. `allocation_diff =
+  `manual_unit_cost` ile verilir; gönderilmeyen satırın değeri silinir. Girilen değer yanıtta
+  `outputs[].manual_unit_cost` olarak döner (girilmemişse `null`); istemci ağırlık düzeltirken bunu geri
+  göndermelidir. `allocation_diff =
   total_input_cost − dağıtılan`; sıfır değilse `ALLOCATION_TOTAL_MISMATCH` uyarısı çıkar ve emir
   kapanmaz. `allocation.manual` yalnız yöntem `manual` iken ya da en az bir birim maliyet girilmişken
   döner. Örnek: kemikli tosun 1.200 kg × 7,15 = 8.580 €, bonfile 19,60 €/kg girilince fark kapanır
