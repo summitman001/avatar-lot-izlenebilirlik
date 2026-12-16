@@ -58,7 +58,7 @@ Hazır olunca tarayıcıda açın: **http://localhost:3000**
 
 | Servis | Adres | Not |
 |---|---|---|
-| Web paneli | http://localhost:3000 | 14 menü: Dashboard, Ürünler, Lotlar, Stok Hareketleri, Alışlar, Fatura Okuma, Dış Üretim, Parçalama, Yeniden İşleme, Satış/Sevkiyat, İzlenebilirlik, Geri Çağırma, Tahminler, Uyarılar |
+| Web paneli | http://localhost:3000 | 15 menü: Dashboard, Ürünler, Lotlar, Stok Hareketleri, Alışlar, Hayvan Girişi, Fatura Okuma, Dış Üretim, Parçalama, Yeniden İşleme, Satış/Sevkiyat, İzlenebilirlik, Geri Çağırma, Tahminler, Uyarılar |
 | Go API | http://localhost:8080/api/v1 | `GET /health`, sözleşme: http://localhost:8080/api/v1/openapi.yaml |
 | ML servisi | http://localhost:8000 | `GET /health`, `GET /models`, FastAPI Swagger: http://localhost:8000/docs |
 | MySQL | localhost:3306 | kullanıcı `app` / şifre `app`, veritabanları `avatar` (uygulama) ve `avatar_test` (testler) |
@@ -339,6 +339,8 @@ Test adları `backend/internal/integration/` (Go entegrasyon, gerçek MySQL), `b
 | Parçaların Kotlin'den satılması | Var | Android satış (kg bazlı parça lotları); seed'de `SAT-2026-001` 5 kg `KUZ-BUT-2026-001` | `TestSyncDeviceSaleRules`, `SyncRepositoryTest` |
 | Hammadde girişinde tedarikçi, lot, tarih, miktar, SKT | Var | Alışlar → Yeni Alış (SKT verilmezse raf ömründen türetilir) | `TestPurchaseLotExpiryDerivedFromShelfLife`, `TestCreatePurchaseReceiptMultiLine` |
 | Satış/sevkiyat/iade | Var | Satış/Sevkiyat (liste, yeni satış, detayda iade), `POST /sales-orders`, `POST /customer-returns` | `TestSalesOrderRestFlow`, `TestCustomerReturn`, `TestSalesScenarioThreeWaySplit` |
+| Hayvan girişi ve parçalama tahmini | Var | Hayvan Girişi: kesilmiş hayvan karkas ağırlığıyla girilir, maliyet ve parça tahmini karkastan hesaplanır; teslim alınca lot + alış fişi, tek tıkla parçalama emri. Tahmin paneli ve yazdırılan fişte parça aralıkları, Android'de "Parçalama tahminleri". `POST /animal-intakes`, `GET /animal-intakes/{id}/forecast`, ML `POST /predict/intake`. Canlı alım yalnızca API'de, web formunda yok | `TestAnimalIntakeCarcassFlow`, `TestAnimalIntakeSupplierHistory`, `TestAnimalIntakeMLDisabled`, `TestCompleteForecastStubExample`, `ml/tests/test_intake.py`, `ForecastDtoTest`, `IntakesRemoteTest` |
+| Stok simgeleri ve stok haritası | Var | Ürünlerde kesim türü (`cut_type`); Android Lotlar listesinde parça simgeleri, Stok haritasında kuzu şeması üzerinde bölge başına stok ve SKT rengi | `TestAnimalIntakeValidationAndCutType`, `CutIconsTest`, `StockMapTest` |
 
 ### Görev 3: İzlenebilirlik ve geri çağırma
 
@@ -374,7 +376,7 @@ Test adları `backend/internal/integration/` (Go entegrasyon, gerçek MySQL), `b
 | Gereksinim | Durum | Nerede | Kanıt |
 |---|---|---|---|
 | Kotlin + SQLite (mobil) | Var | `android/` (Kotlin 2.4, Compose, Room) | `MigrationTest`, `SalesRepositoryTest`, CI `android-test` |
-| MySQL (merkez) | Var | MySQL 8.4, 12 migration | `TestMigrationsUpDownUp`, [data-model.md](docs/data-model.md) |
+| MySQL (merkez) | Var | MySQL 8.4, 13 migration | `TestMigrationsUpDownUp`, [data-model.md](docs/data-model.md) |
 | Go (API) | Var | `backend/` (Go 1.23, chi, database/sql) | CI `backend-test` |
 | React (web) | Var | `web/` (React 18, Vite, TypeScript, Mantine) | CI `web-build` (tip kontrolü + build) |
 | ML servisi | Var | `ml/` (Python 3.11, FastAPI, scikit-learn) | CI `ml-test`, `ml-docker-build` |
