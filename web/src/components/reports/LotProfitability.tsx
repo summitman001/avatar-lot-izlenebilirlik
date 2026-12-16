@@ -1,8 +1,10 @@
 import { Alert, Group, Select, Stack, TextInput } from '@mantine/core'
+import { Fragment } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiGet, type LotProfitabilityReport, type LotProfitabilityRow } from '../../lib/api'
 import { money, pct, qty } from '../../lib/format'
 import { ALLOCATION_METHOD_LABEL, ANIMAL_TYPE_OPTIONS, animalTypeLabel } from '../../lib/messages'
+import { LotLink } from '../LotLink'
 import { StatCard, StatGrid } from '../Page'
 import { DateRange, ReportTable, SupplierSelect, useFilters, type Column } from './ReportTable'
 
@@ -10,7 +12,13 @@ const COLUMNS: Column<LotProfitabilityRow>[] = [
   { label: 'Emir', get: (r) => r.order_no, to: (r) => `/parcalama/${r.cutting_order_id}` },
   { label: 'Tarih', get: (r) => r.cut_at, kind: 'date' },
   { label: 'Hayvan türü', get: (r) => animalTypeLabel(r.animal_type) },
-  { label: 'Giriş lotları', get: (r) => r.input_lot_nos.join(', ') },
+  {
+    label: 'Giriş lotları',
+    get: (r) => r.input_lot_nos.join(', '),
+    render: (r) => r.input_lot_nos.length
+      ? <>{r.input_lot_nos.map((no, i) => <Fragment key={no}>{i > 0 && ', '}<LotLink lotNo={no} /></Fragment>)}</>
+      : '—',
+  },
   { label: 'Tedarikçi', get: (r) => r.supplier_names.join(', ') },
   { label: 'Dağıtım', get: (r) => ALLOCATION_METHOD_LABEL[r.allocation_method] ?? r.allocation_method },
   { label: 'Giriş', get: (r) => r.input_weight_kg, kind: 'kg' },

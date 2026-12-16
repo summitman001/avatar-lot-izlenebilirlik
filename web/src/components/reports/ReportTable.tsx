@@ -3,7 +3,7 @@ import { Anchor, Button, Card, Group, Loader, Select, Table, Text, TextInput, ty
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconDownload, IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { apiGet, type Item, type List, type Supplier, type Warehouse } from '../../lib/api'
 import { csvNumber, csvText, downloadCsv, toCsv, type CsvCell } from '../../lib/csv'
@@ -15,6 +15,7 @@ export interface Column<T> {
   get: (row: T) => CsvCell
   kind?: ColumnKind
   to?: (row: T) => string
+  render?: (row: T) => ReactNode
 }
 
 // "2026-12-19" saat dilimine çevrilmeden yazılır; zaman damgası yerel güne göre gösterilir.
@@ -64,7 +65,7 @@ export function ReportTable<T>({ title, filename, columns, rows, rowKey, loading
                     const text = DISPLAY[kind](c.get(r))
                     return (
                       <Table.Td key={c.label} ta={NUMERIC(kind) ? 'right' : undefined} style={{ whiteSpace: 'nowrap' }}>
-                        {c.to ? <Anchor component={Link} to={c.to(r)} size="sm">{text}</Anchor> : text}
+                        {c.render ? c.render(r) : c.to ? <Anchor component={Link} to={c.to(r)} size="sm">{text}</Anchor> : text}
                       </Table.Td>
                     )
                   })}

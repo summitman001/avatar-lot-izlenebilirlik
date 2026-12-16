@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
 import { AnomalyAlertsCard } from '../components/AnomalyAlerts'
+import { LotLink } from '../components/LotLink'
 import {
   ApiError, apiGet, apiPatch, apiPost, apiPut, type AppSettings, type CuttingAllocationMethod, type CuttingOrder,
   type CuttingOutputLine, type CuttingResult, type List, type StockMovement,
@@ -105,7 +106,7 @@ function InputCard({ order, onChanged }: { order: CuttingOrder; onChanged: () =>
       <Text fw={600} mb="sm">Giriş</Text>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         {inputs.length <= 1 && (
-          <Stat label="Giriş Lotu" value={<Link to={`/lotlar?q=${order.input_lot_no}`}>{order.input_lot_no}</Link>} />
+          <Stat label="Giriş Lotu" value={<LotLink lotId={order.input_lot_id} lotNo={order.input_lot_no} />} />
         )}
         <Stat label={inputs.length > 1 ? 'Toplam Ağırlık' : 'Ağırlık'} value={qty(totalKg.toFixed(3), 'kg')} />
         <Stat label="Birim Maliyet" value={`${unitCost(order.unit_cost_per_kg)}/kg`} />
@@ -142,7 +143,7 @@ function InputCard({ order, onChanged }: { order: CuttingOrder; onChanged: () =>
           <Table.Tbody>
             {inputs.map((i) => (
               <Table.Tr key={i.lot_id}>
-                <Table.Td><Link to={`/lotlar?q=${i.lot_no}`}>{i.lot_no}</Link></Table.Td>
+                <Table.Td><LotLink lotId={i.lot_id} lotNo={i.lot_no} /></Table.Td>
                 <Table.Td>{i.item_name}</Table.Td>
                 <Table.Td ta="right">{qty(i.input_weight_kg, 'kg')}</Table.Td>
                 <Table.Td ta="right">{unitCost(i.unit_cost)}/kg</Table.Td>
@@ -518,7 +519,7 @@ function OutputLotsCard({ order }: { order: CuttingOrder }) {
           {(order.outputs ?? []).filter((o) => o.output_lot_id).map((o) => (
             <Table.Tr key={o.part_item_id}>
               <Table.Td>{o.part_item_name}</Table.Td>
-              <Table.Td><Link to={`/lotlar?q=${o.output_lot_no}`}>{o.output_lot_no}</Link></Table.Td>
+              <Table.Td>{o.output_lot_no ? <LotLink lotId={o.output_lot_id} lotNo={o.output_lot_no} /> : '—'}</Table.Td>
               <Table.Td ta="right">{qty(o.actual_weight_kg, 'kg')}</Table.Td>
               <Table.Td ta="right">{unitCost(o.unit_cost)}/kg</Table.Td>
             </Table.Tr>
@@ -545,7 +546,7 @@ function MovementsCard({ movements }: { movements: StockMovement[] }) {
         <Table.Tbody>
           {movements.map((m) => (
             <Table.Tr key={m.id}>
-              <Table.Td>{m.lot_no}</Table.Td>
+              <Table.Td><LotLink lotId={m.lot_id} lotNo={m.lot_no} /></Table.Td>
               <Table.Td>{MOVEMENT_LABEL[m.movement_type] ?? m.movement_type}</Table.Td>
               <Table.Td ta="right">{qty(m.qty)}</Table.Td>
               <Table.Td ta="right">{unitCost(m.unit_cost)}</Table.Td>

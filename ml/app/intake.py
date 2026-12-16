@@ -41,6 +41,49 @@ OWN_ERROR_MIN_HISTORY = 10
 
 SYNTHETIC_WARNING = "Model sentetik veriyle eğitildi; aralıklar gerçek kesimlerle daralacak."
 
+BEEF_AGE_LABELS: dict[str, str] = {
+    "young": "Buzağı (<12 ay)",
+    "yearling": "Dana (12–24 ay)",
+    "adult": "Tosun / Sığır (24+ ay)",
+}
+BEEF_TYPICAL_WEIGHT_KG: dict[str, dict[str, tuple[Decimal, Decimal]]] = {
+    "carcass": {
+        "young": (Decimal("80"), Decimal("280")),
+        "yearling": (Decimal("190"), Decimal("460")),
+        "adult": (Decimal("280"), Decimal("700")),
+    },
+    "live": {
+        "young": (Decimal("150"), Decimal("500")),
+        "yearling": (Decimal("350"), Decimal("820")),
+        "adult": (Decimal("500"), Decimal("1250")),
+    },
+}
+
+
+def _weight_age_warning(inp: IntakeInput) -> str | None:
+    if inp.species != "beef":
+        return None
+    age = inp.observations.get("age_class")
+    if age not in BEEF_AGE_LABELS:
+        return None
+    weight = inp.carcass_weight_kg if inp.mode == "carcass" else inp.live_weight_kg
+    if weight is None:
+        return None
+    low, high = BEEF_TYPICAL_WEIGHT_KG[inp.mode][age]
+    w_str = f"{weight:.1f}".replace(".", ",")
+    label = "karkas ağırlığı" if inp.mode == "carcass" else "canlı ağırlık"
+    if weight < low:
+        return (
+            f"Girilen {label} ({w_str} kg), seçilen yaş sınıfı ({BEEF_AGE_LABELS[age]}) için "
+            f"tipik aralığın ({int(low)}–{int(high)} kg) altında; yaş sınıfını veya yarım karkas girişini kontrol edin."
+        )
+    if weight > high:
+        return (
+            f"Girilen {label} ({w_str} kg), seçilen yaş sınıfı ({BEEF_AGE_LABELS[age]}) için "
+            f"tipik aralığın ({int(low)}–{int(high)} kg) üzerinde; yaş sınıfını veya tartımı kontrol edin."
+        )
+    return None
+
 
 @dataclass(frozen=True)
 class IntakeInput:
@@ -222,7 +265,15 @@ class IntakePredictor:
         position = {part: i for i, part in enumerate(cutting.model.targets)}
 
         # Ortalar toplami tam olarak carcass_mid olur; yuvarlama artigi en buyuk parcaya eklenir.
+        # Cok kucuk karkaslarda (>=10 parcanin yarisi 0.001'e yuvarlandiginda) tek parcaya negatif
+        # artik binebilir; toplam korunarak en buyuk pozitif parcadan 0.001 kaydirilir.
         mids = distribute(carcass_mid, [_dec(v) for v in r.mid], 3)
+        step = Decimal("0.001")
+        while any(m < 0 for m in mids):
+            neg = next(i for i, m in enumerate(mids) if m < 0)
+            pos = max(range(len(mids)), key=lambda i: (mids[i], -i))
+            mids[neg] += step
+            mids[pos] -= step
         parts = []
         for part in all_parts:
             i = position.get(part)
@@ -232,6 +283,10 @@ class IntakePredictor:
             low, high = qty3(_dec(r.low[i]) * carcass_low), qty3(_dec(r.high[i]) * carcass_high)
             # Cok kucuk karkaslarda yuvarlama artigi ortayi sinirin disina itebilir.
             parts.append({"part": part, **_range((min(low, mids[i]), mids[i], max(high, mids[i])))})
+
+        warnings = [SYNTHETIC_WARNING]
+        if weight_warn := _weight_age_warning(inp):
+            warnings.append(weight_warn)
 
         return {
             "model": {
@@ -248,5 +303,5 @@ class IntakePredictor:
             "parts": parts,
             "unknown_fields": [f for f in OBSERVATION_FIELDS if inp.observations.get(f) is None],
             "supplier_history_used": {"cutting": len(history), "dressing": len(inp.dressing_history)},
-            "warnings": [SYNTHETIC_WARNING],
+            "warnings": warnings,
         }

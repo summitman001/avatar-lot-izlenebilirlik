@@ -365,15 +365,15 @@ func (s *seeder) faz3(ctx context.Context) error {
 		part("KUZU-GULAS", "Kuzu Gulaşlık", "LAMM", "16.0000", 5),
 		{Code: "TOSUN-KEMIKSIZ", Name: "Tüm Tosun (Kemiksiz)", ItemType: "raw", BaseUOM: "kg", LotPrefix: str("TOSUN"), ShelfLifeDays: days(7)},
 		{Code: "TOSUN-KEMIKLI", Name: "Tüm Tosun (Kemikli)", ItemType: "raw", BaseUOM: "kg", LotPrefix: str("TOSUN"), ShelfLifeDays: days(7)},
-		part("DANA-BONFILE", "Dana Bonfile", "DANA", "18.0000", 7),
-		part("DANA-ANTRIKOT", "Dana Antrikot", "DANA", "11.0000", 7),
-		part("DANA-ROASTBEEF", "Dana Roastbeef", "DANA", "11.0000", 7),
-		part("DANA-BUT", "Dana But", "DANA", "9.0000", 7),
-		part("DANA-DOS", "Dana Döş", "DANA", "8.0000", 7),
-		part("DANA-KABURGA", "Dana Kaburga", "DANA", "6.0000", 7),
-		part("DANA-ONKOL", "Dana Ön Kol", "DANA", "7.0000", 7),
-		part("DANA-BOYUN", "Dana Boyun", "DANA", "7.0000", 7),
-		part("DANA-KIYMALIK", "Dana Kıymalık", "DANA", "5.0000", 3),
+		part("DANA-BONFILE", "Dana Bonfile", "DANA", "32.0000", 7),
+		part("DANA-ANTRIKOT", "Dana Antrikot", "DANA", "18.5000", 7),
+		part("DANA-ROASTBEEF", "Dana Roastbeef", "DANA", "17.5000", 7),
+		part("DANA-BUT", "Dana But", "DANA", "11.5000", 7),
+		part("DANA-DOS", "Dana Döş", "DANA", "9.0000", 7),
+		part("DANA-KABURGA", "Dana Kaburga", "DANA", "8.5000", 7),
+		part("DANA-ONKOL", "Dana Ön Kol", "DANA", "10.0000", 7),
+		part("DANA-BOYUN", "Dana Boyun", "DANA", "9.0000", 7),
+		part("DANA-KIYMALIK", "Dana Kıymalık", "DANA", "8.0000", 3),
 		{Code: "DANA-KEMIK-FIRE", Name: "Dana Kemik / Fire", ItemType: "waste", BaseUOM: "kg"},
 	} {
 		v.IsActive, v.LotTracked = true, true
@@ -414,35 +414,72 @@ func (s *seeder) faz3(ctx context.Context) error {
 		slog.Info("urun alanlari guncellendi", "kod", f.code)
 	}
 
-	// Excel "Tum Tosun" kalkulasyonu: parca, referans satis fiyati, kemiksiz ve kemikli beklenen oran.
-	meat := []struct{ code, price, boneless, boneIn string }{
-		{"DANA-BONFILE", "18.0000", "0.0500", "0.0417"},
-		{"DANA-ANTRIKOT", "11.0000", "0.1000", "0.0833"},
-		{"DANA-ROASTBEEF", "11.0000", "0.1000", "0.0833"},
-		{"DANA-BUT", "9.0000", "0.1500", "0.1250"},
-		{"DANA-DOS", "8.0000", "0.1500", "0.1250"},
-		{"DANA-KABURGA", "6.0000", "0.1000", "0.0833"},
-		{"DANA-ONKOL", "7.0000", "0.1000", "0.0833"},
-		{"DANA-BOYUN", "7.0000", "0.1500", "0.1250"},
-		{"DANA-KIYMALIK", "5.0000", "0.1000", "0.0833"},
+	// EU/AHDB gercekci anatomik dana karkas verimleri ve toptan/kasap satis fiyatlari.
+	// Eski Excel ornek degerleri (18/11/... €, bonfile 0.05/0.0417...) hic degistirilmemişse
+	// mevcut veritabaninda da guvenle guncellenir; kullanicinin ozellestirdigi kayitlara dokunulmaz.
+	meat := []struct{ code, price, oldPrice, boneless, oldBoneless, boneIn, oldBoneIn string }{
+		{"DANA-BONFILE", "32.0000", "18.0000", "0.0204", "0.0500", "0.0160", "0.0417"},
+		{"DANA-ANTRIKOT", "18.5000", "11.0000", "0.0484", "0.1000", "0.0380", "0.0833"},
+		{"DANA-ROASTBEEF", "17.5000", "11.0000", "0.0433", "0.1000", "0.0340", "0.0833"},
+		{"DANA-BUT", "11.5000", "9.0000", "0.2866", "0.1500", "0.2250", "0.1250"},
+		{"DANA-DOS", "9.0000", "8.0000", "0.0791", "0.1500", "0.0621", "0.1250"},
+		{"DANA-KABURGA", "8.5000", "6.0000", "0.0955", "0.1000", "0.0750", "0.0833"},
+		{"DANA-ONKOL", "10.0000", "7.0000", "0.1783", "0.1000", "0.1400", "0.0833"},
+		{"DANA-BOYUN", "9.0000", "7.0000", "0.0828", "0.1500", "0.0650", "0.1250"},
+		{"DANA-KIYMALIK", "8.0000", "5.0000", "0.1656", "0.1000", "0.1300", "0.0833"},
+	}
+	legacyBoneless := map[string]struct{ ratio, price string }{}
+	legacyBoneIn := map[string]struct{ ratio, price string }{
+		"DANA-KEMIK-FIRE": {ratio: "0.1667", price: "0.0000"},
 	}
 	boneless := domain.CuttingRecipe{Code: "REC-TOSUN-KEMIKSIZ", Name: "Tüm tosun parçalama (kemiksiz)", AnimalType: "beef_boneless"}
 	boneIn := domain.CuttingRecipe{Code: "REC-TOSUN-KEMIKLI", Name: "Tüm tosun parçalama (kemikli)", AnimalType: "beef_bone_in"}
 	for _, m := range meat {
 		id := s.must(ctx, "item", m.code)
+		if it, err := s.store.GetItem(ctx, id); err != nil {
+			return err
+		} else if it.DefaultSalePrice != nil && it.DefaultSalePrice.Decimal.Equal(amt(m.oldPrice).Decimal) {
+			it.DefaultSalePrice = amtP(m.price)
+			if _, err := s.store.UpdateItem(ctx, it.ID, *it); err != nil {
+				return fmt.Errorf("%s satis fiyati guncellenemedi: %w", m.code, err)
+			}
+			slog.Info("dana parca varsayilan satis fiyati guncellendi", "kod", m.code, "fiyat", m.price)
+		}
+		legacyBoneless[m.code] = struct{ ratio, price string }{ratio: m.oldBoneless, price: m.oldPrice}
+		legacyBoneIn[m.code] = struct{ ratio, price string }{ratio: m.oldBoneIn, price: m.oldPrice}
 		boneless.Lines = append(boneless.Lines, domain.CuttingRecipeLine{PartItemID: id, ExpectedRatio: amt(m.boneless), ReferenceSalePrice: amt(m.price)})
 		boneIn.Lines = append(boneIn.Lines, domain.CuttingRecipeLine{PartItemID: id, ExpectedRatio: amt(m.boneIn), ReferenceSalePrice: amt(m.price)})
 	}
 	boneIn.Lines = append(boneIn.Lines, domain.CuttingRecipeLine{
-		PartItemID: s.must(ctx, "item", "DANA-KEMIK-FIRE"), ExpectedRatio: amt("0.1667"), ReferenceSalePrice: amt("0.0000"), IsWaste: true,
+		PartItemID: s.must(ctx, "item", "DANA-KEMIK-FIRE"), ExpectedRatio: amt("0.2149"), ReferenceSalePrice: amt("0.0000"), IsWaste: true,
 	})
-	// Yalniz yoksa olusturulur: kullanicinin recete ekranindan yaptigi duzenlemeler ezilmez.
-	for _, r := range []domain.CuttingRecipe{boneless, boneIn} {
+	// Mevcut recete yalniz eski Excel ornek degerlerindeyse guncellenir; kullanicinin duzenlemeleri ezilmez.
+	for _, spec := range []struct {
+		recipe domain.CuttingRecipe
+		legacy map[string]struct{ ratio, price string }
+	}{
+		{recipe: boneless, legacy: legacyBoneless},
+		{recipe: boneIn, legacy: legacyBoneIn},
+	} {
+		r := spec.recipe
 		existing, err := s.lookup(ctx, "cutting_recipe", r.Code)
 		if err != nil {
 			return err
 		}
 		if existing != "" {
+			cur, err := s.store.GetCuttingRecipe(ctx, existing)
+			if err != nil {
+				return err
+			}
+			if isLegacyExcelBeefRecipe(cur, spec.legacy) {
+				if err := r.Validate(); err != nil {
+					return fmt.Errorf("%s gecersiz: %w", r.Code, err)
+				}
+				if _, err := s.store.UpdateCuttingRecipe(ctx, existing, r); err != nil {
+					return fmt.Errorf("%s guncellenemedi: %w", r.Code, err)
+				}
+				slog.Info("dana parcalama recetesi anatomik oranlarla guncellendi", "kod", r.Code)
+			}
 			s.record("cutting_recipe", r.Code, existing, true)
 			continue
 		}
@@ -456,6 +493,22 @@ func (s *seeder) faz3(ctx context.Context) error {
 		s.record("cutting_recipe", r.Code, out.ID, false)
 	}
 	return nil
+}
+
+func isLegacyExcelBeefRecipe(rec *domain.CuttingRecipe, legacy map[string]struct{ ratio, price string }) bool {
+	if len(rec.Lines) != len(legacy) {
+		return false
+	}
+	for _, l := range rec.Lines {
+		exp, ok := legacy[l.PartItemCode]
+		if !ok {
+			return false
+		}
+		if !l.ExpectedRatio.Decimal.Equal(amt(exp.ratio).Decimal) || !l.ReferenceSalePrice.Decimal.Equal(amt(exp.price).Decimal) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *seeder) purchases(ctx context.Context) error {

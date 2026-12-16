@@ -22,6 +22,7 @@ import CuttingRecipes from './pages/CuttingRecipes'
 import Dashboard from './pages/Dashboard'
 import InvoiceImportDetail from './pages/InvoiceImportDetail'
 import InvoiceImports from './pages/InvoiceImports'
+import LotDetail from './pages/LotDetail'
 import Lots from './pages/Lots'
 import NotFound from './pages/NotFound'
 import ProductionOrderDetail from './pages/ProductionOrderDetail'
@@ -261,6 +262,8 @@ export default function App() {
             <Route path="/uyarilar" element={<AnomalyAlertsPage />} />
             <Route path="/urunler" element={<Products />} />
             <Route path="/lotlar" element={<Lots />} />
+            <Route path="/lotlar/no/:lotNo" element={<LotDetail />} />
+            <Route path="/lotlar/:id" element={<LotDetail />} />
             <Route path="/stok-hareketleri" element={<StockMovements />} />
             <Route path="/yeniden-isleme" element={<Reprocess />} />
             <Route path="/alislar" element={<Purchases />} />

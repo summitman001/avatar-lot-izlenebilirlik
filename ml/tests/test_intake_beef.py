@@ -27,12 +27,10 @@ def carcass_request(kg: str, kind: str | None = "bone_in", **extra) -> dict:
 
 
 def history_record(carcass: str, bonfile_shift: str = "0", bone: bool = True) -> dict:
-    """Excel oranlarinda bir kesim; bonfile_shift kadar kg kiymaliktan bonfileye kayar."""
+    """Anatomik oranlarda bir kesim; bonfile_shift kadar kg kiymaliktan bonfileye kayar."""
     total = Decimal(carcass)
-    meat = total * 5 / 6 if bone else total
-    share = {"bonfile": "0.05", "antrikot": "0.10", "roastbeef": "0.10", "but": "0.15", "dos": "0.15",
-             "kaburga": "0.10", "onkol": "0.10", "boyun": "0.15", "kiymalik": "0.10"}
-    parts = {p: (meat * Decimal(s)).quantize(Decimal("0.001")) for p, s in share.items()}
+    meat = total * (Decimal("1") - Decimal(str(gen.BASE_BONE))) if bone else total
+    parts = {p: (meat * Decimal(str(s))).quantize(Decimal("0.001")) for p, s in gen.BASE_MEAT_SHARE.items()}
     parts["bonfile"] += Decimal(bonfile_shift)
     parts["kiymalik"] -= Decimal(bonfile_shift)
     parts["kemik_fire"] = total - sum(parts.values()) if bone else Decimal("0.000")
@@ -82,8 +80,44 @@ def test_contract(client, kind):
 
 def test_bone_in_has_bone_share(client):
     bone = by_part(predict(client, carcass_request("1200.000")))["kemik_fire"]
-    assert Decimal("150") < Decimal(bone["mid"]) < Decimal("250")
+    assert Decimal("215") < Decimal(bone["mid"]) < Decimal("305")
     assert Decimal(bone["low"]) < Decimal(bone["high"])
+
+
+def test_anatomical_yield_hierarchy(client):
+    body = predict(
+        client,
+        carcass_request("226.000", "bone_in", sex="male", age_class="adult", fat_class="medium"),
+    )
+    assert_contract(body)
+    parts = {p["part"]: Decimal(p["mid"]) for p in body["parts"]}
+    assert parts["but"] > parts["onkol"] > parts["boyun"]
+    total = Decimal("226.000")
+    assert Decimal("0.011") <= parts["bonfile"] / total <= Decimal("0.022")
+    assert Decimal("0.070") <= (parts["bonfile"] + parts["antrikot"] + parts["roastbeef"]) / total <= Decimal("0.110")
+    assert Decimal("0.180") <= parts["kemik_fire"] / total <= Decimal("0.250")
+    assert sum(parts.values()) == total
+
+
+def test_age_weight_soft_warning(client):
+    low_body = predict(
+        client,
+        carcass_request("226.000", "bone_in", sex="male", age_class="adult", fat_class="medium"),
+    )
+    assert len(low_body["warnings"]) == 2
+    assert "tipik aralığın" in low_body["warnings"][1]
+
+    adult_ok = predict(
+        client,
+        carcass_request("380.000", "bone_in", sex="male", age_class="adult", fat_class="medium"),
+    )
+    assert adult_ok["warnings"] == [intake.SYNTHETIC_WARNING]
+
+    yearling_ok = predict(
+        client,
+        carcass_request("226.000", "bone_in", sex="male", age_class="yearling", fat_class="medium"),
+    )
+    assert yearling_ok["warnings"] == [intake.SYNTHETIC_WARNING]
 
 
 def test_boneless_has_no_bone_share(client):

@@ -1,6 +1,7 @@
 import {
   Alert, Badge, Card, Group, Loader, Paper, SimpleGrid, Stack, Table, Text,
 } from '@mantine/core'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import butIcon from '../assets/cuts/but.svg?raw'
@@ -74,6 +75,9 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
   const partByKey = new Map<string, ForecastPart>(f.parts.map((p) => [p.part, p]))
   const profitMid = Number(f.totals.profit.mid)
   const isLivePreSlaughter = f.inputs.weight_basis === 'live' && f.dressing_ratio != null
+  const SYNTHETIC_PREFIX = 'Model sentetik veriyle'
+  const advisoryWarnings = f.warnings.filter((w) => !w.startsWith(SYNTHETIC_PREFIX))
+  const footnoteWarnings = f.warnings.filter((w) => w.startsWith(SYNTHETIC_PREFIX))
 
   return (
     <Card withBorder>
@@ -102,6 +106,12 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
           Tahmini karkas {num(f.carcass.low, 1, 1)}–{num(f.carcass.high, 1, 1)} kg (randıman %{scalePct(f.dressing_ratio.low)}–{scalePct(f.dressing_ratio.high)})
         </Alert>
       )}
+
+      {advisoryWarnings.map((w, i) => (
+        <Alert key={i} color="gold" variant="light" mb="md" icon={<IconAlertTriangle size={16} />}>
+          {w}
+        </Alert>
+      ))}
 
       <SimpleGrid cols={{ base: 2, md: 5 }} spacing="sm" mb="md">
         <Paper withBorder p="sm" radius="md">
@@ -145,7 +155,13 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
         <Paper withBorder p="md" radius="md" className="carcass-panel">
           <div>
             <Text fz={26} fw={800} lh={1.1}>{speciesText(intake.species, intake.carcass_kind)}</Text>
-            <Text size="sm" c="dimmed">Parça başına beklenen kg</Text>
+            <Text size="sm" c="dimmed">
+              {intake.species === 'beef'
+                ? (intake.carcass_kind === 'boneless'
+                  ? 'Kemiksiz karkastan parça başına beklenen et (kg)'
+                  : 'Kemikli karkas alışından parçalanacak net et ve kemik/fire beklentisi (kg)')
+                : 'Parça başına beklenen kg'}
+            </Text>
           </div>
           <CarcassDiagram species={intake.species} parts={f.parts} active={active} onActive={setActive} />
           <Group gap="xl" justify="center" mt="md">
@@ -208,9 +224,9 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
           </Table>
         </Table.ScrollContainer>
 
-        {f.warnings.length > 0 && (
+        {footnoteWarnings.length > 0 && (
           <Stack gap={4}>
-            {f.warnings.map((w, i) => (
+            {footnoteWarnings.map((w, i) => (
               <Text key={i} size="xs" c="dimmed">{w}</Text>
             ))}
           </Stack>

@@ -2,6 +2,7 @@ import { Alert, Badge, CloseButton, Group, Loader, Select, Table, Text } from '@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
+import { LotLink } from '../components/LotLink'
 import { apiGet, type List, type StockMovement, type Warehouse } from '../lib/api'
 import { qty, unitCost } from '../lib/format'
 import { refTypeLabel } from '../lib/messages'
@@ -82,7 +83,7 @@ export default function StockMovements() {
               <Table.Tr key={m.id}>
                 <Table.Td>{new Date(m.created_at).toLocaleString('tr-TR')}</Table.Td>
                 <Table.Td>
-                  <Text span size="sm" style={{ cursor: 'pointer' }} td="underline" onClick={() => setParam('lot_id', m.lot_id)}>{m.lot_no}</Text>
+                  <LotLink lotId={m.lot_id} lotNo={m.lot_no} />
                 </Table.Td>
                 <Table.Td>{whCode(m.warehouse_id)}</Table.Td>
                 <Table.Td>{MOVEMENT_LABEL[m.movement_type] ?? m.movement_type}</Table.Td>
