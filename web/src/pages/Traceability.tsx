@@ -6,6 +6,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LOT_STATUS, LotStatusBadge, RecallLink, isLotHeld, splitReason } from '../components/LotStatus'
+import { LotLink } from '../components/LotLink'
 import { PageHeader } from '../components/Page'
 import {
   ApiError, apiGet, apiPost,
@@ -67,8 +68,8 @@ function GenealogyTree({ data, onSelect, selectedLotId }: { data: GenealogyRespo
           <Table.Tbody>
             {data.edges.map((e, i) => (
               <Table.Tr key={i}>
-                <Table.Td>{nodeByID.get(e.from_lot_id)?.lot_no ?? e.from_lot_id}</Table.Td>
-                <Table.Td>{nodeByID.get(e.to_lot_id)?.lot_no ?? e.to_lot_id}</Table.Td>
+                <Table.Td><LotLink lotId={e.from_lot_id} lotNo={nodeByID.get(e.from_lot_id)?.lot_no ?? e.from_lot_id} /></Table.Td>
+                <Table.Td><LotLink lotId={e.to_lot_id} lotNo={nodeByID.get(e.to_lot_id)?.lot_no ?? e.to_lot_id} /></Table.Td>
                 <Table.Td ta="right">{qty(e.qty, e.uom)}</Table.Td>
                 <Table.Td>{processLabel(e.process_type)}</Table.Td>
               </Table.Tr>
@@ -95,7 +96,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
           <Table.Tbody>
             {data.nodes.map((n) => (
               <Table.Tr key={n.lot_id}>
-                <Table.Td>{n.lot_no}</Table.Td>
+                <Table.Td><LotLink lotId={n.lot_id} lotNo={n.lot_no} /></Table.Td>
                 <Table.Td>{n.item_name}</Table.Td>
                 <Table.Td ta="right">{n.depth}</Table.Td>
                 <Table.Td ta="right">{qty(n.qty_on_hand_total, n.uom)}</Table.Td>
@@ -136,7 +137,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
 
       {data.nodes.filter((n) => n.sales.length > 0 || n.shipments.length > 0).map((n) => (
         <Card withBorder key={n.lot_id}>
-          <Text fw={600} mb="sm">{n.lot_no} — Sevkiyat ve Satışlar</Text>
+          <Text fw={600} mb="sm"><LotLink lotId={n.lot_id} lotNo={n.lot_no} /> — Sevkiyat ve Satışlar</Text>
           {n.shipments.length > 0 && (
             <Table fz="sm" mb={n.sales.length > 0 ? 'md' : undefined}>
               <Table.Thead>
@@ -193,7 +194,7 @@ function BackwardPanel({ data }: { data: TraceBackwardResponse }) {
         <Table.Tbody>
           {data.nodes.map((n) => (
             <Table.Tr key={n.lot_id}>
-              <Table.Td style={NOWRAP}>{n.lot_no}</Table.Td>
+              <Table.Td style={NOWRAP}><LotLink lotId={n.lot_id} lotNo={n.lot_no} /></Table.Td>
               <Table.Td>{n.item_name}</Table.Td>
               <Table.Td>{n.supplier_name ?? '—'}</Table.Td>
               <Table.Td><Text size="xs">{[n.supplier_phone, n.supplier_email].filter(Boolean).join(' · ') || '—'}</Text></Table.Td>
@@ -242,7 +243,7 @@ function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect:
           <Table.Tbody>
             {data.items.map((lot) => (
               <Table.Tr key={lot.id} onClick={() => onSelect(lot.id)} style={{ cursor: 'pointer' }}>
-                <Table.Td fw={600}>{lot.lot_no}</Table.Td>
+                <Table.Td fw={600}><LotLink lotId={lot.id} lotNo={lot.lot_no} /></Table.Td>
                 <Table.Td>{lot.item_name}</Table.Td>
                 <Table.Td><LotStatusBadge status={lot.status} /></Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{qty(lot.qty_on_hand ?? '0', lot.uom)}</Table.Td>

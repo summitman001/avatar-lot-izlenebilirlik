@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { AnomalyAlertsCard } from '../components/AnomalyAlerts'
+import { LotLink } from '../components/LotLink'
 import {
   ApiError, apiDelete, apiGet, apiPost, apiPut, type CostReportLine, type ExpenseGroup, type Item, type List, type Lot,
   type ProductionCostReport, type ProductionExpense, type ProductionOrder, type StockMovement,
@@ -116,7 +117,7 @@ function SummaryCard({ order }: { order: ProductionOrder }) {
         <Group justify="space-between"><Text size="sm" c="dimmed">Hizmet Faturası</Text><Text size="sm">{order.service_invoice_no ?? '—'}</Text></Group>
         <Group justify="space-between"><Text size="sm" c="dimmed">Çıktı Lotu</Text>
           <Text size="sm">{order.output_lot_id
-            ? <Link to={`/lotlar?q=${order.output_lot_no}`}>{order.output_lot_no}</Link>
+            ? <LotLink lotId={order.output_lot_id} lotNo={order.output_lot_no ?? order.output_lot_id} />
             : '—'}</Text>
         </Group>
         {order.ekp_unit && (
@@ -183,7 +184,7 @@ function InputsTable({ order }: { order: ProductionOrder }) {
         <Table.Tbody>
           {order.inputs!.map((i) => (
             <Table.Tr key={i.id}>
-              <Table.Td><Link to={`/lotlar?q=${i.lot_no}`}>{i.lot_no}</Link></Table.Td>
+              <Table.Td><LotLink lotId={i.lot_id} lotNo={i.lot_no} /></Table.Td>
               <Table.Td>{i.item_name}</Table.Td>
               <Table.Td ta="right">{qty(i.qty_sent)}</Table.Td>
               <Table.Td ta="right">{qty(i.qty_consumed)}</Table.Td>
@@ -292,7 +293,7 @@ function MovementsTimeline({ movements }: { movements: StockMovement[] }) {
       <Text fw={600} mb="sm">Hareket Zaman Çizelgesi</Text>
       <Timeline bulletSize={14} lineWidth={2}>
         {movements.slice().reverse().map((m) => (
-          <Timeline.Item key={m.id} title={`${MOVEMENT_LABEL[m.movement_type] ?? m.movement_type} — ${m.lot_no}`}>
+          <Timeline.Item key={m.id} title={<>{MOVEMENT_LABEL[m.movement_type] ?? m.movement_type} — <LotLink lotId={m.lot_id} lotNo={m.lot_no} /></>}>
             <Text c="dimmed" size="sm">{qty(m.qty)} kg/adet, birim maliyet {unitCost(m.unit_cost)}</Text>
             <Text size="xs" c="dimmed">{new Date(m.created_at).toLocaleString('tr-TR')}</Text>
           </Timeline.Item>

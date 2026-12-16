@@ -6,6 +6,7 @@ import { IconDownload } from '@tabler/icons-react'
 import { Link, useParams } from 'react-router-dom'
 import { DownstreamCell, DownstreamModal, type DownstreamTarget } from '../components/Downstream'
 import { PageHeader } from '../components/Page'
+import { LotLink } from '../components/LotLink'
 import { API_URL, ApiError, apiGet, apiPatch, apiPost, type Recall } from '../lib/api'
 import { qty } from '../lib/format'
 import { StatusText } from '../components/StatusText'
@@ -54,7 +55,7 @@ export default function RecallDetail() {
       <PageHeader mb="xs" title={recall.recall_no}
         eyebrow={<>
           <Anchor component={Link} to="/geri-cagirma" size="sm">Geri Çağırma</Anchor> · Kök lot:{' '}
-          <Link to={`/izlenebilirlik?lot_id=${recall.root_lot_id}`}>{recall.root_lot_no}</Link> — {recall.reason}
+          <LotLink lotId={recall.root_lot_id} lotNo={recall.root_lot_no} /> — {recall.reason}
         </>}
         badges={<StatusText color={recall.status === 'open' ? 'red' : 'gray'}>{recall.status === 'open' ? 'Açık' : 'Kapalı'}</StatusText>}
         actions={<>
@@ -79,7 +80,7 @@ export default function RecallDetail() {
           <Table.Tbody>
             {recall.affected_lots?.map((l) => (
               <Table.Tr key={l.lot_id}>
-                <Table.Td><Link to={`/izlenebilirlik?lot_id=${l.lot_id}`}>{l.lot_no}</Link></Table.Td>
+                <Table.Td><LotLink lotId={l.lot_id} lotNo={l.lot_no} /></Table.Td>
                 <Table.Td>{l.item_name}</Table.Td>
                 <Table.Td ta="right">{l.depth}</Table.Td>
                 <Table.Td ta="right">{qty(l.qty_on_hand, l.uom)}</Table.Td>
@@ -108,7 +109,7 @@ export default function RecallDetail() {
                   {c.has_violation && <Badge color="red" variant="filled" ml="xs" size="xs">offline ihlal</Badge>}
                 </Table.Td>
                 <Table.Td><Text size="xs">{[c.customer_phone, c.customer_email].filter(Boolean).join(' · ') || '—'}</Text></Table.Td>
-                <Table.Td style={NOWRAP}>{c.lot_no}</Table.Td>
+                <Table.Td style={NOWRAP}><LotLink lotId={c.lot_id} lotNo={c.lot_no} /></Table.Td>
                 <Table.Td style={NOWRAP}>{c.shipment_nos?.length ? c.shipment_nos.map((no) => <div key={no}>{no}</div>) : '—'}</Table.Td>
                 <Table.Td ta="right">{qty(c.qty_shipped)}</Table.Td>
                 <Table.Td ta="right">{qty(c.qty_returned)}</Table.Td>

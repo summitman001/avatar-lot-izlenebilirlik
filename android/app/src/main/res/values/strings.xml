@@ -155,7 +155,7 @@
     <string name="remote_offline">Bu ekran için internet gerekir</string>
     <string name="remote_failed">Sunucuya ulaşılamadı</string>
     <string name="retry">Tekrar dene</string>
-    <string name="intakes_empty">Henüz hayvan giriş fişi yok.</string>
+    <string name="intakes_empty">Henüz hayvan alım fişi yok.</string>
     <string name="intake_weight_live">%1$s canlı</string>
     <string name="intake_weight_carcass">%1$s karkas</string>
     <string name="intake_mode_live">Canlı</string>

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiGet, type ProductionCostRow, type ProductionCostsReport, type ProductionOrderStatus } from '../../lib/api'
 import { money, qty } from '../../lib/format'
 import { STATUS } from '../../pages/ProductionOrders'
+import { LotLink } from '../LotLink'
 import { StatCard, StatGrid } from '../Page'
 import { DateRange, ItemSelect, ReportTable, SupplierSelect, useFilters, type Column } from './ReportTable'
 
@@ -11,7 +12,7 @@ const COLUMNS: Column<ProductionCostRow>[] = [
   { label: 'Durum', get: (r) => STATUS[r.status]?.label ?? r.status },
   { label: 'Ürün', get: (r) => r.product_name },
   { label: 'Üretici', get: (r) => r.producer_name },
-  { label: 'Çıktı lotu', get: (r) => r.output_lot_no },
+  { label: 'Çıktı lotu', get: (r) => r.output_lot_no, render: (r) => r.output_lot_no ? <LotLink lotNo={r.output_lot_no} /> : '—' },
   { label: 'Teslim (adet)', get: (r) => r.received_qty, kind: 'qty' },
   { label: 'Girdi', get: (r) => r.input_kg_total, kind: 'kg' },
   { label: 'Çıktı', get: (r) => r.output_kg, kind: 'kg' },

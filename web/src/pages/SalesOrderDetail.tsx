@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
+import { LotLink } from '../components/LotLink'
 import { ApiError, apiGet, apiPost, type SalesOrder } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
@@ -67,7 +68,7 @@ export default function SalesOrderDetail() {
               return (
                 <Table.Tr key={l.id}>
                   <Table.Td>
-                    <Link to={`/lotlar?q=${l.lot_no}`}>{l.lot_no}</Link>
+                    <LotLink lotId={l.lot_id} lotNo={l.lot_no} />
                     {l.recall_violation && <Badge color="red" variant="filled" ml="xs">Bloke lot satışı</Badge>}
                     {l.negative_stock_violation && <Badge color="red" variant="filled" ml="xs">Stok yetersizken satıldı</Badge>}
                     {milli(l.returned_qty) > 0 && <Text span size="xs" c="dimmed" ml="xs">İade: {qty(l.returned_qty)}</Text>}
@@ -110,7 +111,7 @@ export default function SalesOrderDetail() {
                   <Table.Td>{new Date(sh.shipped_at).toLocaleString('tr-TR')}</Table.Td>
                   <Table.Td>
                     {sh.lines?.map((l) => (
-                      <Text key={l.id} size="sm">{l.lot_no}: {qty(l.qty)}</Text>
+                      <Text key={l.id} size="sm"><LotLink lotId={l.lot_id} lotNo={l.lot_no} />: {qty(l.qty)}</Text>
                     ))}
                   </Table.Td>
                 </Table.Tr>

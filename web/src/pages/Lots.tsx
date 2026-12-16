@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { LotLink } from '../components/LotLink'
 import { LOT_STATUS as STATUS, LotReason, LotStatusBadge } from '../components/LotStatus'
 import { ApiError, apiGet, apiPost, type List, type Lot, type StockMovement, type StockTransfer, type Warehouse } from '../lib/api'
 import { money, qty as fmtQty, unitCost } from '../lib/format'
@@ -113,7 +114,12 @@ export default function Lots() {
               {data.items.map((lot) => (
                 <Table.Tr key={lot.id}>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    <Link to={`/izlenebilirlik?lot_id=${lot.id}`}>{lot.lot_no}</Link>
+                    <LotLink lotId={lot.id} lotNo={lot.lot_no} />
+                    {lot.root_lot_id && lot.root_lot_no && lot.root_lot_id !== lot.id && (
+                      <Text size="xs" c="dimmed" mt={2}>
+                        Kök: <LotLink lotId={lot.root_lot_id} lotNo={lot.root_lot_no} />
+                      </Text>
+                    )}
                     <Text size="xs" c="dimmed" mt={2}>Giriş {lot.received_or_produced_at}</Text>
                     <MismatchBadge lot={lot} />
                   </Table.Td>

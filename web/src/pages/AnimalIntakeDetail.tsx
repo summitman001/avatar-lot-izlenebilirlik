@@ -94,7 +94,7 @@ export default function AnimalIntakeDetail() {
         <PageHeader
           mb="xs"
           title={a.intake_no}
-          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Girişi</Anchor> · {speciesText(a.species, a.carcass_kind)} — {a.supplier_name}</>}
+          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Alımı</Anchor> · {speciesText(a.species, a.carcass_kind)} — {a.supplier_name}</>}
           badges={(
             <>
               <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
@@ -147,7 +147,7 @@ export default function AnimalIntakeDetail() {
       <Card withBorder className="intake-print-card">
         <Group justify="space-between" align="flex-start" mb="md">
           <div>
-            <Text size="xs" c="dimmed">HAYVAN GİRİŞ FİŞİ</Text>
+            <Text size="xs" c="dimmed">HAYVAN ALIM FİŞİ</Text>
             <Text fz={22} fw={700}>{a.intake_no}</Text>
           </div>
           <Group gap="xs">
@@ -501,7 +501,7 @@ function CancelModal({
       <Stack>
         {formError && <Alert color="red">{formError}</Alert>}
         <Text size="sm">
-          Bu hayvan giriş fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
+          Bu hayvan alım fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
         </Text>
         <Group justify="flex-end">
           <Button onClick={onClose}>Vazgeç</Button>

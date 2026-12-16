@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LotSearch } from '../components/LotSearch'
+import { LotLink } from '../components/LotLink'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { ApiError, apiGet, apiPost, type List, type Lot, type Recall, type TraceForwardResponse } from '../lib/api'
 import { StatusText } from '../components/StatusText'
@@ -52,7 +53,7 @@ export default function Recalls() {
             {rows.map((r) => (
               <Table.Tr key={r.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/geri-cagirma/${r.id}`)}>
                 <Table.Td>{r.recall_no}</Table.Td>
-                <Table.Td>{r.root_lot_no}</Table.Td>
+                <Table.Td><LotLink lotId={r.root_lot_id} lotNo={r.root_lot_no} /></Table.Td>
                 <Table.Td>{r.reason}</Table.Td>
                 <Table.Td><StatusText color={STATUS_COLOR[r.status]}>{STATUS_LABEL[r.status]}</StatusText></Table.Td>
                 <Table.Td ta="right">{r.affected_lot_count}</Table.Td>

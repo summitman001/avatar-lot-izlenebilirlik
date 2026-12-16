@@ -3,6 +3,7 @@ import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
+import { LotLink } from '../components/LotLink'
 import { LotReason, LotStatusBadge } from '../components/LotStatus'
 import { ApiError, apiGet, type PurchaseReceiptDetail } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
@@ -63,7 +64,7 @@ export default function PurchaseReceiptDetailPage() {
             {r.lines.map((l) => (
               <Table.Tr key={l.id} bg={l.has_mismatch ? 'var(--mantine-color-red-light)' : undefined}>
                 <Table.Td>{l.item_name} <Text span size="xs" c="dimmed">({l.item_code})</Text></Table.Td>
-                <Table.Td><Link to={`/lotlar?q=${l.lot_no}`}>{l.lot_no}</Link></Table.Td>
+                <Table.Td><LotLink lotId={l.lot_id} lotNo={l.lot_no} /></Table.Td>
                 <Table.Td ta="right">{qty(l.qty, r.lots.find((x) => x.id === l.lot_id)?.uom)}</Table.Td>
                 <Table.Td ta="right">{unitCost(l.unit_price)}</Table.Td>
                 <Table.Td ta="right" fw={l.has_mismatch ? 700 : undefined}>{money(l.line_total)}</Table.Td>
@@ -97,7 +98,7 @@ export default function PurchaseReceiptDetailPage() {
           <Table.Tbody>
             {r.lots.map((lot) => (
               <Table.Tr key={lot.id}>
-                <Table.Td><Link to={`/lotlar?q=${lot.lot_no}`}>{lot.lot_no}</Link></Table.Td>
+                <Table.Td><LotLink lotId={lot.id} lotNo={lot.lot_no} /></Table.Td>
                 <Table.Td>{lot.item_name}</Table.Td>
                 <Table.Td ta="right">{qty(lot.initial_qty, lot.uom)}</Table.Td>
                 <Table.Td ta="right">{qty(lot.qty_on_hand, lot.uom)}</Table.Td>
@@ -125,7 +126,7 @@ export default function PurchaseReceiptDetailPage() {
           <Table.Tbody>
             {r.movements.map((m) => (
               <Table.Tr key={m.id}>
-                <Table.Td>{m.lot_no}</Table.Td>
+                <Table.Td><LotLink lotId={m.lot_id} lotNo={m.lot_no} /></Table.Td>
                 <Table.Td ta="right">{qty(m.qty)}</Table.Td>
                 <Table.Td ta="right">{unitCost(m.unit_cost)}</Table.Td>
                 <Table.Td>{new Date(m.created_at).toLocaleString('tr-TR')}</Table.Td>

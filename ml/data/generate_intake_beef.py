@@ -1,8 +1,10 @@
 """Sentetik dana hayvan girisi verisi: python -m data.generate_intake_beef [--out DIR]
 
 400 dana; tedarikci, cinsiyet, yas sinifi, yaglilik, canli agirlik, randiman ve parca oranlari.
-Temel parca oranlari Excel "Tum Tosun" kalkulasyonundan (kemiksiz 1.000 kg, kemikli 1.200 kg) gelir;
-dagilimlar ve etkiler varsayimdir, olcum degildir. BU VERI SENTETIKTIR.
+Temel parca oranlari gercekci EU/AHDB dana karkas anatomisi verimlerini yansitir (kemikli karkas
+toplami = %100, kemik/fire ~%21,5, net et ~%78,5; But > On Kol > Kiymalik > Kaburga > Boyun >
+Dos > Antrikot > Roastbeef > Bonfile). Dagilimlar ve etkiler varsayimdir, olcum degildir.
+BU VERI SENTETIKTIR.
 
 Parca kg degerleri KEMIKLI kesimi anlatir (kemik_fire dahil, parcalar toplami = karkas birebir).
 Kemiksiz model ayni satirlardan, et parcalarinin kendi toplamina oranla egitilir.
@@ -47,42 +49,60 @@ DRESSING_EFFECT = {
 }
 DRESSING_SIGMA = 0.017
 
-# Etin parcalara dagilimi (toplam 1). Yazilmayan parca icin etki 0; her etki satirinin toplami 0.
+# Etin parcalara dagilimi (toplam 1). EU/AHDB anatomik oranlari (1 - 0.215 = 0.785 ile carpilinca
+# kemikli karkas paylari elde edilir). Yazilmayan parca icin etki 0; her etki satirinin toplami 0.
 BASE_MEAT_SHARE = {
-    "bonfile": 0.05, "antrikot": 0.10, "roastbeef": 0.10, "but": 0.15, "dos": 0.15,
-    "kaburga": 0.10, "onkol": 0.10, "boyun": 0.15, "kiymalik": 0.10,
+    "bonfile": 0.0204,    # ~1.60% karkas
+    "antrikot": 0.0484,   # ~3.80% karkas
+    "roastbeef": 0.0433,  # ~3.40% karkas
+    "but": 0.2866,        # ~22.50% karkas (en büyük parça)
+    "dos": 0.0791,        # ~6.21% karkas
+    "kaburga": 0.0955,    # ~7.50% karkas
+    "onkol": 0.1783,      # ~14.00% karkas (2. büyük parça)
+    "boyun": 0.0828,      # ~6.50% karkas
+    "kiymalik": 0.1656,   # ~13.00% karkas
 }
 MEAT_EFFECT = {
     "fat_class": {
-        "lean": {"but": 0.010, "antrikot": 0.004, "dos": -0.006, "kiymalik": -0.008},
+        "lean": {"but": 0.012, "onkol": 0.004, "antrikot": 0.003, "dos": -0.007, "kiymalik": -0.012},
         "medium": {},
-        "fat": {"but": -0.010, "antrikot": -0.004, "dos": 0.006, "kiymalik": 0.008},
+        "fat": {"but": -0.012, "onkol": -0.004, "antrikot": -0.003, "dos": 0.007, "kiymalik": 0.012},
     },
     "age_class": {
-        "young": {"but": 0.006, "boyun": -0.006},
+        "young": {"but": 0.008, "boyun": -0.005, "dos": -0.003},
         "yearling": {},
-        "adult": {"but": -0.006, "boyun": 0.006},
+        "adult": {"but": -0.008, "boyun": 0.005, "dos": 0.003},
     },
     "sex": {
-        "male": {"boyun": 0.005, "dos": -0.005},
-        "female": {"boyun": -0.005, "dos": 0.005},
+        "male": {"boyun": 0.005, "onkol": 0.004, "but": -0.004, "dos": -0.005},
+        "female": {"boyun": -0.005, "onkol": -0.004, "but": 0.004, "dos": 0.005},
     },
     "supplier_id": {
-        "S1": {"but": 0.006, "kiymalik": -0.006},
+        "S1": {"but": 0.008, "kiymalik": -0.008},
         "S2": {},
-        "S3": {"but": -0.006, "kiymalik": 0.006},
-        "S4": {"but": 0.003, "kiymalik": -0.003},
-        "S5": {"but": -0.003, "kiymalik": 0.003},
+        "S3": {"but": -0.008, "kiymalik": 0.008},
+        "S4": {"but": 0.004, "kiymalik": -0.004},
+        "S5": {"but": -0.004, "kiymalik": 0.004},
     },
 }
-MEAT_SIGMA = 0.0035
-MIN_SHARE = 0.01
+MEAT_SIGMA = {
+    "bonfile": 0.0012,
+    "antrikot": 0.0022,
+    "roastbeef": 0.0020,
+    "but": 0.0045,
+    "dos": 0.0028,
+    "kaburga": 0.0028,
+    "onkol": 0.0035,
+    "boyun": 0.0028,
+    "kiymalik": 0.0040,
+}
+MIN_SHARE = 0.005
 
-BASE_BONE = 1 / 6
+BASE_BONE = 0.215
 BONE_EFFECT = {
-    "fat_class": {"lean": -0.008, "medium": 0.0, "fat": 0.012},
-    "age_class": {"young": 0.014, "yearling": 0.0, "adult": -0.008},
-    "sex": {"male": -0.003, "female": 0.003},
+    "fat_class": {"lean": -0.008, "medium": 0.0, "fat": 0.014},
+    "age_class": {"young": 0.015, "yearling": 0.0, "adult": -0.008},
+    "sex": {"male": -0.004, "female": 0.004},
     "supplier_id": {"S1": -0.008, "S2": 0.0, "S3": 0.008, "S4": -0.004, "S5": 0.004},
 }
 BONE_SIGMA = 0.008
@@ -117,7 +137,7 @@ def generate(seed: int = SEED, n_animals: int = N_ANIMALS) -> list[dict[str, str
             max(
                 BASE_MEAT_SHARE[p]
                 + sum(row[traits[name]].get(p, 0.0) for name, row in MEAT_EFFECT.items())
-                + rng.normal(0, MEAT_SIGMA),
+                + rng.normal(0, MEAT_SIGMA[p]),
                 MIN_SHARE,
             )
             for p in MEAT_PARTS

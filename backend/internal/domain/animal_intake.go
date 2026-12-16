@@ -563,10 +563,58 @@ type AnimalIntakeForecast struct {
 	Warnings        []string        `json:"warnings"`
 }
 
+// constrainedRevenue sabit/sinirli karkas agirligi kisiti (sum w_i = targetWeight) ve parca basina
+// kg_low <= w_i <= kg_high altinda olasi minimum veya maksimum satisi (fire=0 dahil) hesaplar.
+func constrainedRevenue(parts []ForecastPart, targetWeight decimal.Decimal, minimize bool) decimal.Decimal {
+	type entry struct {
+		span  decimal.Decimal
+		price decimal.Decimal
+	}
+	entries := make([]entry, 0, len(parts))
+	rev := decimal.Zero
+	sumLow := decimal.Zero
+	for _, p := range parts {
+		low := p.KgLow.Decimal
+		span := p.KgHigh.Decimal.Sub(low)
+		if span.IsNegative() {
+			span = decimal.Zero
+		}
+		price := decimal.Zero
+		if !IsWastePart(p.Part) {
+			price = p.SalePrice.Decimal
+		}
+		rev = rev.Add(low.Mul(price))
+		sumLow = sumLow.Add(low)
+		entries = append(entries, entry{span: span, price: price})
+	}
+	rem := targetWeight.Sub(sumLow)
+	if rem.IsPositive() {
+		sort.SliceStable(entries, func(i, j int) bool {
+			if minimize {
+				return entries[i].price.Cmp(entries[j].price) < 0
+			}
+			return entries[i].price.Cmp(entries[j].price) > 0
+		})
+		for _, e := range entries {
+			if !rem.IsPositive() {
+				break
+			}
+			add := rem
+			if e.span.LessThan(add) {
+				add = e.span
+			}
+			rev = rev.Add(add.Mul(e.price))
+			rem = rem.Sub(add)
+		}
+	}
+	return Round2(rev)
+}
+
 // CompleteForecast maliyet dagitimini ve ciro/kar toplamlarini doldurur (Bolum 4.4). Dagitim orta
 // agirliklar uzerinden AllocateCutting (deger yontemi) ile yapilir; girdi birim maliyeti
 // round4(toplam maliyet / karkas.mid), beyan edilen toplam yok. Fire sifir deger alir. Ciro alt/ust
-// sinirlari birlikte gerceklesmesi beklenmeyen kotumser/iyimser sinirlardir.
+// sinirlari toplam karkas agirligi kisitini (sum w_i = W_karkas) koruyarak her parcayi [kg_low, kg_high]
+// araliginda tutan en kotu ve en iyi dagilimlarin satis tutaridir.
 func CompleteForecast(f *AnimalIntakeForecast, totalCost decimal.Decimal) error {
 	totalCost = Round2(totalCost)
 	parts := make([]Part, len(f.Parts))
@@ -583,7 +631,7 @@ func CompleteForecast(f *AnimalIntakeForecast, totalCost decimal.Decimal) error 
 	if err != nil {
 		return err
 	}
-	revenue := [3]decimal.Decimal{}
+	revMid := decimal.Zero
 	for i := range f.Parts {
 		p := &f.Parts[i]
 		alloc, err := decimal.NewFromString(res.Parts[i].AllocatedCost)
@@ -598,16 +646,20 @@ func CompleteForecast(f *AnimalIntakeForecast, totalCost decimal.Decimal) error 
 		if IsWastePart(p.Part) {
 			continue
 		}
-		for j, kg := range []decimal.Decimal{p.KgLow.Decimal, p.KgMid.Decimal, p.KgHigh.Decimal} {
-			revenue[j] = revenue[j].Add(kg.Mul(p.SalePrice.Decimal))
-		}
+		revMid = revMid.Add(p.KgMid.Decimal.Mul(p.SalePrice.Decimal))
 	}
-	for j := range revenue {
-		revenue[j] = Round2(revenue[j])
+	revMid = Round2(revMid)
+	revLow := constrainedRevenue(f.Parts, f.Carcass.Low.Decimal, true)
+	revHigh := constrainedRevenue(f.Parts, f.Carcass.High.Decimal, false)
+	if revLow.GreaterThan(revMid) {
+		revLow = revMid
+	}
+	if revHigh.LessThan(revMid) {
+		revHigh = revMid
 	}
 	margin := decimal.Zero
-	if revenue[1].IsPositive() {
-		margin = revenue[1].Sub(totalCost).Mul(decimal.NewFromInt(100)).DivRound(revenue[1], 2)
+	if revMid.IsPositive() {
+		margin = revMid.Sub(totalCost).Mul(decimal.NewFromInt(100)).DivRound(revMid, 2)
 	}
 	perKg := func(carcass Qty) Amount {
 		if !carcass.IsPositive() {
@@ -619,9 +671,9 @@ func CompleteForecast(f *AnimalIntakeForecast, totalCost decimal.Decimal) error 
 		TotalCost: NewMoney(totalCost),
 		// dusuk maliyet yuksek karkastan gelir
 		EffectiveCostPerKg: AmountRange{Low: perKg(f.Carcass.High), Mid: perKg(f.Carcass.Mid), High: perKg(f.Carcass.Low)},
-		Revenue:            MoneyRange{Low: NewMoney(revenue[0]), Mid: NewMoney(revenue[1]), High: NewMoney(revenue[2])},
+		Revenue:            MoneyRange{Low: NewMoney(revLow), Mid: NewMoney(revMid), High: NewMoney(revHigh)},
 		Profit: MoneyRange{
-			Low: NewMoney(revenue[0].Sub(totalCost)), Mid: NewMoney(revenue[1].Sub(totalCost)), High: NewMoney(revenue[2].Sub(totalCost)),
+			Low: NewMoney(revLow.Sub(totalCost)), Mid: NewMoney(revMid.Sub(totalCost)), High: NewMoney(revHigh.Sub(totalCost)),
 		},
 		MarginPctMid: NewMoney(margin),
 	}

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { LotLink } from '../components/LotLink'
 import {
   ApiError, apiGet, apiPost, type AppSettings, type CuttingAllocationMethod, type CuttingOrder, type CuttingRecipe,
   type List, type Lot,
@@ -66,7 +67,7 @@ export default function CuttingOrders() {
             {rows.map((o) => (
               <Table.Tr key={o.id} onClick={() => navigate(`/parcalama/${o.id}`)} style={{ cursor: 'pointer' }}>
                 <Table.Td>{o.order_no}</Table.Td>
-                <Table.Td>{o.input_lot_no}{(o.inputs?.length ?? 0) > 1 && <Text span c="dimmed"> +{o.inputs!.length - 1} lot</Text>}</Table.Td>
+                <Table.Td><LotLink lotId={o.input_lot_id} lotNo={o.input_lot_no} />{(o.inputs?.length ?? 0) > 1 && <Text span c="dimmed"> +{o.inputs!.length - 1} lot</Text>}</Table.Td>
                 <Table.Td>{o.input_item_name}</Table.Td>
                 <Table.Td ta="right">{qty(o.input_weight_kg)}</Table.Td>
                 <Table.Td>

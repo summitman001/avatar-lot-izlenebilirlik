@@ -22,6 +22,7 @@ import CuttingRecipes from './pages/CuttingRecipes'
 import Dashboard from './pages/Dashboard'
 import InvoiceImportDetail from './pages/InvoiceImportDetail'
 import InvoiceImports from './pages/InvoiceImports'
+import LotDetail from './pages/LotDetail'
 import Lots from './pages/Lots'
 import NotFound from './pages/NotFound'
 import ProductionOrderDetail from './pages/ProductionOrderDetail'
@@ -47,7 +48,7 @@ const MENU = [
   { path: '/lotlar', label: 'Lotlar', icon: IconStack2 },
   { path: '/stok-hareketleri', label: 'Stok Hareketleri', icon: IconArrowsExchange },
   { path: '/alislar', label: 'Alışlar', icon: IconTruckDelivery },
-  { path: '/hayvan-girisi', label: 'Hayvan Girişi', icon: IconScale },
+  { path: '/hayvan-girisi', label: 'Hayvan Alımı', icon: IconScale },
   { path: '/fatura-okuma', label: 'Fatura Okuma', icon: IconFileInvoice },
   { path: '/dis-uretim', label: 'Dış Üretim', icon: IconBuildingFactory2 },
   { path: '/parcalama', label: 'Parçalama', icon: IconMeat },
@@ -262,6 +263,8 @@ export default function App() {
             <Route path="/uyarilar" element={<AnomalyAlertsPage />} />
             <Route path="/urunler" element={<Products />} />
             <Route path="/lotlar" element={<Lots />} />
+            <Route path="/lotlar/no/:lotNo" element={<LotDetail />} />
+            <Route path="/lotlar/:id" element={<LotDetail />} />
             <Route path="/stok-hareketleri" element={<StockMovements />} />
             <Route path="/yeniden-isleme" element={<Reprocess />} />
             <Route path="/alislar" element={<Purchases />} />

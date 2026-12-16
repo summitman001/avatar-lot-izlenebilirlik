@@ -1,8 +1,10 @@
 import { Alert, Group, Select, Stack } from '@mantine/core'
+import { Fragment } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiGet, type YieldComparisonReport, type YieldComparisonRow } from '../../lib/api'
 import { pct } from '../../lib/format'
 import { ANIMAL_TYPE_OPTIONS, animalTypeLabel } from '../../lib/messages'
+import { LotLink } from '../LotLink'
 import { StatCard, StatGrid } from '../Page'
 import { DateRange, ItemSelect, ReportTable, SupplierSelect, useFilters, type Column } from './ReportTable'
 
@@ -11,7 +13,13 @@ const COLUMNS: Column<YieldComparisonRow>[] = [
   { label: 'Tarih', get: (r) => r.cut_at, kind: 'date' },
   { label: 'Hayvan türü', get: (r) => animalTypeLabel(r.animal_type) },
   { label: 'Giriş ürünü', get: (r) => r.input_item_code },
-  { label: 'Giriş lotları', get: (r) => r.input_lot_nos.join(', ') },
+  {
+    label: 'Giriş lotları',
+    get: (r) => r.input_lot_nos.join(', '),
+    render: (r) => r.input_lot_nos.length
+      ? <>{r.input_lot_nos.map((no, i) => <Fragment key={no}>{i > 0 && ', '}<LotLink lotNo={no} /></Fragment>)}</>
+      : '—',
+  },
   { label: 'Tedarikçi', get: (r) => r.supplier_names.join(', ') },
   { label: 'Giriş', get: (r) => r.input_weight_kg, kind: 'kg' },
   { label: 'Satılabilir', get: (r) => r.sellable_kg, kind: 'kg' },

@@ -8,7 +8,7 @@ import { StatCard, StatGrid } from '../Page'
 import { ReportTable, WarehouseSelect, useFilters, type Column } from './ReportTable'
 
 const COLUMNS: Column<InventoryValuationRow>[] = [
-  { label: 'Lot', get: (r) => r.lot_no, to: (r) => `/lotlar?q=${encodeURIComponent(r.lot_no)}` },
+  { label: 'Lot', get: (r) => r.lot_no, to: (r) => `/lotlar/${r.lot_id}` },
   { label: 'Ürün kodu', get: (r) => r.item_code },
   { label: 'Ürün', get: (r) => r.item_name },
   { label: 'Tip', get: (r) => TYPE_LABEL[r.item_type] ?? r.item_type },
