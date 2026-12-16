@@ -277,7 +277,7 @@ func TestCompleteForecastStubExample(t *testing.T) {
 	got := []string{tt.Revenue.Low.StringFixed(2), tt.Revenue.Mid.StringFixed(2), tt.Revenue.High.StringFixed(2),
 		tt.Profit.Low.StringFixed(2), tt.Profit.Mid.StringFixed(2), tt.Profit.High.StringFixed(2), tt.MarginPctMid.StringFixed(2),
 		tt.EffectiveCostPerKg.Low.StringFixed(4), tt.EffectiveCostPerKg.Mid.StringFixed(4), tt.EffectiveCostPerKg.High.StringFixed(4)}
-	want := []string{"300.58", "319.75", "338.95", "13.08", "32.25", "51.45", "10.09", "11.5000", "11.5000", "11.5000"}
+	want := []string{"314.56", "319.75", "324.94", "27.06", "32.25", "37.44", "10.09", "11.5000", "11.5000", "11.5000"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("toplamlar %v, beklenen %v", got, want)
@@ -361,5 +361,61 @@ func TestCompleteForecastBeef(t *testing.T) {
 	}
 	if fl.Totals.Revenue.Mid.StringFixed(2) != "8500.00" || fl.Totals.Profit.Mid.StringFixed(2) != "0.00" {
 		t.Fatalf("kemiksiz dana ciro/kar beklenmeyen: %+v", fl.Totals)
+	}
+}
+
+func TestCompleteForecastConstrainedRevenueBounds(t *testing.T) {
+	// Sabit 360 kg dana karkas: bagimsiz alt/ust toplamindan belirgin bicimde daha dar olmali
+	// (fire dahil tum parcalar [kg_low, kg_high] icinde ve toplam tam 360 kg).
+	rows := []struct{ part, low, mid, high, price string }{
+		{"bonfile", "5.417", "5.838", "6.259", "32.00"},
+		{"antrikot", "13.149", "13.948", "14.747", "18.50"},
+		{"roastbeef", "11.732", "12.438", "13.144", "17.50"},
+		{"but", "75.031", "78.397", "81.763", "11.50"},
+		{"dos", "21.013", "22.043", "23.073", "9.00"},
+		{"kaburga", "26.365", "27.474", "28.583", "8.50"},
+		{"onkol", "50.902", "52.342", "53.782", "10.00"},
+		{"boyun", "25.480", "26.492", "27.504", "9.00"},
+		{"kiymalik", "45.249", "47.542", "49.835", "8.00"},
+		{"kemik_fire", "68.870", "73.486", "78.102", "0.00"},
+	}
+	f := AnimalIntakeForecast{
+		Inputs:  ForecastInputs{Species: SpeciesBeef, CarcassKind: strp(CarcassKindBoneIn)},
+		Carcass: CarcassForecast{QtyRange: QtyRange{Low: *qp("360.000"), Mid: *qp("360.000"), High: *qp("360.000")}, Source: "given"},
+	}
+	naiveLow, naiveHigh := decimal.Zero, decimal.Zero
+	for _, r := range rows {
+		p := ForecastPart{Part: r.part, KgLow: *qp(r.low), KgMid: *qp(r.mid), KgHigh: *qp(r.high), SalePrice: *ap(r.price)}
+		f.Parts = append(f.Parts, p)
+		if !IsWastePart(r.part) {
+			naiveLow = naiveLow.Add(p.KgLow.Decimal.Mul(p.SalePrice.Decimal))
+			naiveHigh = naiveHigh.Add(p.KgHigh.Decimal.Mul(p.SalePrice.Decimal))
+		}
+	}
+	if err := CompleteForecast(&f, decimal.RequireFromString("2347.60")); err != nil {
+		t.Fatal(err)
+	}
+	rev := f.Totals.Revenue
+	if !rev.Low.LessThan(rev.Mid.Decimal) || !rev.Mid.LessThan(rev.High.Decimal) {
+		t.Fatalf("ciro araligi low < mid < high olmali: %+v", rev)
+	}
+	if !rev.Low.GreaterThan(Round2(naiveLow)) || !rev.High.LessThan(Round2(naiveHigh)) {
+		t.Fatalf("kisitli ciro bagimsiz sinirlardan daha dar olmali: got=[%s, %s] naive=[%s, %s]",
+			rev.Low.StringFixed(2), rev.High.StringFixed(2), Round2(naiveLow).StringFixed(2), Round2(naiveHigh).StringFixed(2))
+	}
+
+	// Canli mod (karkas low < mid < high): ciro sirasi korunmali.
+	live := AnimalIntakeForecast{
+		Carcass: CarcassForecast{QtyRange: QtyRange{Low: *qp("23.000"), Mid: *qp("24.000"), High: *qp("25.000")}, Source: "predicted"},
+	}
+	for _, p := range IntakeParts {
+		live.Parts = append(live.Parts, ForecastPart{Part: p, KgLow: *qp("3.000"), KgMid: *qp("3.428"), KgHigh: *qp("4.000"), SalePrice: *ap("10.00")})
+	}
+	live.Parts[0].KgMid = *qp("3.432")
+	if err := CompleteForecast(&live, decimal.RequireFromString("305.00")); err != nil {
+		t.Fatal(err)
+	}
+	if live.Totals.Revenue.Low.GreaterThan(live.Totals.Revenue.Mid.Decimal) || live.Totals.Revenue.Mid.GreaterThan(live.Totals.Revenue.High.Decimal) {
+		t.Fatalf("canli modda ciro sirasi bozuk: %+v", live.Totals.Revenue)
 	}
 }

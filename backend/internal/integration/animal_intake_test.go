@@ -368,12 +368,12 @@ func TestAnimalIntakeCarcassFlow(t *testing.T) {
 	}
 	if fc.str("totals", "total_cost") != "287.50" ||
 		fc.str("totals", "effective_cost_per_kg", "mid") != "11.5000" ||
-		fc.str("totals", "revenue", "low") != "300.58" ||
+		fc.str("totals", "revenue", "low") != "314.56" ||
 		fc.str("totals", "revenue", "mid") != "319.75" ||
-		fc.str("totals", "revenue", "high") != "338.95" ||
-		fc.str("totals", "profit", "low") != "13.08" ||
+		fc.str("totals", "revenue", "high") != "324.94" ||
+		fc.str("totals", "profit", "low") != "27.06" ||
 		fc.str("totals", "profit", "mid") != "32.25" ||
-		fc.str("totals", "profit", "high") != "51.45" ||
+		fc.str("totals", "profit", "high") != "37.44" ||
 		fc.str("totals", "margin_pct_mid") != "10.09" {
 		t.Fatalf("forecast totals beklenmeyen: %s", fc.Raw)
 	}
@@ -660,6 +660,32 @@ func TestAnimalIntakeSupplierHistory(t *testing.T) {
 	}
 	if req.SupplierDressingHistory[0].LiveKg != "50.000" || req.SupplierDressingHistory[0].CarcassKg != "23.520" {
 		t.Fatalf("dressing gecmis degeri hatali (soguk esdegeri 23.520 olmali): %+v", req.SupplierDressingHistory[0])
+	}
+
+	// Tur izolasyonu: ayni tedarikcinin kapanmis kuzu emri ve kesilmis canli kuzusu dana tahminini etkilemez.
+	_ = e.beefIntakeFixture()
+	beef := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "beef", "carcass_kind": "bone_in", "supplier_id": fx.supplier,
+		"weighed_at": "2026-12-09T10:00:00Z", "carcass_weight_kg": "360.000", "carcass_state": "cold",
+		"price_basis": "per_kg", "unit_price": "6.4100",
+	}), 201)
+	beefFC := e.must(e.do("GET", "/api/v1/animal-intakes/"+beef.str("id")+"/forecast", nil), 200)
+	beefHist, _ := beefFC.JSON["supplier_history"].(map[string]any)
+	if beefHist["cutting"] != float64(0) || beefHist["dressing"] != float64(0) {
+		t.Fatalf("kuzu gecmisi dana sayacina sizmamali: %s", beefFC.Raw)
+	}
+
+	// Taslak parcalama emri sayaca dahil edilmez.
+	e.must(e.do("POST", "/api/v1/animal-intakes/"+second.str("id")+"/receive", map[string]any{"warehouse_id": fx.warehouse}), 200)
+	e.must(e.do("POST", "/api/v1/animal-intakes/"+second.str("id")+"/cutting-order", map[string]any{}), 201)
+	third := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "lamb", "supplier_id": fx.supplier, "weighed_at": "2026-12-09T11:00:00Z",
+		"carcass_weight_kg": "20.000", "carcass_state": "cold", "price_basis": "per_kg", "unit_price": "8.5000",
+	}), 201)
+	thirdFC := e.must(e.do("GET", "/api/v1/animal-intakes/"+third.str("id")+"/forecast", nil), 200)
+	thirdHist, _ := thirdFC.JSON["supplier_history"].(map[string]any)
+	if thirdHist["cutting"] != float64(1) {
+		t.Fatalf("taslak parcalama emri sayilmamali (cutting=1 beklenirdi): %s", thirdFC.Raw)
 	}
 }
 

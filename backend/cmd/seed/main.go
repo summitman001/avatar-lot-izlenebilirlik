@@ -207,13 +207,22 @@ func (s *seeder) customers(ctx context.Context) error {
 }
 
 func (s *seeder) items(ctx context.Context, goldenDir string) error {
-	// VARSAYIM: parca VKP'si = recete referans satis fiyati; raf omurleri sogutulmus urun icin tipik
-	// degerlerdir, yarisma dokumanindan gelmez (docs/assumptions.md, "VKP varsayımı", "Raf ömrü").
+	// Gercekci toptan/kasap kuzu parca varsayilan satis fiyatlari (Sirt > But > Kol > Kiyma > Kaburga > Gerdan;
+	// 8,50 €/kg karkas alisina karsi ~%25 brut marj). Eski cutting_case.json fiyatlarindaysa mevcut DB'de de
+	// guvenle guncellenir; kullanici ozellestirmelerine dokunulmaz.
+	lambPartPrices := []struct{ code, price, oldPrice string }{
+		{"KUZU-SIRT", "18.0000", "18.0000"},
+		{"KUZU-BUT", "13.8000", "16.0000"},
+		{"KUZU-KOL", "12.2000", "15.0000"},
+		{"KUZU-KIYMA", "11.8000", "11.0000"},
+		{"KUZU-KABURGA", "9.8000", "12.0000"},
+		{"KUZU-GERDAN", "8.8000", "10.0000"},
+	}
 	partPrice := map[string]*domain.Amount{}
-	for _, p := range loadRecipe(goldenDir) {
-		if !p.IsWaste {
-			partPrice[recipePartItem[p.Part]] = amtP(p.ReferenceSalePrice)
-		}
+	oldLambPrice := map[string]string{}
+	for _, p := range lambPartPrices {
+		partPrice[p.code] = amtP(p.price)
+		oldLambPrice[p.code] = p.oldPrice
 	}
 	days := func(n int) *int { return &n }
 	// cut_type: stok simgesi ve kasap semasi bolgesi (docs/hayvan-girisi-gorev-dosyasi.md, Bolum 7.1).
@@ -244,6 +253,19 @@ func (s *seeder) items(ctx context.Context, goldenDir string) error {
 			return err
 		}
 		if existing != "" {
+			if oldStr, ok := oldLambPrice[v.Code]; ok && v.DefaultSalePrice != nil && !v.DefaultSalePrice.Decimal.Equal(amt(oldStr).Decimal) {
+				it, err := s.store.GetItem(ctx, existing)
+				if err != nil {
+					return err
+				}
+				if it.DefaultSalePrice != nil && it.DefaultSalePrice.Decimal.Equal(amt(oldStr).Decimal) {
+					it.DefaultSalePrice = v.DefaultSalePrice
+					if _, err := s.store.UpdateItem(ctx, it.ID, *it); err != nil {
+						return fmt.Errorf("%s satis fiyati guncellenemedi: %w", v.Code, err)
+					}
+					slog.Info("kuzu parca varsayilan satis fiyati guncellendi", "kod", v.Code, "fiyat", v.DefaultSalePrice.StringFixed(4))
+				}
+			}
 			s.record("item", v.Code, existing, true)
 			continue
 		}

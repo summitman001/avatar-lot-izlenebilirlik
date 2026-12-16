@@ -18,7 +18,7 @@ import {
   ApiError, apiGet,
   type AnimalIntake, type AnimalIntakeForecast, type ForecastPart, type IntakePartKey,
 } from '../lib/api'
-import { money, num, pct, qty, unitCost } from '../lib/format'
+import { money, num, pct, unitCost } from '../lib/format'
 import { CarcassDiagram } from './CarcassDiagram'
 import { InlineSvg } from './InlineSvg'
 import { StatusText } from './StatusText'
@@ -93,7 +93,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
             <StatusText>Sentetik veriyle eğitilmiş model</StatusText>
           )}
           <StatusText color="brand">
-            Bu tedarikçiden {f.supplier_history.cutting} kesim
+            Bu tedarikçiden {f.supplier_history.cutting} kapalı {intake.species === 'beef' ? 'dana' : 'koyun'} kesimi
           </StatusText>
           {f.unknown_fields.length > 0 && (
             <StatusText color="gold">{formatUnknownFieldsHint(f.unknown_fields)}</StatusText>
@@ -160,7 +160,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                 ? (intake.carcass_kind === 'boneless'
                   ? 'Kemiksiz karkastan parça başına beklenen et (kg)'
                   : 'Kemikli karkas alışından parçalanacak net et ve kemik/fire beklentisi (kg)')
-                : 'Parça başına beklenen kg'}
+                : 'Kemikli parçalama beklentisi — kemikli parçalar, kemiksiz kıyma ve fire (kg)'}
             </Text>
           </div>
           <CarcassDiagram species={intake.species} parts={f.parts} active={active} onActive={setActive} />
@@ -206,16 +206,16 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                     {PART_LABEL[p.part] ?? p.item_name}
                     {isWastePart(p.part) && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
                   </Table.Td>
-                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                    {num(p.kg_low)} – {num(p.kg_high)} kg
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                    {num(p.kg_low, 3, 3)} – {num(p.kg_high, 3, 3)} kg
                   </Table.Td>
-                  <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap' }}>
-                    {qty(p.kg_mid, 'kg')}
+                  <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                    {num(p.kg_mid, 3, 3)} kg
                   </Table.Td>
-                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                     {isWastePart(p.part) ? '—' : unitCost(p.sale_price)}
                   </Table.Td>
-                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                     {isWastePart(p.part) ? '—' : unitCost(p.cost_per_kg)}
                   </Table.Td>
                 </Table.Tr>
