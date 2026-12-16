@@ -49,7 +49,7 @@ export function NewAnimalIntakeModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={isEdit ? `Fişi Düzenle (${intake.intake_no})` : 'Yeni Hayvan Girişi'}
+      title={isEdit ? `Fişi Düzenle (${intake.intake_no})` : 'Yeni Hayvan Alımı'}
       size="lg"
       // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
       transitionProps={{ transition: 'fade' }}

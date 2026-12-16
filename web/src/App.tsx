@@ -48,7 +48,7 @@ const MENU = [
   { path: '/lotlar', label: 'Lotlar', icon: IconStack2 },
   { path: '/stok-hareketleri', label: 'Stok Hareketleri', icon: IconArrowsExchange },
   { path: '/alislar', label: 'Alışlar', icon: IconTruckDelivery },
-  { path: '/hayvan-girisi', label: 'Hayvan Girişi', icon: IconScale },
+  { path: '/hayvan-girisi', label: 'Hayvan Alımı', icon: IconScale },
   { path: '/fatura-okuma', label: 'Fatura Okuma', icon: IconFileInvoice },
   { path: '/dis-uretim', label: 'Dış Üretim', icon: IconBuildingFactory2 },
   { path: '/parcalama', label: 'Parçalama', icon: IconMeat },

@@ -54,8 +54,8 @@ export default function AnimalIntakes() {
     <>
       <PageHeader
         eyebrow="Kesilmiş (karkas) alınan hayvanın tartı fişi"
-        title="Hayvan Girişi"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Hayvan Girişi</Button>}
+        title="Hayvan Alımı"
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Hayvan Alımı</Button>}
       />
       <Group mb="md" gap="lg">
         <FilterChips

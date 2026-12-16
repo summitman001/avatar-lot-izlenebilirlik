@@ -23,7 +23,7 @@ const ORIGIN_LABEL: Record<string, string> = {
   cutting_output: 'Parçalama çıktısı',
   production_output: 'Dış üretim çıktısı',
   reprocess_output: 'Yeniden işleme çıktısı',
-  animal_intake: 'Hayvan girişi',
+  animal_intake: 'Hayvan alımı',
 }
 
 const ROLE_LABEL: Record<'produced_by' | 'consumed_in', { label: string; color: string }> = {
@@ -184,7 +184,7 @@ export default function LotDetail() {
         <Text fw={600} mb="sm">Hayvan Kökeni</Text>
         {data.animal_origins.length === 0 ? (
           <Text size="sm" c="dimmed">
-            Bu lot bir hayvan giriş fişine bağlı değil (doğrudan alış veya harici hammadde).
+            Bu lot bir hayvan alım fişine bağlı değil (doğrudan alış veya harici hammadde).
           </Text>
         ) : (
           <Stack gap="md">
