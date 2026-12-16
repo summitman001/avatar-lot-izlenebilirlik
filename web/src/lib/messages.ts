@@ -1,5 +1,6 @@
 // Kullaniciya gorunen metinler. API alan adlari ve kodlari (lines[0], INSUFFICIENT_STOCK, VERIM_DUSUK)
 // sozlesmenin parcasidir, Android ve testler bunlara dayanir; bu yuzden API'de degil, burada cevrilir.
+import type { CuttingAllocationMethod, ExpenseGroup } from './api'
 import { num } from './format'
 
 const ROW_LABEL: Record<string, string> = {
@@ -23,6 +24,10 @@ const FIELD_LABEL: Record<string, string> = {
   transport_cost: 'nakliye ücreti', slaughter_cost: 'kesimhane ücreti', invoice_no: 'fatura no',
   cut_type: 'kesim tipi', sex: 'cinsiyet', age_class: 'yaş sınıfı', fat_class: 'yağlılık',
   species: 'tür', mode: 'mod',
+  cutting_default_allocation_method: 'varsayılan dağıtım yöntemi', cutting_weight_tolerance_kg: 'ağırlık toleransı',
+  lot_prefix: 'lot öneki', lot_tracked: 'lot takibi', manual_unit_cost: 'elle birim maliyet',
+  actual_output_weight_kg: 'tartılan toplam ağırlık', expense_group: 'gider grubu', category: 'kategori',
+  description: 'açıklama', amount: 'tutar', animal_type: 'hayvan türü',
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -62,6 +67,7 @@ const WARNING_LABEL: Record<string, string> = {
   WEIGHT_IMBALANCE: 'Ağırlık dengesi tutmuyor',
   QTY_VARIANCE: 'Miktar sapması',
   INVOICED_QTY_MISMATCH: 'Fatura miktarı farklı',
+  ALLOCATION_TOTAL_MISMATCH: 'Elle girilen maliyetler alış maliyetini tutmuyor',
 }
 const WARNING_RE = new RegExp(`\\b(${Object.keys(WARNING_LABEL).join('|')})\\b`, 'g')
 
@@ -114,6 +120,44 @@ const ALERT_TYPE_LABEL: Record<string, string> = {
 export const alertTypeLabel = (code: string) => ALERT_TYPE_LABEL[code] ?? code
 
 export const warningLabel = (code: string) => WARNING_LABEL[code] ?? code
+
+// Faz 3 değer kümeleri (docs/faz3-eksikler-gorev-dosyasi.md 3.1). Sıra, açılır listelerdeki sıradır.
+export const ALLOCATION_METHOD_LABEL: Record<CuttingAllocationMethod, string> = {
+  quantity: 'Ağırlığa göre', value: 'Satış değerine göre', manual: 'Elle (kalkülasyon)',
+}
+
+const ANIMAL_TYPE_LABEL: Record<string, string> = {
+  lamb: 'Kuzu', beef_boneless: 'Tosun (Kemiksiz)', beef_bone_in: 'Tosun (Kemikli)',
+}
+export const animalTypeLabel = (code: string) => ANIMAL_TYPE_LABEL[code] ?? code
+export const ANIMAL_TYPE_OPTIONS = Object.entries(ANIMAL_TYPE_LABEL).map(([value, label]) => ({ value, label }))
+
+export const EXPENSE_GROUP_LABEL: Record<ExpenseGroup, string> = { producer: 'Üretici gideri', overhead: 'Genel gider' }
+
+export const EXPENSE_CATEGORIES: Record<ExpenseGroup, { value: string; label: string }[]> = {
+  producer: [
+    { value: 'spice', label: 'Baharat' },
+    { value: 'casing', label: 'Bağırsak' },
+    { value: 'packaging', label: 'Ambalaj' },
+    { value: 'label', label: 'Etiket' },
+    { value: 'labor', label: 'Üretim işçiliği' },
+    { value: 'other_producer', label: 'Diğer üretici gideri' },
+  ],
+  overhead: [
+    { value: 'transport_out', label: 'Üreticiye nakliye' },
+    { value: 'transport_in', label: 'Geri nakliye' },
+    { value: 'receiving_qc', label: 'Mal kabul ve kalite kontrol' },
+    { value: 'storage_cooling', label: 'Depo ve soğutma' },
+    { value: 'order_processing', label: 'Sipariş işleme' },
+    { value: 'invoicing_accounting', label: 'Fatura ve muhasebe' },
+    { value: 'sales', label: 'Satış' },
+    { value: 'general_admin', label: 'Genel yönetim' },
+    { value: 'other_overhead', label: 'Diğer genel gider' },
+  ],
+}
+const EXPENSE_CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
+  Object.values(EXPENSE_CATEGORIES).flat().map((c) => [c.value, c.label]))
+export const expenseCategoryLabel = (code: string) => EXPENSE_CATEGORY_LABEL[code] ?? code
 
 const PROCESS_LABEL: Record<string, string> = {
   production: 'Dış üretim', cutting: 'Parçalama', reprocess: 'Yeniden işleme', repack: 'Yeniden paketleme',

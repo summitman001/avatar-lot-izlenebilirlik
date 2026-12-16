@@ -6,7 +6,7 @@ import { useHotkeys, useLocalStorage } from '@mantine/hooks'
 import {
   IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconFileInvoice,
   IconLayoutDashboard, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMeat, IconMoon, IconRoute, IconScale, IconSearch, IconShoppingCart, IconStack2,
-  IconRecycle, IconSun, IconTruckDelivery,
+  IconRecycle, IconReportAnalytics, IconSettings, IconSun, IconTruckDelivery,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState, type MouseEvent } from 'react'
@@ -18,6 +18,7 @@ import AnimalIntakes from './pages/AnimalIntakes'
 import AnomalyAlertsPage from './pages/AnomalyAlerts'
 import CuttingOrderDetail from './pages/CuttingOrderDetail'
 import CuttingOrders from './pages/CuttingOrders'
+import CuttingRecipes from './pages/CuttingRecipes'
 import Dashboard from './pages/Dashboard'
 import InvoiceImportDetail from './pages/InvoiceImportDetail'
 import InvoiceImports from './pages/InvoiceImports'
@@ -34,6 +35,8 @@ import Reprocess from './pages/Reprocess'
 import Recalls from './pages/Recalls'
 import SalesOrderDetail from './pages/SalesOrderDetail'
 import SalesOrders from './pages/SalesOrders'
+import Reports from './pages/Reports'
+import Settings from './pages/Settings'
 import StockMovements from './pages/StockMovements'
 import Traceability from './pages/Traceability'
 
@@ -54,6 +57,8 @@ const MENU = [
   { path: '/geri-cagirma', label: 'Geri Çağırma', icon: IconArrowBackUp },
   { path: '/tahminler', label: 'Tahminler', icon: IconChartLine },
   { path: '/uyarilar', label: 'Uyarılar', icon: IconAlertTriangle },
+  { path: '/raporlar', label: 'Raporlar', icon: IconReportAnalytics },
+  { path: '/ayarlar', label: 'Ayarlar', icon: IconSettings },
 ]
 
 function ApiStatus() {
@@ -268,12 +273,15 @@ export default function App() {
             <Route path="/dis-uretim" element={<ProductionOrders />} />
             <Route path="/dis-uretim/:id" element={<ProductionOrderDetail />} />
             <Route path="/parcalama" element={<CuttingOrders />} />
+            <Route path="/parcalama/receteler" element={<CuttingRecipes />} />
             <Route path="/parcalama/:id" element={<CuttingOrderDetail />} />
             <Route path="/satis-sevkiyat" element={<SalesOrders />} />
             <Route path="/satis-sevkiyat/:id" element={<SalesOrderDetail />} />
             <Route path="/izlenebilirlik" element={<Traceability />} />
             <Route path="/geri-cagirma" element={<Recalls />} />
             <Route path="/geri-cagirma/:id" element={<RecallDetail />} />
+            <Route path="/raporlar" element={<Reports />} />
+            <Route path="/ayarlar" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>

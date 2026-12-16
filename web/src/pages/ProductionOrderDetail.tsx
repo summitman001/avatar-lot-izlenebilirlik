@@ -6,14 +6,15 @@ import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { PageHeader } from '../components/Page'
+import { PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { AnomalyAlertsCard } from '../components/AnomalyAlerts'
 import {
-  ApiError, apiGet, apiPost, type List, type Lot, type ProductionCostReport,
-  type ProductionOrder, type StockMovement,
+  ApiError, apiDelete, apiGet, apiPost, apiPut, type CostReportLine, type ExpenseGroup, type Item, type List, type Lot,
+  type ProductionCostReport, type ProductionExpense, type ProductionOrder, type StockMovement,
 } from '../lib/api'
+import { toCents } from '../lib/cutting'
 import { money, num, pct, qty, unitCost } from '../lib/format'
-import { modelLabel, warningLabel } from '../lib/messages'
+import { EXPENSE_CATEGORIES, EXPENSE_GROUP_LABEL, expenseCategoryLabel, modelLabel, warningLabel } from '../lib/messages'
 
 const STEPS: ProductionOrder['status'][] = ['draft', 'materials_sent', 'received', 'closed']
 const STEP_LABEL: Record<ProductionOrder['status'], string> = {
@@ -40,6 +41,10 @@ export default function ProductionOrderDetail() {
     queryKey: ['production-order', id, 'movements'],
     queryFn: () => apiGet<List<StockMovement>>(`/production-orders/${id}/movements`),
     enabled: orderQuery.data?.status !== 'draft',
+  })
+  const expensesQuery = useQuery({
+    queryKey: ['production-order', id, 'expenses'],
+    queryFn: () => apiGet<List<ProductionExpense>>(`/production-orders/${id}/expenses`),
   })
   const costReportQuery = useQuery({
     queryKey: ['production-order', id, 'cost-report'],
@@ -80,6 +85,11 @@ export default function ProductionOrderDetail() {
       )}
 
       {order.inputs && order.inputs.length > 0 && <InputsTable order={order} />}
+
+      {expensesQuery.error && <Alert color="red">{expensesQuery.error.message}</Alert>}
+      {expensesQuery.data && (['producer', 'overhead'] as const).map((g) => (
+        <ExpensesCard key={g} order={order} group={g} expenses={expensesQuery.data.items} onChanged={invalidate} />
+      ))}
 
       {order.status === 'materials_sent' && <ReceiveForm orderId={id} onDone={invalidate} />}
 
@@ -185,37 +195,83 @@ function InputsTable({ order }: { order: ProductionOrder }) {
   )
 }
 
+// Üretim Maliyeti (Herstellkosten) stok maliyetidir; Tam Maliyet (Selbstkosten) = + genel giderler, yalnızca rapordur.
+// Faz 3 öncesi yanıtta (gider alanları yok) eski tek tablo görünür.
 function CostReportCard({ report: r }: { report: ProductionCostReport }) {
+  const faz3 = r.herstellkosten_total != null
   return (
     <Card withBorder>
-      <Text fw={600} mb="sm">Maliyet Raporu</Text>
+      <Text fw={600} mb="sm">Maliyet Dökümü</Text>
       <Table mb="sm">
         <Table.Thead>
           <Table.Tr><Table.Th>Maliyet Unsuru</Table.Th><Table.Th ta="right">Miktar</Table.Th><Table.Th ta="right">Birim Fiyat</Table.Th><Table.Th ta="right">Tutar</Table.Th></Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {r.lines.map((l, i) => (
-            <Table.Tr key={i}>
-              <Table.Td>{l.label}</Table.Td>
-              <Table.Td ta="right">{qty(l.qty)}</Table.Td>
-              <Table.Td ta="right">{unitCost(l.unit_price)}</Table.Td>
-              <Table.Td ta="right">{money(l.amount)}</Table.Td>
-            </Table.Tr>
-          ))}
-          <Table.Tr><Table.Td colSpan={3} fw={700}>Toplam Maliyet</Table.Td><Table.Td ta="right" fw={700}>{money(r.total_cost)}</Table.Td></Table.Tr>
+          {faz3 && <SectionRow label="1. Üretim Maliyeti (Herstellkosten)" />}
+          <CostLines lines={r.lines} />
+          {faz3 && <CostLines lines={r.producer_expense_lines ?? []} />}
+          <TotalRow label={faz3 ? 'Üretim Maliyeti' : 'Toplam Maliyet'} total={r.herstellkosten_total ?? r.total_cost}
+            perUnit={faz3 ? r.herstellkosten_display : undefined} />
+          {faz3 && (
+            <>
+              <SectionRow label="2. Tam Maliyet (Selbstkosten)" />
+              <CostLines lines={r.overhead_lines ?? []} />
+              <TotalRow label="Genel Giderler" total={r.overhead_total} perUnit={r.overhead_display} muted />
+              <TotalRow label="Tam Maliyet" total={r.selbstkosten_total} perUnit={r.selbstkosten_display} />
+            </>
+          )}
         </Table.Tbody>
       </Table>
+      {faz3 && (
+        <Text size="xs" c="dimmed" mb="sm">
+          Mamul lotunun stok değeri üretim maliyetiyle tutulur. Genel giderler yalnızca tam maliyete girer, stok değerini değiştirmez.
+        </Text>
+      )}
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat label="EKP (birim)" value={money(r.ekp_display)} />
         <Stat label="EKP (kg başına)" value={unitCost(r.ekp_per_kg)} />
         <Stat label="Verim (girdi kg)" value={pct(r.yield_input_pct)} />
-        <Stat label="Verim (et oranı)" value={num(r.yield_meat_ratio)} />
+        {faz3 ? <Stat label="Kuruma kaybı" value={qty(r.drying_loss_kg, 'kg')} /> : <Stat label="Verim (et oranı)" value={num(r.yield_meat_ratio)} />}
         <Stat label="Ciro" value={money(r.revenue)} />
-        <Stat label="Brüt Kâr (toplam)" value={money(r.gross_profit_total)} />
-        <Stat label="Marj" value={pct(r.margin_pct)} />
+        {faz3 ? (
+          <>
+            <Stat label="Net kâr (tam maliyete göre)" value={money(r.net_profit_total)} />
+            <Stat label="Net marj" value={pct(r.net_margin_pct)} />
+          </>
+        ) : (
+          <>
+            <Stat label="Brüt Kâr (toplam)" value={money(r.gross_profit_total)} />
+            <Stat label="Marj" value={pct(r.margin_pct)} />
+          </>
+        )}
         <Stat label="Planlanan/Teslim Farkı" value={pct(r.qty_variance_pct)} />
       </SimpleGrid>
     </Card>
+  )
+}
+
+function CostLines({ lines }: { lines: CostReportLine[] }) {
+  return lines.map((l, i) => (
+    <Table.Tr key={`${l.label}-${i}`}>
+      <Table.Td>{l.label}</Table.Td>
+      <Table.Td ta="right">{qty(l.qty)}</Table.Td>
+      <Table.Td ta="right">{unitCost(l.unit_price)}</Table.Td>
+      <Table.Td ta="right">{money(l.amount)}</Table.Td>
+    </Table.Tr>
+  ))
+}
+
+function SectionRow({ label }: { label: string }) {
+  return <Table.Tr><Table.Td colSpan={4} fw={700} pt="md">{label}</Table.Td></Table.Tr>
+}
+
+function TotalRow({ label, total, perUnit, muted }: { label: string; total?: string | null; perUnit?: string | null; muted?: boolean }) {
+  return (
+    <Table.Tr>
+      <Table.Td colSpan={2} fw={muted ? 500 : 700}>{label}</Table.Td>
+      <Table.Td ta="right" c="dimmed">{perUnit != null ? `paket başı ${money(perUnit)}` : ''}</Table.Td>
+      <Table.Td ta="right" fw={muted ? 500 : 700}>{money(total)}</Table.Td>
+    </Table.Tr>
   )
 }
 
@@ -245,6 +301,106 @@ function MovementsTimeline({ movements }: { movements: StockMovement[] }) {
 }
 
 // ---------------------------------------------------------------------------
+// Giderler (Faz 3): üretici gideri teslimden sonra, genel gider kapanıştan sonra değişmez (sunucu 409 döner).
+// ---------------------------------------------------------------------------
+
+const EXPENSE_LOCKED: Record<ExpenseGroup, ProductionOrder['status'][]> = { producer: ['received', 'closed'], overhead: ['closed'] }
+const EXPENSE_HELP: Record<ExpenseGroup, string> = {
+  producer: 'Üreticinin faturaladığı baharat, bağırsak, ambalaj, etiket, işçilik gibi kalemler. Üretim maliyetine (stok maliyeti) girer.',
+  overhead: 'Nakliye, depo, sipariş işleme, satış, yönetim gibi genel giderler. Yalnızca tam maliyete girer, stok değerini değiştirmez.',
+}
+const EXPENSE_LOCK_HINT: Record<ExpenseGroup, string> = {
+  producer: 'Stok maliyeti kesinleştiği için kilitli: mamul teslim alındıktan sonra üretici gideri değiştirilemez.',
+  overhead: 'Sipariş kapandığı için kilitli.',
+}
+
+function ExpensesCard({ order, group, expenses, onChanged }: {
+  order: ProductionOrder; group: ExpenseGroup; expenses: ProductionExpense[]; onChanged: () => void
+}) {
+  const rows = expenses.filter((e) => e.expense_group === group)
+  const locked = EXPENSE_LOCKED[group].includes(order.status)
+  const [editing, setEditing] = useState<ProductionExpense | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
+  const [description, setDescription] = useState('')
+  const [amount, setAmount] = useState<number | ''>('')
+  const reset = () => { setEditing(null); setCategory(null); setDescription(''); setAmount('') }
+  const base = `/production-orders/${order.id}/expenses`
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body = {
+        expense_group: group,
+        category,
+        // Açıklama veritabanında zorunlu; boş bırakılırsa kategorinin adı yazılır.
+        description: description.trim() || expenseCategoryLabel(category!),
+        amount: Number(amount).toFixed(2),
+      }
+      return editing ? apiPut<ProductionExpense>(`${base}/${editing.id}`, body) : apiPost<ProductionExpense>(base, body)
+    },
+    onSuccess: () => { reset(); onChanged() },
+  })
+  const remove = useMutation({ mutationFn: (id: string) => apiDelete(`${base}/${id}`), onSuccess: onChanged })
+  const totalCents = rows.reduce((s, e) => s + toCents(e.amount), 0)
+  const error = save.error ?? remove.error
+
+  return (
+    <Card withBorder>
+      <Group justify="space-between" mb={4}>
+        <Text fw={600}>{group === 'producer' ? 'Üretici Giderleri' : 'Genel Giderler'}</Text>
+        <Text fw={600}>{money((totalCents / 100).toFixed(2))}</Text>
+      </Group>
+      <Text size="xs" c="dimmed" mb="sm">{EXPENSE_HELP[group]}</Text>
+      {error && <Alert color="red" mb="sm">{err(error)}</Alert>}
+      {rows.length > 0 && (
+        <Table mb="sm">
+          <Table.Thead>
+            <Table.Tr><Table.Th>Kategori</Table.Th><Table.Th>Açıklama</Table.Th><Table.Th ta="right">Tutar</Table.Th>{!locked && <Table.Th />}</Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((e) => (
+              <Table.Tr key={e.id} bg={editing?.id === e.id ? 'var(--mantine-color-default-hover)' : undefined}>
+                <Table.Td>{expenseCategoryLabel(e.category)}</Table.Td>
+                <Table.Td>{e.description}</Table.Td>
+                <Table.Td ta="right">{money(e.amount)}</Table.Td>
+                {!locked && (
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                    <Button size="compact-xs" variant="subtle" onClick={() => {
+                      setEditing(e); setCategory(e.category); setDescription(e.description); setAmount(Number(e.amount))
+                    }}>Düzenle</Button>
+                    <ActionIcon color="red" variant="subtle" aria-label={`${e.description} giderini sil`} loading={remove.isPending && remove.variables === e.id}
+                      onClick={() => remove.mutate(e.id)}>
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Table.Td>
+                )}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      {locked ? (
+        <Text size="sm" c="dimmed">{EXPENSE_LOCK_HINT[group]}</Text>
+      ) : (
+        <Group gap="xs" align="flex-end" wrap="nowrap">
+          <Select label="Kategori" w={230} allowDeselect={false} placeholder="Seçin"
+            data={EXPENSE_CATEGORIES[group]} value={category} onChange={setCategory} />
+          <TextInput label="Açıklama" flex={1} placeholder={category ? expenseCategoryLabel(category) : 'ör. Baharat karışımı'}
+            value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
+          <NumberInput label="Tutar" w={140} min={0} decimalScale={2} hideControls value={amount}
+            onChange={(v) => setAmount(v === '' ? '' : Number(v))}
+            rightSection={<Text size="xs" c="dimmed">€</Text>} rightSectionPointerEvents="none" />
+          <Button loading={save.isPending} disabled={!category || amount === ''} onClick={() => save.mutate()}
+            aria-label={editing ? `${EXPENSE_GROUP_LABEL[group]} güncelle` : `${EXPENSE_GROUP_LABEL[group]} ekle`}>
+            {editing ? 'Güncelle' : 'Ekle'}
+          </Button>
+          {editing && <Button variant="default" onClick={reset}>Vazgeç</Button>}
+        </Group>
+      )}
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Formlar
 // ---------------------------------------------------------------------------
 
@@ -256,6 +412,12 @@ function SendMaterialsForm({ orderId, externalWarehouseId, onDone }: { orderId: 
     queryKey: ['lots', 'active'],
     queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active' }),
   })
+  const items = useQuery({
+    queryKey: ['items', 'summary'],
+    queryFn: () => apiGet<List<Item>>('/items', { limit: String(SUMMARY_LIMIT) }),
+  })
+  // Hammadde kategorisi olmayan lotu sunucu reddeder (ör. Bütün Kuzu); parçalama çıktıları (kıyma, gulaş) kategorili gelir.
+  const categoryOf = new Map(items.data?.items.map((i) => [i.id, i.material_category]) ?? [])
 
   const send = useMutation({
     mutationFn: () =>
@@ -269,9 +431,11 @@ function SendMaterialsForm({ orderId, externalWarehouseId, onDone }: { orderId: 
     onError: (e) => setFormError(err(e)),
   })
 
-  const lotOptions = (lots.data?.items ?? []).map((l) => ({
-    value: l.id, label: `${l.lot_no} — ${l.item_name} (${qty(l.qty_on_hand ?? '0', l.uom)} mevcut)`,
-  }))
+  const lotOptions = (lots.data?.items ?? [])
+    .filter((l) => !items.data || categoryOf.get(l.item_id))
+    .map((l) => ({
+      value: l.id, label: `${l.lot_no} — ${l.item_name} (${qty(l.qty_on_hand ?? '0', l.uom)} mevcut)`,
+    }))
 
   return (
     <Card withBorder>
@@ -279,6 +443,7 @@ function SendMaterialsForm({ orderId, externalWarehouseId, onDone }: { orderId: 
         <Text span c="dimmed" size="sm">(→ {externalWarehouseId ? 'dış üretici deposu' : ''})</Text>
       </Text>
       {formError && <Alert color="red" mb="sm">{formError}</Alert>}
+      <Text size="xs" c="dimmed" mb="xs">Yalnızca hammadde kategorisi tanımlı ürünlerin lotları listelenir (et, baharat, bağırsak…); kategori Ürünler'den verilir.</Text>
       <Stack gap="xs">
         {lines.map((line, idx) => (
           <Group key={idx} wrap="nowrap">
@@ -319,6 +484,8 @@ function ReceiveForm({ orderId, onDone }: { orderId: string; onDone: () => void 
   const [outputLotNo, setOutputLotNo] = useState('')
   const [serviceInvoiceNo, setServiceInvoiceNo] = useState('')
   const [serviceInvoicedQty, setServiceInvoicedQty] = useState<number | ''>('')
+  const [expiryDate, setExpiryDate] = useState('')
+  const [actualWeight, setActualWeight] = useState<number | ''>('')
   const [formError, setFormError] = useState<string | null>(null)
 
   const receive = useMutation({
@@ -328,6 +495,8 @@ function ReceiveForm({ orderId, onDone }: { orderId: string; onDone: () => void 
         output_lot_no: outputLotNo || undefined,
         service_invoice_no: serviceInvoiceNo || undefined,
         service_invoiced_qty: serviceInvoicedQty === '' ? undefined : String(serviceInvoicedQty),
+        expiry_date: expiryDate || undefined,
+        actual_output_weight_kg: actualWeight === '' ? undefined : actualWeight.toFixed(3),
       }),
     onSuccess: onDone,
     onError: (e) => setFormError(err(e)),
@@ -340,6 +509,12 @@ function ReceiveForm({ orderId, onDone }: { orderId: string; onDone: () => void 
       <Group grow mb="sm">
         <NumberInput label="Teslim Alınan Adet" required min={0} decimalScale={3} value={receivedQty} onChange={(v) => setReceivedQty(v as number)} />
         <TextInput label="Çıktı Lot No (opsiyonel)" placeholder="SUC-2026-NNN" value={outputLotNo} onChange={(e) => setOutputLotNo(e.currentTarget.value)} />
+      </Group>
+      <Group grow mb="sm" align="flex-start">
+        <TextInput type="date" label="SKT / MHD" description="Boşsa ürünün raf ömründen hesaplanır"
+          value={expiryDate} onChange={(e) => setExpiryDate(e.currentTarget.value)} />
+        <NumberInput label="Tartılan toplam ağırlık (kg, opsiyonel)" description="Boşsa adet × birim ağırlık sayılır"
+          min={0} decimalScale={3} value={actualWeight} onChange={(v) => setActualWeight(v === '' ? '' : Number(v))} />
       </Group>
       <Group grow mb="md">
         <TextInput label="Hizmet Fatura No (opsiyonel)" value={serviceInvoiceNo} onChange={(e) => setServiceInvoiceNo(e.currentTarget.value)} />
