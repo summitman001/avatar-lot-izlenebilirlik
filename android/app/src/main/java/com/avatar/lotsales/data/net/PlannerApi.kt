@@ -29,9 +29,13 @@ data class IntakeDto(
     val mode: String,
     val status: String,
     val species: String,
+    /** Yalniz danada: bone_in | boneless. */
+    @SerialName("carcass_kind") val carcassKind: String? = null,
     @SerialName("supplier_id") val supplierId: String,
     @SerialName("supplier_name") val supplierName: String,
     @SerialName("invoice_no") val invoiceNo: String? = null,
+    /** Faturadan elle girilen lot numarasi; bossa sunucu uretir. */
+    @SerialName("manual_lot_no") val manualLotNo: String? = null,
     @SerialName("weighed_at") val weighedAt: String,
     @SerialName("slaughtered_at") val slaughteredAt: String? = null,
     @SerialName("live_weight_kg") val liveWeightKg: String? = null,

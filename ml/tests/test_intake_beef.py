@@ -1,14 +1,21 @@
 """/predict/intake dana testleri (docs/main-kontrol-raporu-ve-faz4-gorev-dosyasi.md Bolum 3.3)."""
 from decimal import Decimal
+from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app import intake
+from app import datasets, intake, model_store
 from app.main import app
+from app.models.intake_beef_ridge import DressingBeefRidge, IntakeCuttingBeefBonelessRidge, IntakeCuttingBeefRidge
 from app.models.intake_ridge import OBSERVATION_VALUES
+from data import generate_intake_beef as gen
+from train import intake_learning
+from train.intake_cv import cross_validate
 
 MEAT = ["bonfile", "antrikot", "roastbeef", "but", "dos", "kaburga", "onkol", "boyun", "kiymalik"]
 PARTS = [*MEAT, "kemik_fire"]
@@ -175,3 +182,84 @@ def test_guarantees_hold_for_any_input(predictor, kind, mode, kg, obs, cutting):
         species="beef", carcass_kind=kind, mode=mode, live_weight_kg=kg if mode == "live" else None,
         carcass_weight_kg=kg if mode == "carcass" else None, observations=obs, cutting_history=cutting))
     assert_contract(body)
+
+
+def test_model_names(client):
+    assert predict(client, carcass_request("600.000"))["model"]["name"] == "intake_beef_ridge"
+    assert predict(client, carcass_request("500.000", "boneless"))["model"]["name"] == "intake_beef_boneless_ridge"
+
+
+def test_observations_change_the_estimate(client):
+    lean = by_part(predict(client, carcass_request("400.000", fat_class="lean")))
+    fat = by_part(predict(client, carcass_request("400.000", fat_class="fat")))
+    assert Decimal(lean["but"]["mid"]) > Decimal(fat["but"]["mid"])
+    assert Decimal(lean["kemik_fire"]["mid"]) < Decimal(fat["kemik_fire"]["mid"])
+
+
+def test_committed_csvs_match_generator(tmp_path):
+    for path in gen.main(["--out", str(tmp_path)]):
+        committed = Path(gen.DEFAULT_OUT) / path.name
+        assert path.read_bytes().replace(b"\r\n", b"\n") == committed.read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_generated_parts_sum_to_carcass():
+    rows = gen.generate()
+    assert len(rows) == 400
+    for r in rows:
+        assert sum(Decimal(r[f"{p}_kg"]) for p in PARTS) == Decimal(r["carcass_kg"])
+        assert Decimal("250") <= Decimal(r["live_kg"]) <= Decimal("1200")
+
+
+def test_generator_effect_rows_sum_to_zero():
+    assert sum(gen.BASE_MEAT_SHARE.values()) == pytest.approx(1.0)
+    for effect in gen.MEAT_EFFECT.values():
+        for row in effect.values():
+            assert sum(row.values()) == pytest.approx(0.0)
+
+
+MODELS = [
+    (IntakeCuttingBeefRidge, datasets.load_intake_cutting_beef),
+    (IntakeCuttingBeefBonelessRidge, datasets.load_intake_cutting_beef),
+    (DressingBeefRidge, datasets.load_dressing_beef),
+]
+
+
+@pytest.fixture(scope="module", params=MODELS, ids=lambda p: p[0].info.name)
+def trained(request):
+    model_cls, load = request.param
+    df = load()
+    return model_cls, df, cross_validate(model_cls, df)
+
+
+def test_cv_coverage_is_on_target(trained):
+    _, _, cv = trained
+    for name, coverage in cv.coverage.items():
+        assert 0.75 <= coverage <= 0.85, name
+
+
+def test_model_beats_the_mean_ratio(trained):
+    _, _, cv = trained
+    assert sum(cv.mae.values()) < sum(cv.baseline_mae.values())
+
+
+def test_committed_model_and_quantiles_match_training(trained):
+    model_cls, df, cv = trained
+    info = model_cls.info
+    saved = model_store.load(info.task, info.name)
+    fresh = model_cls().fit(df)
+    assert np.allclose(saved.predict_ratios(df), fresh.predict_ratios(df), atol=1e-9)
+    assert saved.frequencies == fresh.frequencies
+    meta = model_store.load_metadata()[f"{info.task}__{info.name}"]
+    assert (meta["version"], meta["n_train"], meta["path"]) == ("1.0.0", 400, f"{info.task}__{info.name}.joblib")
+    assert meta["residual_quantiles"] == pytest.approx(cv.residual_quantiles, abs=1e-6)
+
+
+@pytest.mark.parametrize("task", ["bone_in", "boneless", "dressing"])
+def test_supplier_history_reduces_bias_on_holdout(predictor, task):
+    ratio_predictor = predictor.beef_dressing if task == "dressing" else predictor.beef_cutting[task]
+    animals = pd.DataFrame(gen.generate(20261217, 4000))
+    animals = animals[animals.supplier_id == "S1"].reset_index(drop=True)
+    before = intake_learning.measure(ratio_predictor, animals, 0)
+    after = intake_learning.measure(ratio_predictor, animals, 20)
+    assert (after.width <= before.width + 1e-12).all()
+    assert after.bias.sum() < before.bias.sum()

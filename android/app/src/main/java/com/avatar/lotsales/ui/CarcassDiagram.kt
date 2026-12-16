@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.avatar.lotsales.data.net.AppJson
 import kotlinx.serialization.Serializable
 
-/** assets/carcass/lamb.json: web'deki kopyayla birebir ayni (gorev dosyasi 4.7, CarcassAssetsTest). */
+/** assets/carcass/{lamb,beef}.json: web'deki kopyalarla birebir ayni (CarcassAssetsTest). */
 @Serializable
 data class CarcassSchema(
     val species: String,
@@ -51,10 +51,15 @@ data class CarcassRegion(val id: String, val label: String, val d: String, val l
 data class CarcassDecor(val d: String)
 
 @Composable
-fun rememberLambSchema(): CarcassSchema {
+fun rememberLambSchema(): CarcassSchema = rememberCarcassSchema("lamb")
+
+/** Turun kasap semasi; dana disindaki her tur kuzu semasiyla cizilir. */
+@Composable
+fun rememberCarcassSchema(species: String): CarcassSchema {
     val context = LocalContext.current
-    return remember {
-        context.assets.open("carcass/lamb.json").bufferedReader().use { AppJson.decodeFromString(CarcassSchema.serializer(), it.readText()) }
+    val name = if (species == "beef") "beef" else "lamb"
+    return remember(name) {
+        context.assets.open("carcass/$name.json").bufferedReader().use { AppJson.decodeFromString(CarcassSchema.serializer(), it.readText()) }
     }
 }
 
