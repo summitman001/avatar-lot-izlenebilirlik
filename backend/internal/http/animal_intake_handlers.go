@@ -24,7 +24,7 @@ func (h *handlers) listAnimalIntakes(w nethttp.ResponseWriter, r *nethttp.Reques
 	}
 	q := r.URL.Query()
 	items, err := h.store.ListAnimalIntakes(r.Context(), repo.AnimalIntakeFilter{
-		Status: q.Get("status"), Mode: q.Get("mode"), SupplierID: q.Get("supplier_id"), Page: p,
+		Status: q.Get("status"), Mode: q.Get("mode"), Species: q.Get("species"), SupplierID: q.Get("supplier_id"), Page: p,
 	})
 	if err != nil {
 		writeError(w, r, err)
@@ -90,6 +90,10 @@ func (h *handlers) patchAnimalIntake(w nethttp.ResponseWriter, r *nethttp.Reques
 func (h *handlers) receiveAnimalIntake(w nethttp.ResponseWriter, r *nethttp.Request) {
 	var req domain.ReceiveIntakeRequest
 	if err := decodeOptionalBody(w, r, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := req.Validate(); err != nil {
 		writeError(w, r, err)
 		return
 	}

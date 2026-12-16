@@ -302,6 +302,9 @@ func TestCuttingOrderFullLifecycleAndTraceability(t *testing.T) {
 		if got.str("qty_on_hand") != o["actual_weight_kg"] {
 			t.Fatalf("parca %s bakiyesi fiili agirliga esit olmali: %s != %v", code, got.str("qty_on_hand"), o["actual_weight_kg"])
 		}
+		if got.str("root_lot_id") != cf.lotID || got.str("root_lot_no") != "KZ-TEST-001" {
+			t.Fatalf("parca %s root_lot_id/root_lot_no beklenmeyen: %s", code, got.Raw)
+		}
 		alloc := decimal.RequireFromString(o["allocated_cost"].(string))
 		totalOutputValue = totalOutputValue.Add(alloc)
 	}
@@ -715,6 +718,11 @@ func TestCuttingMultipleInputLots(t *testing.T) {
 		if o["part_item_code"] == "CUT-But" {
 			but = o["output_lot_id"].(string)
 		}
+	}
+	// Iki farkli kok lot birlestiginde cikti lotlarinda root_lot_id nil kalir.
+	butLot := e.must(e.do("GET", "/api/v1/lots/"+but, nil), 200)
+	if butLot.JSON["root_lot_id"] != nil {
+		t.Fatalf("coklu kok birlesiminde root_lot_id nil olmali: %s", butLot.Raw)
 	}
 	// 7,5 kg but, 15:10 oraninda 4,5 + 3,0
 	for parent, wantQty := range map[string]string{cf.lotID: "4.500", second: "3.000"} {

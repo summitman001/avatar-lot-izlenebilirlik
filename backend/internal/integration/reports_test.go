@@ -165,3 +165,50 @@ func TestReportsProductionCostsAndInventoryValuation(t *testing.T) {
 	}
 	e.must(e.do("GET", "/api/v1/reports/inventory-valuation?as_of=yarin", nil), 422)
 }
+
+func TestReportsProductionCostsIncludesServiceCost(t *testing.T) {
+	e := newEnv(t)
+	etItem := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "ET-DANA-SVC", "name": "Dana Eti", "item_type": "raw", "base_uom": "kg", "material_category": "meat",
+	}), 201).str("id")
+	sucuk := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "SUCUK-SVC", "name": "Narin Sucuk 1 kg", "item_type": "finished", "base_uom": "adet", "unit_weight_kg": "1.000",
+	}), 201).str("id")
+	matSup := e.must(e.do("POST", "/api/v1/suppliers", map[string]any{
+		"code": "SUP-ET-SVC", "name": "Et Tedarik", "supplier_type": "material",
+	}), 201).str("id")
+	prodSup := e.must(e.do("POST", "/api/v1/suppliers", map[string]any{
+		"code": "SUP-URT-SVC", "name": "Dış Üretici", "supplier_type": "external_producer",
+	}), 201).str("id")
+	mainWh := e.must(e.do("POST", "/api/v1/warehouses", map[string]any{
+		"code": "WH-MAIN-SVC", "name": "Ana Depo", "warehouse_type": "internal",
+	}), 201).str("id")
+	extWh := e.must(e.do("POST", "/api/v1/warehouses", map[string]any{
+		"code": "WH-EXT-SVC", "name": "Dış Depo", "warehouse_type": "external_producer",
+	}), 201).str("id")
+
+	lot := e.must(e.do("POST", "/api/v1/lots", map[string]any{
+		"lot_no": "ET-SVC-001", "item_id": etItem, "supplier_id": matSup, "warehouse_id": mainWh,
+		"received_at": "2026-03-01", "qty": "100.000", "unit_price": "9.7000",
+	}), 201).str("id")
+
+	po := e.must(e.do("POST", "/api/v1/production-orders", map[string]any{
+		"product_item_id": sucuk, "producer_supplier_id": prodSup, "external_warehouse_id": extWh,
+		"planned_qty": "85", "service_unit_price": "5.5000",
+	}), 201).str("id")
+	e.must(e.do("POST", "/api/v1/production-orders/"+po+"/send-materials", map[string]any{
+		"lines": []any{map[string]any{"lot_id": lot, "qty": "100.000"}},
+	}), 200)
+	e.must(e.do("POST", "/api/v1/production-orders/"+po+"/receive", map[string]any{
+		"received_qty": "85", "output_lot_no": "SUC-SVC-001", "service_invoice_no": "SVC-INV-1", "service_invoiced_qty": "85",
+	}), 200)
+
+	rep := e.must(e.do("GET", "/api/v1/reports/production-costs", nil), 200)
+	sum := rep.JSON["summary"].(map[string]any)
+	matCost := d(t, sum["total_material_cost"])
+	prodCost := d(t, sum["total_producer_cost"])
+	herst := d(t, sum["total_herstellkosten"])
+	if !prodCost.Equal(decimal.RequireFromString("467.50")) || !matCost.Add(prodCost).Equal(herst) {
+		t.Fatalf("total_producer_cost service_cost icermeli (467.50) ve material+producer==herstellkosten olmali: %s", rep.Raw)
+	}
+}

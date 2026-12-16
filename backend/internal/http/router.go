@@ -155,7 +155,9 @@ func NewRouter(d Deps) nethttp.Handler {
 
 		r.Get("/lots", h.listLots)
 		r.Post("/lots", h.createLot)
+		r.Get("/lots/by-no/{lot_no}/detail", h.getLotDetailByNo)
 		r.Get("/lots/{id}", h.getLot)
+		r.Get("/lots/{id}/detail", h.getLotDetail)
 		r.Post("/lots/{id}/block", h.blockLot)
 		r.Post("/lots/{id}/unblock", h.unblockLot)
 		r.Post("/lots/{id}/waste", h.recordWaste)

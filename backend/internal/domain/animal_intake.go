@@ -27,6 +27,12 @@ const (
 	PriceBasisPerKg   = "per_kg"
 	PriceBasisPerHead = "per_head"
 
+	SpeciesLamb = "lamb"
+	SpeciesBeef = "beef"
+
+	CarcassKindBoneIn   = "bone_in"
+	CarcassKindBoneless = "boneless"
+
 	// Tahminde kullanilan agirligin kaynagi (forecast.inputs.weight_basis).
 	WeightBasisCarcassGiven    = "carcass_given"
 	WeightBasisLive            = "live"
@@ -35,7 +41,8 @@ const (
 
 var (
 	intakeModes   = set(IntakeModeLive, IntakeModeCarcass)
-	intakeSpecies = set("lamb")
+	intakeSpecies = set(SpeciesLamb, SpeciesBeef)
+	carcassKinds  = set(CarcassKindBoneIn, CarcassKindBoneless)
 	priceBases    = set(PriceBasisPerKg, PriceBasisPerHead)
 	carcassStates = set(CarcassHot, CarcassCold)
 	animalSexes   = set("male", "female")
@@ -48,18 +55,75 @@ var (
 	// CarcassRegions kasap semasinda bolgesi olan parcalar (kiyma ve fire bolge degildir).
 	CarcassRegions = set("gerdan", "kol", "sirt", "kaburga", "but")
 
-	// IntakeParts tahminde parcalarin sabit sirasi (ml/app/datasets.py CUTTING_PARTS ile ayni).
+	// BeefCarcassRegions dana kasap semasinda bolgesi olan parcalar (kiymalik ve kemik_fire bolge degildir).
+	BeefCarcassRegions = set("boyun", "onkol", "antrikot", "roastbeef", "bonfile", "kaburga", "dos", "but")
+
+	// IntakeParts tahminde koyun parcalarinin sabit sirasi (ml/app/datasets.py CUTTING_PARTS ile ayni).
 	IntakeParts = []string{"but", "kol", "sirt", "kaburga", "gerdan", "kiyma", "fire"}
+
+	// BeefIntakeParts tahminde dana parcalarinin sabit sirasi (Faz IV sozlesme Bolum 3.1).
+	BeefIntakeParts = []string{"bonfile", "antrikot", "roastbeef", "but", "dos", "kaburga", "onkol", "boyun", "kiymalik", "kemik_fire"}
 
 	// HotToColdShrink sicak karkasin soguma firesi: soguk esdegeri = sicak x (1 - 0.02).
 	HotToColdShrink = decimal.RequireFromString("0.02")
 
-	// SpeciesCarcassItemCode turun alis lotunda kullanilan karkas urunu.
-	SpeciesCarcassItemCode = map[string]string{"lamb": "KUZU-BUTUN"}
+	// SpeciesCarcassItemCode turun alis lotunda kullanilan karkas urunu (varsayilan).
+	SpeciesCarcassItemCode = map[string]string{"lamb": "KUZU-BUTUN", "beef": "TOSUN-KEMIKLI"}
 
-	maxLiveWeightKg    = decimal.NewFromInt(1500)
-	maxCarcassWeightKg = decimal.NewFromInt(1000)
+	maxLiveWeightKg    = decimal.NewFromInt(3000)
+	maxCarcassWeightKg = decimal.NewFromInt(2000)
 )
+
+// IntakePartsFor ture gore tahmin parca sirasini doner.
+func IntakePartsFor(species string) []string {
+	if species == SpeciesBeef {
+		return BeefIntakeParts
+	}
+	return IntakeParts
+}
+
+// CarcassRegionsFor ture gore kasap semasinda bolgesi olan parcalari doner.
+func CarcassRegionsFor(species string) map[string]bool {
+	if species == SpeciesBeef {
+		return BeefCarcassRegions
+	}
+	return CarcassRegions
+}
+
+// IsWastePart fire veya kemik_fire parcasini tanimlar (maliyet almaz, satis degeri 0).
+func IsWastePart(part string) bool {
+	return part == "fire" || part == "kemik_fire"
+}
+
+// CarcassItemCode tur ve karkas tipine gore alis lotunda kullanilan karkas urun kodunu doner.
+func CarcassItemCode(species string, carcassKind *string) string {
+	if species == SpeciesBeef {
+		if carcassKind != nil && *carcassKind == CarcassKindBoneless {
+			return "TOSUN-KEMIKSIZ"
+		}
+		return "TOSUN-KEMIKLI"
+	}
+	return "KUZU-BUTUN"
+}
+
+// RecipeAnimalType tur ve karkas tipine gore cutting_recipe.animal_type degerini doner.
+func RecipeAnimalType(species string, carcassKind *string) string {
+	if species == SpeciesBeef {
+		if carcassKind != nil && *carcassKind == CarcassKindBoneless {
+			return "beef_boneless"
+		}
+		return "beef_bone_in"
+	}
+	return SpeciesLamb
+}
+
+// AutoLotPrefix tur icin otomatik lot numarasi onekini doner (KZ-YYYY-NNN / DN-YYYY-NNN).
+func AutoLotPrefix(species string) string {
+	if species == SpeciesBeef {
+		return "DN"
+	}
+	return "KZ"
+}
 
 // AnimalIntake GET /animal-intakes(/{id}) gorunumu. Toplamlar sunucuda hesaplanir; lot, alis fisi ve
 // parcalama emri alanlari ilgili kayitlar olusunca dolar.
@@ -69,9 +133,11 @@ type AnimalIntake struct {
 	Mode              string     `json:"mode"`
 	Status            string     `json:"status"`
 	Species           string     `json:"species"`
+	CarcassKind       *string    `json:"carcass_kind"`
 	SupplierID        string     `json:"supplier_id"`
 	SupplierName      string     `json:"supplier_name"`
 	InvoiceNo         *string    `json:"invoice_no"`
+	ManualLotNo       *string    `json:"manual_lot_no"`
 	WeighedAt         time.Time  `json:"weighed_at"`
 	SlaughteredAt     *time.Time `json:"slaughtered_at"`
 	LiveWeightKg      *Qty       `json:"live_weight_kg"`
@@ -103,8 +169,10 @@ type AnimalIntakeInput struct {
 	ID              *string    `json:"id"`
 	Mode            string     `json:"mode"`
 	Species         string     `json:"species"`
+	CarcassKind     *string    `json:"carcass_kind"`
 	SupplierID      string     `json:"supplier_id"`
 	InvoiceNo       *string    `json:"invoice_no"`
+	ManualLotNo     *string    `json:"manual_lot_no"`
 	WeighedAt       *time.Time `json:"weighed_at"`
 	LiveWeightKg    *Qty       `json:"live_weight_kg"`
 	CarcassWeightKg *Qty       `json:"carcass_weight_kg"`
@@ -138,12 +206,29 @@ func (in *AnimalIntakeInput) ValidateFor(status string) error {
 	if err := oneOf("species", in.Species, intakeSpecies); err != nil {
 		return err
 	}
+	trimPtr(&in.CarcassKind)
+	if in.Species == SpeciesLamb {
+		if in.CarcassKind != nil {
+			return Invalid("lamb turunde carcass_kind bos olmalidir")
+		}
+	} else if in.Species == SpeciesBeef {
+		if in.CarcassKind == nil {
+			k := CarcassKindBoneIn
+			in.CarcassKind = &k
+		} else if err := oneOf("carcass_kind", *in.CarcassKind, carcassKinds); err != nil {
+			return err
+		}
+	}
 	if _, err := ParseID(in.SupplierID); err != nil {
 		return Invalid("supplier_id: %s", err)
 	}
 	trimPtr(&in.InvoiceNo)
 	if in.InvoiceNo != nil && len(*in.InvoiceNo) > 60 {
 		return Invalid("invoice_no en fazla 60 karakter olabilir")
+	}
+	trimPtr(&in.ManualLotNo)
+	if in.ManualLotNo != nil && len(*in.ManualLotNo) > 40 {
+		return Invalid("manual_lot_no en fazla 40 karakter olabilir")
 	}
 	if in.WeighedAt == nil || in.WeighedAt.IsZero() {
 		return Invalid("weighed_at zorunlu")
@@ -264,7 +349,8 @@ func InputFromIntake(a AnimalIntake) AnimalIntakeInput {
 	unit := a.UnitPrice
 	weighed := a.WeighedAt
 	return AnimalIntakeInput{
-		Mode: a.Mode, Species: a.Species, SupplierID: a.SupplierID, InvoiceNo: a.InvoiceNo, WeighedAt: &weighed,
+		Mode: a.Mode, Species: a.Species, CarcassKind: a.CarcassKind, SupplierID: a.SupplierID,
+		InvoiceNo: a.InvoiceNo, ManualLotNo: a.ManualLotNo, WeighedAt: &weighed,
 		LiveWeightKg: a.LiveWeightKg, CarcassWeightKg: a.CarcassWeightKg, CarcassState: a.CarcassState,
 		PriceBasis: a.PriceBasis, UnitPrice: &unit, TransportCost: a.TransportCost, SlaughterCost: a.SlaughterCost,
 		Sex: a.Sex, AgeClass: a.AgeClass, FatClass: a.FatClass, Note: a.Note,
@@ -273,8 +359,8 @@ func InputFromIntake(a AnimalIntake) AnimalIntakeInput {
 
 var (
 	intakeObservationFields  = set("sex", "age_class", "fat_class", "note")
-	intakeLiveReceivedFields = set("sex", "age_class", "fat_class", "note", "transport_cost", "slaughter_cost")
-	intakeDraftFields        = set("species", "supplier_id", "invoice_no", "weighed_at", "live_weight_kg",
+	intakeLiveReceivedFields = set("sex", "age_class", "fat_class", "note", "transport_cost", "slaughter_cost", "manual_lot_no")
+	intakeDraftFields        = set("species", "carcass_kind", "supplier_id", "invoice_no", "manual_lot_no", "weighed_at", "live_weight_kg",
 		"carcass_weight_kg", "carcass_state", "price_basis", "unit_price", "transport_cost", "slaughter_cost",
 		"sex", "age_class", "fat_class", "note")
 )
@@ -314,7 +400,8 @@ func ApplyIntakePatch(in *AnimalIntakeInput, a AnimalIntake, patch map[string]js
 		}
 	}
 	targets := map[string]any{
-		"species": &in.Species, "supplier_id": &in.SupplierID, "invoice_no": &in.InvoiceNo,
+		"species": &in.Species, "carcass_kind": &in.CarcassKind, "supplier_id": &in.SupplierID,
+		"invoice_no": &in.InvoiceNo, "manual_lot_no": &in.ManualLotNo,
 		"weighed_at": &in.WeighedAt, "live_weight_kg": &in.LiveWeightKg, "carcass_weight_kg": &in.CarcassWeightKg,
 		"carcass_state": &in.CarcassState, "price_basis": &in.PriceBasis, "unit_price": &in.UnitPrice,
 		"transport_cost": &in.TransportCost, "slaughter_cost": &in.SlaughterCost, "sex": &in.Sex,
@@ -329,12 +416,24 @@ func ApplyIntakePatch(in *AnimalIntakeInput, a AnimalIntake, patch map[string]js
 			return Invalid("%s: %s", k, err)
 		}
 	}
+	if _, hasKind := patch["carcass_kind"]; !hasKind && a.Species == SpeciesBeef && in.Species == SpeciesLamb {
+		in.CarcassKind = nil
+	}
 	return nil
 }
 
 // ReceiveIntakeRequest POST /animal-intakes/{id}/receive: kesilmis fiste depo zorunlu, canli fiste bos.
 type ReceiveIntakeRequest struct {
 	WarehouseID *string `json:"warehouse_id"`
+	LotNo       *string `json:"lot_no"`
+}
+
+func (r *ReceiveIntakeRequest) Validate() error {
+	trimPtr(&r.LotNo)
+	if r.LotNo != nil && len(*r.LotNo) > 40 {
+		return Invalid("lot_no en fazla 40 karakter olabilir")
+	}
+	return nil
 }
 
 // SlaughterIntakeRequest POST /animal-intakes/{id}/slaughter: canli fisin kesimi ve karkas tartimi.
@@ -344,6 +443,7 @@ type SlaughterIntakeRequest struct {
 	SlaughteredAt   *time.Time `json:"slaughtered_at"`
 	SlaughterCost   *Money     `json:"slaughter_cost"` // verilirse fisteki degerin yerine gecer
 	WarehouseID     string     `json:"warehouse_id"`
+	LotNo           *string    `json:"lot_no"`
 }
 
 func (r *SlaughterIntakeRequest) Validate() error {
@@ -364,6 +464,10 @@ func (r *SlaughterIntakeRequest) Validate() error {
 	}
 	if _, err := ParseID(r.WarehouseID); err != nil {
 		return Invalid("warehouse_id: %s", err)
+	}
+	trimPtr(&r.LotNo)
+	if r.LotNo != nil && len(*r.LotNo) > 40 {
+		return Invalid("lot_no en fazla 40 karakter olabilir")
 	}
 	return nil
 }
@@ -398,6 +502,7 @@ type CarcassForecast struct {
 type ForecastInputs struct {
 	Mode                string  `json:"mode"`
 	Species             string  `json:"species"`
+	CarcassKind         *string `json:"carcass_kind"`
 	WeightBasis         string  `json:"weight_basis"`
 	LiveWeightKg        *Qty    `json:"live_weight_kg"`
 	CarcassWeightKg     *Qty    `json:"carcass_weight_kg"`
@@ -466,7 +571,7 @@ func CompleteForecast(f *AnimalIntakeForecast, totalCost decimal.Decimal) error 
 	totalCost = Round2(totalCost)
 	parts := make([]Part, len(f.Parts))
 	for i, p := range f.Parts {
-		parts[i] = Part{Name: p.Part, Kg: p.KgMid.Decimal, ReferencePrice: p.SalePrice.Decimal, IsWaste: p.Part == "fire"}
+		parts[i] = Part{Name: p.Part, Kg: p.KgMid.Decimal, ReferencePrice: p.SalePrice.Decimal, IsWaste: IsWastePart(p.Part)}
 	}
 	if !f.Carcass.Mid.IsPositive() {
 		return Invalid("tahmini karkas sifirdan buyuk olmali")
@@ -490,7 +595,7 @@ func CompleteForecast(f *AnimalIntakeForecast, totalCost decimal.Decimal) error 
 			return err
 		}
 		p.AllocatedCost, p.CostPerKg = NewMoney(alloc), NewAmount(unit)
-		if p.Part == "fire" {
+		if IsWastePart(p.Part) {
 			continue
 		}
 		for j, kg := range []decimal.Decimal{p.KgLow.Decimal, p.KgMid.Decimal, p.KgHigh.Decimal} {

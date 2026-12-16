@@ -15,13 +15,14 @@ import (
 
 const lotSelect = `
 SELECT l.id, l.lot_no, l.item_id, i.code, i.name, l.supplier_id, s.name,
-       l.origin_type, l.origin_id, l.received_or_produced_at, l.expiry_date,
+       l.origin_type, l.origin_id, l.root_lot_id, rl.lot_no, l.received_or_produced_at, l.expiry_date,
        l.initial_qty, l.uom, l.unit_cost, l.status, l.blocked_reason, l.created_at,
        r.id, r.doc_no, r.invoice_no, prl.unit_price, prl.line_total, prl.declared_line_total, prl.has_mismatch,
        (SELECT COALESCE(SUM(sm.qty), 0) FROM stock_movement sm WHERE sm.lot_id = l.id)
 FROM lot l
 JOIN item i ON i.id = l.item_id
 LEFT JOIN supplier s ON s.id = l.supplier_id
+LEFT JOIN lot rl ON rl.id = l.root_lot_id
 LEFT JOIN purchase_receipt_line prl ON prl.lot_id = l.id
 LEFT JOIN purchase_receipt r ON r.id = prl.receipt_id`
 
@@ -38,7 +39,7 @@ func scanLot(row interface{ Scan(...any) error }, withQty bool) (*domain.Lot, er
 		onHand    domain.Qty
 	)
 	err := row.Scan(&l.ID, &l.LotNo, &l.ItemID, &l.ItemCode, &l.ItemName, &l.SupplierID, &l.SupplierName,
-		&l.OriginType, &l.OriginID, &l.ReceivedOrProducedAt, &l.ExpiryDate,
+		&l.OriginType, &l.OriginID, &l.RootLotID, &l.RootLotNo, &l.ReceivedOrProducedAt, &l.ExpiryDate,
 		&l.InitialQty, &l.UOM, &l.UnitCost, &l.Status, &l.BlockedReason, &l.CreatedAt,
 		&receiptID, &docNo, &invoiceNo, &unitPrice, &lineTotal, &declared, &mismatch, &onHand)
 	if err != nil {
@@ -136,7 +137,8 @@ func (s *Store) ListLots(ctx context.Context, f LotFilter) ([]domain.Lot, error)
 		b.add(`l.status = ?`, f.Status)
 	}
 	if f.Q != "" {
-		b.add(`(l.lot_no LIKE ? OR i.code LIKE ? OR i.name LIKE ?)`, like(f.Q), like(f.Q), like(f.Q))
+		qLike := like(f.Q)
+		b.add(`(l.lot_no LIKE ? OR i.code LIKE ? OR i.name LIKE ? OR rl.lot_no LIKE ?)`, qLike, qLike, qLike, qLike)
 	}
 	if f.HasMismatch != nil {
 		b.add(`COALESCE(prl.has_mismatch, FALSE) = ?`, *f.HasMismatch)
@@ -245,10 +247,10 @@ func createPurchaseLotInTx(ctx context.Context, tx *sql.Tx, in domain.PurchaseLo
 	mismatch := domain.HasMismatch(lineTotal, declared)
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO lot (id, lot_no, item_id, supplier_id, origin_type, origin_id, received_or_produced_at,
+		`INSERT INTO lot (id, lot_no, item_id, supplier_id, origin_type, origin_id, root_lot_id, received_or_produced_at,
 		                  expiry_date, initial_qty, uom, unit_cost, status)
-		 VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?, ?, ?, ?, 'active')`,
-		lotID, in.LotNo, in.ItemID, in.SupplierID, receiptID, in.ReceivedAt, domain.ExpiryFrom(in.ExpiryDate, in.ReceivedAt, item.ShelfLifeDays),
+		 VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?, ?, ?, ?, ?, 'active')`,
+		lotID, in.LotNo, in.ItemID, in.SupplierID, receiptID, lotID, in.ReceivedAt, domain.ExpiryFrom(in.ExpiryDate, in.ReceivedAt, item.ShelfLifeDays),
 		in.Qty, item.BaseUOM, in.UnitPrice); err != nil {
 		return "", "", mapErr(err)
 	}
@@ -345,4 +347,237 @@ func (s *Store) SuggestLotNo(ctx context.Context, itemID string) (*LotNoSuggesti
 			return &LotNoSuggestion{LotNo: no, Prefix: prefix}, nil
 		}
 	}
+}
+
+// GetLotDetailByNo lot numarasindan detay gorunumunu doner; yoksa ErrNotFound.
+func (s *Store) GetLotDetailByNo(ctx context.Context, lotNo string) (*domain.LotDetail, error) {
+	var id string
+	if err := s.db.QueryRowContext(ctx, `SELECT id FROM lot WHERE lot_no = ?`, lotNo).Scan(&id); err != nil {
+		return nil, mapErr(err)
+	}
+	return s.GetLotDetail(ctx, id)
+}
+
+// GetLotDetail GET /lots/{id}/detail yanitini uretir (Faz IV Bolum 3.4): lot ozeti, kok lot,
+// geriye izleme atalarindaki hayvan giris fisleri, kardes parcalar, parcalama/dis uretim emirleri,
+// ileri/geri izleme ve en yeni 100 stok hareketi.
+func (s *Store) GetLotDetail(ctx context.Context, lotID string) (*domain.LotDetail, error) {
+	lot, err := getLot(ctx, s.db, lotID, true)
+	if err != nil {
+		return nil, err
+	}
+	var rootLot *domain.LotRootSummary
+	if lot.RootLotID != nil && *lot.RootLotID != "" {
+		src := lot
+		if *lot.RootLotID != lot.ID {
+			src, err = getLot(ctx, s.db, *lot.RootLotID, false)
+			if err != nil {
+				return nil, err
+			}
+		}
+		var inv *string
+		if src.Purchase != nil {
+			inv = src.Purchase.InvoiceNo
+		}
+		rootLot = &domain.LotRootSummary{
+			ID:                   src.ID,
+			LotNo:                src.LotNo,
+			ItemCode:             src.ItemCode,
+			ItemName:             src.ItemName,
+			ReceivedOrProducedAt: src.ReceivedOrProducedAt,
+			SupplierName:         src.SupplierName,
+			InvoiceNo:            inv,
+		}
+	}
+	traceBack, err := s.TraceBackward(ctx, lotID)
+	if err != nil {
+		return nil, err
+	}
+	traceFwd, err := s.TraceForward(ctx, lotID)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := map[string]bool{lot.ID: true}
+	originLotIDs := []string{lot.ID}
+	if lot.RootLotID != nil && *lot.RootLotID != "" && !seen[*lot.RootLotID] {
+		seen[*lot.RootLotID] = true
+		originLotIDs = append(originLotIDs, *lot.RootLotID)
+	}
+	for _, n := range traceBack.Nodes {
+		if !seen[n.LotID] {
+			seen[n.LotID] = true
+			originLotIDs = append(originLotIDs, n.LotID)
+		}
+	}
+	animalOrigins, err := loadLotAnimalOrigins(ctx, s.db, originLotIDs)
+	if err != nil {
+		return nil, err
+	}
+	siblingLots, err := loadLotSiblings(ctx, s.db, lot)
+	if err != nil {
+		return nil, err
+	}
+	cuttingOrders, err := loadLotCuttingOrders(ctx, s.db, lotID)
+	if err != nil {
+		return nil, err
+	}
+	productionOrders, err := loadLotProductionOrders(ctx, s.db, lotID)
+	if err != nil {
+		return nil, err
+	}
+	movements, err := s.ListMovements(ctx, MovementFilter{LotID: lotID, Page: Page{Limit: 100}})
+	if err != nil {
+		return nil, err
+	}
+	return &domain.LotDetail{
+		Lot:              *lot,
+		RootLot:          rootLot,
+		AnimalOrigins:    animalOrigins,
+		SiblingLots:      siblingLots,
+		CuttingOrders:    cuttingOrders,
+		ProductionOrders: productionOrders,
+		TraceBackward:    traceBack,
+		TraceForward:     traceFwd,
+		Movements:        movements,
+	}, nil
+}
+
+func loadLotAnimalOrigins(ctx context.Context, q DBTX, lotIDs []string) ([]domain.LotAnimalOrigin, error) {
+	out := []domain.LotAnimalOrigin{}
+	if len(lotIDs) == 0 {
+		return out, nil
+	}
+	placeholders := make([]string, len(lotIDs))
+	args := make([]any, len(lotIDs))
+	for i, id := range lotIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+	rows, err := q.QueryContext(ctx,
+		`SELECT ai.id, ai.intake_no, ai.species, ai.carcass_kind, ai.mode, ai.status,
+		        ai.supplier_id, s.name, ai.invoice_no, ai.weighed_at, ai.carcass_weight_kg,
+		        ai.carcass_state, ai.total_cost, ai.sex, ai.age_class, ai.fat_class,
+		        ai.lot_id, l.lot_no
+		 FROM animal_intake ai
+		 JOIN supplier s ON s.id = ai.supplier_id
+		 JOIN lot l ON l.id = ai.lot_id
+		 WHERE ai.lot_id IN (`+strings.Join(placeholders, ",")+`)
+		 ORDER BY ai.weighed_at DESC, ai.intake_no DESC`, args...)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var o domain.LotAnimalOrigin
+		if err := rows.Scan(&o.IntakeID, &o.IntakeNo, &o.Species, &o.CarcassKind, &o.Mode, &o.Status,
+			&o.SupplierID, &o.SupplierName, &o.InvoiceNo, &o.WeighedAt, &o.CarcassWeightKg,
+			&o.CarcassState, &o.TotalCost, &o.Sex, &o.AgeClass, &o.FatClass,
+			&o.LotID, &o.LotNo); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, o)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func loadLotSiblings(ctx context.Context, q DBTX, lot *domain.Lot) ([]domain.LotSiblingSummary, error) {
+	out := []domain.LotSiblingSummary{}
+	const cols = `SELECT l.id, l.lot_no, i.code, i.name,
+	        (SELECT COALESCE(SUM(sm.qty), 0) FROM stock_movement sm WHERE sm.lot_id = l.id),
+	        l.initial_qty, l.uom, l.unit_cost, l.status
+	 FROM lot l
+	 JOIN item i ON i.id = l.item_id`
+
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	switch {
+	case lot.OriginType == "cutting" && lot.OriginID != nil:
+		if lot.RootLotID != nil && *lot.RootLotID != "" {
+			rows, err = q.QueryContext(ctx,
+				cols+` WHERE l.id <> ? AND ((l.origin_type = 'cutting' AND l.origin_id = ?) OR (l.root_lot_id = ? AND l.origin_type = 'cutting'))
+				 ORDER BY i.name, l.lot_no`, lot.ID, *lot.OriginID, *lot.RootLotID)
+		} else {
+			rows, err = q.QueryContext(ctx,
+				cols+` WHERE l.id <> ? AND l.origin_type = 'cutting' AND l.origin_id = ?
+				 ORDER BY i.name, l.lot_no`, lot.ID, *lot.OriginID)
+		}
+	case lot.RootLotID != nil && *lot.RootLotID == lot.ID:
+		rows, err = q.QueryContext(ctx,
+			cols+` WHERE l.root_lot_id = ? AND l.id <> ? ORDER BY i.name, l.lot_no`, lot.ID, lot.ID)
+	default:
+		return out, nil
+	}
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s domain.LotSiblingSummary
+		if err := rows.Scan(&s.LotID, &s.LotNo, &s.ItemCode, &s.ItemName,
+			&s.QtyOnHand, &s.InitialQty, &s.UOM, &s.UnitCost, &s.Status); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, s)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func loadLotCuttingOrders(ctx context.Context, q DBTX, lotID string) ([]domain.LotCuttingOrderSummary, error) {
+	out := []domain.LotCuttingOrderSummary{}
+	rows, err := q.QueryContext(ctx,
+		`SELECT co.id, co.order_no, cr.name, 'produced_by' AS role, co.cut_at, co.status
+		 FROM cutting_output outp
+		 JOIN cutting_order co ON co.id = outp.cutting_order_id
+		 JOIN cutting_recipe cr ON cr.id = co.recipe_id
+		 WHERE outp.output_lot_id = ?
+		 UNION ALL
+		 SELECT co.id, co.order_no, cr.name, 'consumed_in' AS role, co.cut_at, co.status
+		 FROM cutting_order co
+		 JOIN cutting_recipe cr ON cr.id = co.recipe_id
+		 WHERE co.input_lot_id = ? OR EXISTS (SELECT 1 FROM cutting_input ci WHERE ci.cutting_order_id = co.id AND ci.lot_id = ?)
+		 ORDER BY cut_at DESC, order_no DESC`, lotID, lotID, lotID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c domain.LotCuttingOrderSummary
+		if err := rows.Scan(&c.ID, &c.OrderNo, &c.RecipeName, &c.Role, &c.CutAt, &c.Status); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, c)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func loadLotProductionOrders(ctx context.Context, q DBTX, lotID string) ([]domain.LotProductionOrderSummary, error) {
+	out := []domain.LotProductionOrderSummary{}
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, order_no, product_name, role, status FROM (
+		   SELECT po.id, po.order_no, it.name AS product_name, 'produced_by' AS role, po.status, po.created_at
+		   FROM production_order po
+		   JOIN item it ON it.id = po.product_item_id
+		   WHERE po.output_lot_id = ?
+		   UNION ALL
+		   SELECT po.id, po.order_no, it.name AS product_name, 'consumed_in' AS role, po.status, po.created_at
+		   FROM production_input pi
+		   JOIN production_order po ON po.id = pi.production_order_id
+		   JOIN item it ON it.id = po.product_item_id
+		   WHERE pi.lot_id = ?
+		 ) x ORDER BY created_at DESC, order_no DESC`, lotID, lotID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p domain.LotProductionOrderSummary
+		if err := rows.Scan(&p.ID, &p.OrderNo, &p.ProductName, &p.Role, &p.Status); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, p)
+	}
+	return out, mapErr(rows.Err())
 }

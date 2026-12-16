@@ -108,6 +108,7 @@ func (c *Client) PredictCutting(ctx context.Context, in CuttingPredictionInput) 
 // Karkas degerleri soguk esdegeridir; bos gozlem alanlari null gider ("Bilmiyorum").
 type IntakePredictionInput struct {
 	Species                 string                  `json:"species"`
+	CarcassKind             *string                 `json:"carcass_kind,omitempty"`
 	Mode                    string                  `json:"mode"` // live | carcass
 	LiveWeightKg            *string                 `json:"live_weight_kg"`
 	CarcassWeightKg         *string                 `json:"carcass_weight_kg"`
