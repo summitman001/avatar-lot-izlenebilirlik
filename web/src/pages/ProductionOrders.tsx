@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Table, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Loader, Modal, NumberInput, Select, Table, TextInput } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/P
 import { ApiError, apiGet, apiPost, type Item, type List, type ProductionOrder, type Supplier, type Warehouse } from '../lib/api'
 import { qty, unitCost } from '../lib/format'
 import { warningLabel } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 
 export const STATUS: Record<ProductionOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
@@ -57,9 +58,9 @@ export default function ProductionOrders() {
                 <Table.Td>{o.order_no}</Table.Td>
                 <Table.Td>{o.product_item_name}</Table.Td>
                 <Table.Td>
-                  <Badge color={STATUS[o.status].color} variant="light">{STATUS[o.status].label}</Badge>
+                  <StatusText color={STATUS[o.status].color}>{STATUS[o.status].label}</StatusText>
                   {o.warnings.length > 0 && (
-                    <Badge color="gold" variant="light" ml="xs">{o.warnings.map(warningLabel).join(', ')}</Badge>
+                    <div><StatusText color="gold" size="xs">{o.warnings.map(warningLabel).join(', ')}</StatusText></div>
                   )}
                 </Table.Td>
                 <Table.Td ta="right">{qty(o.planned_qty, 'adet')}</Table.Td>
@@ -83,7 +84,7 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   const [externalWarehouseId, setExternalWarehouseId] = useState<string | null>(null)
   const [orderNo, setOrderNo] = useState('')
   const [plannedQty, setPlannedQty] = useState<number | ''>('')
-  const [serviceUnitPrice, setServiceUnitPrice] = useState<number | ''>('')
+  const [serviceUnitPrice, setServiceUnitPrice] = useState<number | ''>(0)
   const [salePrice, setSalePrice] = useState<number | ''>('')
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -150,14 +151,15 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
         mb="sm"
       />
       <TextInput label="Sipariş No (opsiyonel)" placeholder="URT-2026-NNN" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} mb="sm" />
-      <Group grow mb="sm">
+      <Group grow mb="sm" align="flex-start">
         <NumberInput label="Planlanan Adet" required min={0} decimalScale={3} value={plannedQty} onChange={(v) => setPlannedQty(v as number)} />
-        <NumberInput label="Hizmet Birim Fiyatı (€/adet)" required min={0} decimalScale={4} value={serviceUnitPrice} onChange={(v) => setServiceUnitPrice(v as number)} />
+        <NumberInput label="Hizmet Birim Fiyatı (€/adet)" description="Kalemli üretici gideri kullanacaksanız 0 bırakın"
+          inputWrapperOrder={['label', 'input', 'description', 'error']} required min={0} decimalScale={4} value={serviceUnitPrice} onChange={(v) => setServiceUnitPrice(v as number)} />
       </Group>
       <NumberInput label="Satış Fiyatı / VKP (€/adet, opsiyonel)" min={0} decimalScale={4} value={salePrice} onChange={(v) => setSalePrice(v as number)} mb="md" />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled"
           loading={create.isPending}
           disabled={!productItemId || !producerSupplierId || !externalWarehouseId || plannedQty === '' || serviceUnitPrice === ''}
           onClick={() => create.mutate()}

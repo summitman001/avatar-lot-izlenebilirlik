@@ -1,10 +1,11 @@
 // Lot durum rozeti ve bloke/geri çağırma sebebi. Geri çağrılan ve bloke lotlar kırmızı (dolu) rozetle
 // öne çıkar; diğer durumlar zeminsiz yazıdır (Aktif yeşil, Tükendi soluk). Sebep üzerine gelmeden okunur. Geri çağırma sebebi sunucuda "RCL-2026-001: <sebep>"
 // biçiminde yazılır (repo/traceability.go), baştaki numara ilgili geri çağırma kaydına link olur.
-import { Anchor, Badge, Group, Text } from '@mantine/core'
+import { Anchor, Group, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { apiGet, type List, type Lot, type Recall } from '../lib/api'
+import { StatusText } from './StatusText'
 
 export const LOT_STATUS: Record<Lot['status'], { label: string; color: string }> = {
   active: { label: 'Aktif', color: 'green' },
@@ -15,14 +16,9 @@ export const LOT_STATUS: Record<Lot['status'], { label: string; color: string }>
 
 const isHeld = (status: string) => status === 'recalled' || status === 'blocked'
 
-export function LotStatusBadge({ status, size }: { status: Lot['status']; size?: string }) {
+export function LotStatusBadge({ status, size }: { status: Lot['status']; size?: 'xs' | 'sm' }) {
   const s = LOT_STATUS[status] ?? { label: status, color: 'gray' }
-  if (isHeld(status)) return <Badge color="red" variant="filled" size={size}>{s.label}</Badge>
-  return (
-    <Text span size={size === 'sm' ? 'xs' : 'sm'} fw={600} c={status === 'active' ? 'green' : 'dimmed'} style={{ whiteSpace: 'nowrap' }}>
-      {s.label}
-    </Text>
-  )
+  return <StatusText color={status === 'active' ? 'green' : 'gray'} critical={isHeld(status)} size={size}>{s.label}</StatusText>
 }
 
 // "RCL-2026-001: sebep" → { recallNo, text }. Elle bloklamada numara yoktur.

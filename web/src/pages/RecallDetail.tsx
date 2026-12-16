@@ -7,6 +7,7 @@ import { DownstreamCell, DownstreamModal, type DownstreamTarget } from '../compo
 import { PageHeader } from '../components/Page'
 import { API_URL, ApiError, apiGet, apiPatch, apiPost, type Recall } from '../lib/api'
 import { qty } from '../lib/format'
+import { StatusText } from '../components/StatusText'
 
 const NOWRAP = { whiteSpace: 'nowrap' } as const
 
@@ -54,18 +55,16 @@ export default function RecallDetail() {
           <Anchor component={Link} to="/geri-cagirma" size="sm">Geri Çağırma</Anchor> · Kök lot:{' '}
           <Link to={`/izlenebilirlik?lot_id=${recall.root_lot_id}`}>{recall.root_lot_no}</Link> — {recall.reason}
         </>}
-        badges={<Badge color={recall.status === 'open' ? 'red' : 'gray'} variant="filled" size="lg">
-          {recall.status === 'open' ? 'Açık' : 'Kapalı'}
-        </Badge>}
+        badges={<StatusText color={recall.status === 'open' ? 'red' : 'gray'}>{recall.status === 'open' ? 'Açık' : 'Kapalı'}</StatusText>}
         actions={<>
-          <Button component="a" href={`${API_URL}/recalls/${id}/contact-list?format=csv`} variant="default"
+          <Button component="a" href={`${API_URL}/recalls/${id}/contact-list?format=csv`}
             leftSection={<IconDownload size={16} />}>
             İletişim Listesi (CSV)
           </Button>
           {recall.status === 'open' ? (
             <Button loading={closeRecall.isPending} onClick={() => closeRecall.mutate()}>Kapat</Button>
           ) : (
-            <Button variant="default" loading={reopenRecall.isPending} onClick={() => reopenRecall.mutate()}>Tekrar Aç</Button>
+            <Button loading={reopenRecall.isPending} onClick={() => reopenRecall.mutate()}>Tekrar Aç</Button>
           )}
         </>} />
       {closeError && <Alert color="red" onClose={() => setCloseError(null)} withCloseButton>{closeError}</Alert>}
@@ -83,7 +82,7 @@ export default function RecallDetail() {
                 <Table.Td>{l.item_name}</Table.Td>
                 <Table.Td ta="right">{l.depth}</Table.Td>
                 <Table.Td ta="right">{qty(l.qty_on_hand, l.uom)}</Table.Td>
-                <Table.Td><Badge color="red" variant="light">Bloke (geri çağrıldı)</Badge></Table.Td>
+                <Table.Td><StatusText critical>Bloke (geri çağrıldı)</StatusText></Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

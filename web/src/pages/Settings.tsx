@@ -67,7 +67,7 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
         {save.error && <Alert color="red">{save.error.message}</Alert>}
         {save.isSuccess && <Alert color="green">Ayarlar kaydedildi.</Alert>}
         <Group justify="flex-end">
-          <Button loading={save.isPending} disabled={tolerance === ''} onClick={() => save.mutate()}>Kaydet</Button>
+          <Button variant="filled" loading={save.isPending} disabled={tolerance === ''} onClick={() => save.mutate()}>Kaydet</Button>
         </Group>
       </Stack>
     </Card>

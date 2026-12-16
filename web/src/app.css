@@ -1,5 +1,5 @@
 /* Palet (theme.ts): sayfa zemini kemik beyazı, kartlar neredeyse beyaz, yazı siyah.
-   Kenar çubuğu iki temada da siyahtır; içindeki renkler --side-* değişkenlerinden gelir. */
+   Kenar çubuğu açık temada beyaz, koyu temada siyahtır; içindeki renkler --side-* değişkenlerinden gelir. */
 :root {
   --app-bg: #f4f1ea;
   --app-border: var(--mantine-color-gray-2);
@@ -7,12 +7,12 @@
   --app-ink: var(--mantine-color-black);
   --app-th-bg: #faf8f3;
   --art-ink: var(--mantine-color-black);
-  --side-bg: #141210;
-  --side-text: #f3efe6;
-  --side-dim: rgb(243 239 230 / 0.62);
-  /* siyah üstünde 6.5:1 */
-  --side-hover: rgb(243 239 230 / 0.08);
-  --side-line: rgb(243 239 230 / 0.1);
+  --side-bg: #ffffff;
+  --side-text: #141210;
+  --side-dim: #6b6458;
+  /* beyaz üstünde 5.9:1 */
+  --side-hover: rgb(20 18 16 / 0.06);
+  --side-line: var(--app-border);
 }
 
 [data-mantine-color-scheme='dark'] {
@@ -23,6 +23,11 @@
   --app-th-bg: var(--mantine-color-dark-8);
   --art-ink: var(--mantine-color-dark-0);
   --side-bg: var(--mantine-color-dark-9);
+  --side-text: #f3efe6;
+  --side-dim: rgb(243 239 230 / 0.62);
+  /* siyah üstünde 6.5:1 */
+  --side-hover: rgb(243 239 230 / 0.08);
+  --side-line: rgb(243 239 230 / 0.1);
 }
 
 body {
@@ -133,7 +138,7 @@ a:not([class]):hover {
   display: grid;
   place-items: center;
   background: var(--mantine-color-red-7);
-  color: var(--side-text);
+  color: #f3efe6;
 }
 
 .app-brand-text {
@@ -235,8 +240,9 @@ a:not([class]):hover {
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--mantine-color-red-5);
-  color: var(--side-text);
+  /* kırmızı 6 üstünde açık yazı 6.9:1 (iki temada) */
+  background: var(--mantine-color-red-6);
+  color: #f3efe6;
   box-shadow: 0 0 0 2px var(--side-bg);
   font-size: 10px;
   font-weight: 700;

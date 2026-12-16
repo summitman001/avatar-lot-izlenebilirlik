@@ -32,7 +32,7 @@ export function DownstreamCell({ known, note, entries, onAdd }: {
       )}
       {onAdd && (
         <Tooltip label="İkinci kademe dağıtım kaydet">
-          <ActionIcon size="sm" variant="light" aria-label="İkinci kademe dağıtım kaydet" onClick={onAdd}>
+          <ActionIcon size="sm" aria-label="İkinci kademe dağıtım kaydet" onClick={onAdd}>
             <IconPlus size={14} />
           </ActionIcon>
         </Tooltip>
@@ -74,8 +74,8 @@ export function DownstreamModal({ target, onClose, onSaved }: {
       <NumberInput label="Miktar" required mb="sm" min={0} decimalScale={3} value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
       <TextInput label="Dağıtım tarihi" type="date" required mb="md" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button loading={save.isPending} disabled={!recipient || qty === '' || qty <= 0 || !date} onClick={() => save.mutate()}>Kaydet</Button>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={save.isPending} disabled={!recipient || qty === '' || qty <= 0 || !date} onClick={() => save.mutate()}>Kaydet</Button>
       </Group>
     </Modal>
   )

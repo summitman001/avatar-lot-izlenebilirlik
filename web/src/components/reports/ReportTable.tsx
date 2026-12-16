@@ -42,10 +42,10 @@ export function ReportTable<T>({ title, filename, columns, rows, rowKey, loading
       <Group justify="space-between" mb="sm">
         <Text fw={600}>{title} <Text span c="dimmed" size="sm">({rows.length} kayıt)</Text></Text>
         <Group gap="xs" className="no-print">
-          <Button variant="default" size="xs" leftSection={<IconDownload size={14} />} disabled={!rows.length} onClick={exportCsv}>
+          <Button size="xs" leftSection={<IconDownload size={14} />} disabled={!rows.length} onClick={exportCsv}>
             CSV indir
           </Button>
-          <Button variant="default" size="xs" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>Yazdır</Button>
+          <Button size="xs" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>Yazdır</Button>
         </Group>
       </Group>
       {loading ? <Loader size="sm" /> : (

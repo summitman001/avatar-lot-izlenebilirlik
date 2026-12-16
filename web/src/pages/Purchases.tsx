@@ -274,8 +274,8 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
       </Button>
 
       <Group justify="flex-end">
-        <Button variant="default" onClick={() => { reset(); onClose() }}>Vazgeç</Button>
-        <Button loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>
+        <Button onClick={() => { reset(); onClose() }}>Vazgeç</Button>
+        <Button variant="filled" loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>
           Oluştur
         </Button>
       </Group>

@@ -14,6 +14,7 @@ import {
 import { absorbDiff, autoFireKg, lineCents, sumKg, toCents } from '../lib/cutting'
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL, warningLabel } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -61,10 +62,8 @@ export default function CuttingOrderDetail() {
       <PageHeader mb="xs" title={order.order_no}
         eyebrow={<><Anchor component={Link} to="/parcalama" size="sm">Parçalama</Anchor> · {order.recipe_name} — {multi ? `${order.inputs!.length} giriş lotu` : order.input_lot_no}</>}
         badges={<>
-          <Badge color={order.status === 'closed' ? 'brand' : 'gray'} variant="light">
-            {order.status === 'closed' ? 'Kapandı' : 'Taslak'}
-          </Badge>
-          {order.warnings.map((w) => <Badge key={w} color="gold" variant="light">{warningLabel(w)}</Badge>)}
+          <StatusText color={order.status === 'closed' ? 'brand' : 'gray'}>{order.status === 'closed' ? 'Kapandı' : 'Taslak'}</StatusText>
+          {order.warnings.map((w) => <StatusText key={w} color="gold">{warningLabel(w)}</StatusText>)}
         </>} />
 
       <InputCard order={order} onChanged={invalidate} />
@@ -332,7 +331,7 @@ function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => v
                     <Table.Td>
                       {!o.is_waste && diffCents !== 0 && kg > 0 && (
                         <Tooltip label={`Kalan ${money((diffCents / 100).toFixed(2))} farkı bu parçanın birim maliyetine yükle`}>
-                          <Button size="compact-xs" variant="light" aria-label="Kalan farkı bu parçaya yükle"
+                          <Button size="compact-xs" aria-label="Kalan farkı bu parçaya yükle"
                             onClick={() => setCosts((c) => ({ ...c, [o.part_item_id]: absorbDiff(kg, Number(c[o.part_item_id] || 0), diffCents) }))}>
                             Farkı yükle
                           </Button>
@@ -357,7 +356,7 @@ function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => v
       )}
       {!readOnly && (
         <Group justify="flex-end" mt="sm">
-          <Button loading={save.isPending} disabled={overweight} onClick={() => save.mutate()}>Kaydet</Button>
+          <Button variant="filled" loading={save.isPending} disabled={overweight} onClick={() => save.mutate()}>Kaydet</Button>
         </Group>
       )}
     </Card>
@@ -499,7 +498,7 @@ function CloseCard({ order, toleranceKg, onDone }: { order: CuttingOrder; tolera
         </Alert>
       )}
       <Group justify="flex-end">
-        <Button loading={close.isPending} disabled={!order.closable} onClick={() => close.mutate()}>
+        <Button variant="filled" loading={close.isPending} disabled={!order.closable} onClick={() => close.mutate()}>
           Kapat
         </Button>
       </Group>

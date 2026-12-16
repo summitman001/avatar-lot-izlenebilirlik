@@ -505,8 +505,8 @@ function AnimalIntakeForm({
       </Paper>
 
       <Group justify="flex-end" mt="xs">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
           Kaydet
         </Button>
       </Group>

@@ -20,6 +20,7 @@ import {
   type AnimalIntake, type CarcassState, type CuttingOrder, type List, type Warehouse,
 } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
+import { StatusText } from '../components/StatusText'
 
 function errMsg(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -94,21 +95,17 @@ export default function AnimalIntakeDetail() {
           eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Girişi</Anchor> · {SPECIES_LABEL[a.species]} — {a.supplier_name}</>}
           badges={(
             <>
-              <Badge color="gray" variant="light">
-                {INTAKE_MODE_LABEL[a.mode]}
-              </Badge>
-              <Badge color={INTAKE_STATUS[a.status].color} variant="light">
-                {INTAKE_STATUS[a.status].label}
-              </Badge>
+              <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
+              <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
             </>
           )}
           actions={(
             <>
-              <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
+              <Button leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
                 Yazdır
               </Button>
               {canEdit && (
-                <Button variant="light" onClick={editHandlers.open}>Düzenle</Button>
+                <Button onClick={editHandlers.open}>Düzenle</Button>
               )}
               {canReceive && (
                 <Button
@@ -122,7 +119,7 @@ export default function AnimalIntakeDetail() {
                 <Button onClick={slaughterHandlers.open}>Kesimi kaydet</Button>
               )}
               {canCancel && (
-                <Button variant="light" color="red" onClick={cancelHandlers.open}>İptal</Button>
+                <Button color="red" onClick={cancelHandlers.open}>İptal</Button>
               )}
               {canCreateCutting && (
                 <Button loading={createCuttingOrder.isPending} onClick={() => createCuttingOrder.mutate()}>
@@ -130,7 +127,7 @@ export default function AnimalIntakeDetail() {
                 </Button>
               )}
               {a.cutting_order_id && (
-                <Button component={Link} to={`/parcalama/${a.cutting_order_id}`} variant="light">
+                <Button component={Link} to={`/parcalama/${a.cutting_order_id}`}>
                   Parçalama emrini aç ({a.cutting_order_no})
                 </Button>
               )}
@@ -153,12 +150,8 @@ export default function AnimalIntakeDetail() {
           </div>
           <Group gap="xs">
             <Badge variant="outline">{SPECIES_LABEL[a.species]}</Badge>
-            <Badge color="gray" variant="light">
-              {INTAKE_MODE_LABEL[a.mode]}
-            </Badge>
-            <Badge color={INTAKE_STATUS[a.status].color} variant="light">
-              {INTAKE_STATUS[a.status].label}
-            </Badge>
+            <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
+            <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
           </Group>
         </Group>
 
@@ -312,8 +305,8 @@ function ReceiveModal({
           onChange={setWarehouseId}
         />
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Vazgeç</Button>
-          <Button disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
             Teslim al
           </Button>
         </Group>
@@ -425,8 +418,8 @@ function SlaughterModal({
           onChange={setWarehouseId}
         />
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Vazgeç</Button>
-          <Button disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
             Kesimi kaydet
           </Button>
         </Group>
@@ -465,8 +458,8 @@ function CancelModal({
           Bu hayvan giriş fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
         </Text>
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Vazgeç</Button>
-          <Button color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
             İptal et
           </Button>
         </Group>

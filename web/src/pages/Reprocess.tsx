@@ -29,7 +29,7 @@ export default function Reprocess() {
       {error && <Alert color="red">{error.message}</Alert>}
       {isLoading && <Loader />}
       {data && (
-        <Table striped withTableBorder>
+        <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Emir</Table.Th><Table.Th>Tarih</Table.Th><Table.Th>Depo</Table.Th><Table.Th>Girdi lotları</Table.Th>
@@ -144,8 +144,8 @@ function NewReprocessModal({ onClose }: { onClose: () => void }) {
         <TextInput label="Not" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
       </Group>
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button loading={create.isPending} disabled={!valid} onClick={() => create.mutate()}>Kaydet</Button>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={create.isPending} disabled={!valid} onClick={() => create.mutate()}>Kaydet</Button>
       </Group>
     </Modal>
   )

@@ -7,12 +7,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, apiPatch, type AnomalyAlert, type AnomalySeverity } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
+import { StatusText } from './StatusText'
 
 export const SEVERITY_COLOR: Record<AnomalySeverity, string> = { critical: 'red', warning: 'gold', info: 'gray' }
 export const SEVERITY_LABEL: Record<AnomalySeverity, string> = { critical: 'Kritik', warning: 'Uyarı', info: 'Bilgi' }
 
 export function SeverityBadge({ severity }: { severity: AnomalySeverity }) {
-  return <Badge color={SEVERITY_COLOR[severity]} variant="light">{SEVERITY_LABEL[severity]}</Badge>
+  return <StatusText color={SEVERITY_COLOR[severity]} critical={severity === 'critical'}>{SEVERITY_LABEL[severity]}</StatusText>
 }
 
 function err(e: unknown): string {
@@ -71,8 +72,8 @@ export function AlertRow({ alert: a, queryKeysToInvalidate }: { alert: AnomalyAl
           {formError && <Text size="xs" c="red">{formError}</Text>}
           <Textarea placeholder="Not (opsiyonel)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} />
           <Group justify="flex-end" gap="xs">
-            <Button size="xs" variant="default" onClick={() => setEditing(false)}>Vazgeç</Button>
-            <Button size="xs" loading={ack.isPending} onClick={() => ack.mutate({ acknowledged: true, note: note || undefined })}>
+            <Button size="xs" onClick={() => setEditing(false)}>Vazgeç</Button>
+            <Button variant="filled" size="xs" loading={ack.isPending} onClick={() => ack.mutate({ acknowledged: true, note: note || undefined })}>
               Onayla
             </Button>
           </Group>

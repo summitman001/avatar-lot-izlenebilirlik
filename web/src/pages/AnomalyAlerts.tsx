@@ -9,6 +9,7 @@ import { SEVERITY_COLOR, SEVERITY_LABEL, SeverityBadge } from '../components/Ano
 import { FilterChips, PageHeader } from '../components/Page'
 import { ApiError, apiGet, apiPatch, type AnomalyAlert, type AnomalySeverity, type List, type SalesOrder } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -111,7 +112,7 @@ export default function AnomalyAlerts() {
                   <Table.Td maw={300}><Text size="sm">{humanizeMessage(a.message)}</Text>{a.note && <Text size="xs" c="dimmed">Not: {a.note}</Text>}</Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><Text size="xs">{new Date(a.created_at).toLocaleString('tr-TR')}</Text></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    {a.acknowledged ? <Badge color="brand" variant="light">Okundu</Badge> : <Badge color="red" variant="light">Açık</Badge>}
+                    {a.acknowledged ? <StatusText>Okundu</StatusText> : <StatusText color="red">Açık</StatusText>}
                   </Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {!a.acknowledged && (
@@ -133,8 +134,8 @@ export default function AnomalyAlerts() {
           <Text fw={500}>Okundu işaretle: {alertTypeLabel(noteTarget.alert_type)}</Text>
           <Textarea placeholder="Not (opsiyonel)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} />
           <Group justify="flex-end" gap="xs">
-            <Button variant="default" size="xs" onClick={() => setNoteTarget(null)}>Vazgeç</Button>
-            <Button size="xs" loading={ack.isPending} onClick={() => ack.mutate({ id: noteTarget.id, note: note || undefined })}>
+            <Button size="xs" onClick={() => setNoteTarget(null)}>Vazgeç</Button>
+            <Button variant="filled" size="xs" loading={ack.isPending} onClick={() => ack.mutate({ id: noteTarget.id, note: note || undefined })}>
               Onayla
             </Button>
           </Group>

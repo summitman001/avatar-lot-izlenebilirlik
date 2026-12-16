@@ -1,7 +1,7 @@
 // Özet pano: mevcut uç noktalardan beslenen kartlar. Yeni iş hesabı yoktur; API'den geleni gösterir,
 // yalnızca satış tutarlarını güne göre toplar. Açık anomali özeti docs/anomaly-integration.md; diğerleri
 // ilgili sayfanın kendi uç noktasıdır (recalls/sales-orders/lots/production-orders/anomaly-alerts).
-import { ActionIcon, Alert, Badge, Box, Button, Card, Group, Loader, SimpleGrid, Stack, Table, Text } from '@mantine/core'
+import { ActionIcon, Alert, Box, Button, Card, Group, Loader, SimpleGrid, Stack, Table, Text } from '@mantine/core'
 import { IconArrowUpRight, IconRoute, IconTruckDelivery } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
@@ -14,6 +14,7 @@ import {
 } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
 import { STATUS as PRODUCTION_STATUS } from './ProductionOrders'
+import { StatusText } from '../components/StatusText'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -156,7 +157,7 @@ function CardTitle({ title, sub, to }: { title: string; sub?: string; to: string
         <Text fw={600}>{title}</Text>
         {sub && <Text size="xs" c="dimmed">{sub}</Text>}
       </div>
-      <ActionIcon component={Link} to={to} variant="default" size={32} aria-label={`${title}: tümü`}>
+      <ActionIcon component={Link} to={to} size={32} aria-label={`${title}: tümü`}>
         <IconArrowUpRight size={16} />
       </ActionIcon>
     </Group>
@@ -233,7 +234,7 @@ export default function Dashboard() {
         title="Genel Bakış"
         actions={<>
           <Button component={Link} to="/alislar" leftSection={<IconTruckDelivery size={16} />}>Alış girişi</Button>
-          <Button component={Link} to="/izlenebilirlik" variant="default" leftSection={<IconRoute size={16} />}>Lot izle</Button>
+          <Button component={Link} to="/izlenebilirlik" leftSection={<IconRoute size={16} />}>Lot izle</Button>
         </>}
       />
 
@@ -315,7 +316,7 @@ export default function Dashboard() {
                     <Table.Td><Link to={`/dis-uretim/${o.id}`}>{o.order_no}</Link></Table.Td>
                     <Table.Td>{o.product_item_name}</Table.Td>
                     <Table.Td>
-                      <Badge variant="light" color={PRODUCTION_STATUS[o.status].color}>{PRODUCTION_STATUS[o.status].label}</Badge>
+                      <StatusText color={PRODUCTION_STATUS[o.status].color}>{PRODUCTION_STATUS[o.status].label}</StatusText>
                     </Table.Td>
                   </Table.Tr>
                 ))}

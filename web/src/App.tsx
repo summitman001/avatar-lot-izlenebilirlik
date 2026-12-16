@@ -90,7 +90,7 @@ function AlertsBell() {
   return (
     <Tooltip label={critical ? `${critical} kritik uyarı` : 'Uyarılar'}>
       <Indicator label={critical} size={18} color="red" offset={4} disabled={!critical}>
-        <ActionIcon component={RouterLink} to="/uyarilar" variant="default" size={36} aria-label="Uyarılar">
+        <ActionIcon component={RouterLink} to="/uyarilar" size={36} aria-label="Uyarılar">
           <IconBell size={18} />
         </ActionIcon>
       </Indicator>

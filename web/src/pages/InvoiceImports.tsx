@@ -1,9 +1,10 @@
-import { ActionIcon, Alert, Badge, Button, FileButton, Group, Loader, Modal, Table, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, FileButton, Group, Loader, Modal, Table, Text, Tooltip } from '@mantine/core'
 import { IconTrash, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
+import { StatusText } from '../components/StatusText'
 import {
   ApiError, apiDelete, apiGet, apiUpload, type InvoiceImportDetail, type InvoiceImportListItem, type List,
 } from '../lib/api'
@@ -91,7 +92,7 @@ export default function InvoiceImports() {
                   <Table.Td>{it.file_name}</Table.Td>
                   <Table.Td>{new Date(it.uploaded_at).toLocaleString('tr-TR')}</Table.Td>
                   <Table.Td ta="right">%{Math.round(it.overall_confidence * 100)}</Table.Td>
-                  <Table.Td><Badge color={st.color} variant="light">{st.label}</Badge></Table.Td>
+                  <Table.Td><StatusText color={st.color}>{st.label}</StatusText></Table.Td>
                   <Table.Td>
                     {it.purchase_receipt_doc_no ? (
                       <Text
@@ -125,8 +126,8 @@ export default function InvoiceImports() {
           <b>{toDelete?.file_name}</b> ve okunan öneriler silinecek. Bu işlem geri alınamaz; stok ve alış kayıtları etkilenmez.
         </Text>
         <Group justify="flex-end">
-          <Button variant="default" onClick={() => setToDelete(null)}>Vazgeç</Button>
-          <Button color="red" loading={remove.isPending} onClick={() => toDelete && remove.mutate(toDelete.id)}>Sil</Button>
+          <Button onClick={() => setToDelete(null)}>Vazgeç</Button>
+          <Button variant="filled" color="red" loading={remove.isPending} onClick={() => toDelete && remove.mutate(toDelete.id)}>Sil</Button>
         </Group>
       </Modal>
     </>

@@ -168,8 +168,8 @@ export default function Lots() {
       <Modal opened={opened} onClose={close} title={`Lotu Blokla: ${blockTarget?.lot_no ?? ''}`}>
         <Textarea label="Sebep" required value={blockReason} onChange={(e) => setBlockReason(e.currentTarget.value)} mb="md" />
         <Group justify="flex-end">
-          <Button variant="default" onClick={close}>Vazgeç</Button>
-          <Button color="gold" loading={block.isPending} disabled={!blockReason}
+          <Button onClick={close}>Vazgeç</Button>
+          <Button variant="filled" color="gold" loading={block.isPending} disabled={!blockReason}
             onClick={() => blockTarget && block.mutate(blockTarget)}>
             Blokla
           </Button>
@@ -230,8 +230,8 @@ function TransferModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
         description={source ? `En fazla ${fmtQty(source.qty_on_hand, lot.uom)}` : undefined} />
       <TextInput label="Not" mb="md" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button loading={create.isPending} disabled={!fromId || !toId || qty === '' || qty <= 0}
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={create.isPending} disabled={!fromId || !toId || qty === '' || qty <= 0}
           onClick={() => create.mutate()}>
           Transfer et
         </Button>
@@ -272,8 +272,8 @@ function WasteModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
         description={source ? `En fazla ${fmtQty(source.qty_on_hand, lot.uom)}` : undefined} />
       <TextInput label="Sebep" required mb="md" maxLength={400} placeholder="bozulma, imha, …" value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button color="red" loading={save.isPending} disabled={!warehouseId || qty === '' || qty <= 0 || !reason.trim()}
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" color="red" loading={save.isPending} disabled={!warehouseId || qty === '' || qty <= 0 || !reason.trim()}
           onClick={() => save.mutate()}>
           Fire kaydet
         </Button>

@@ -18,6 +18,7 @@ import {
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { CarcassDiagram } from './CarcassDiagram'
 import { InlineSvg } from './InlineSvg'
+import { StatusText } from './StatusText'
 
 const PART_ICON: Record<IntakePartKey, string> = {
   but: butIcon, kol: kolIcon, sirt: sirtIcon, kaburga: kaburgaIcon, gerdan: gerdanIcon, kiyma: kiymaIcon, fire: fireIcon,
@@ -80,13 +81,13 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
         </div>
         <Group gap="xs" wrap="wrap">
           {f.model.synthetic && (
-            <Badge color="gray" variant="light">Sentetik veriyle eğitilmiş model</Badge>
+            <StatusText>Sentetik veriyle eğitilmiş model</StatusText>
           )}
-          <Badge color="brand" variant="light">
+          <StatusText color="brand">
             Bu tedarikçiden {f.supplier_history.cutting} kesim
-          </Badge>
+          </StatusText>
           {f.unknown_fields.length > 0 && (
-            <Badge color="gold" variant="light">{formatUnknownFieldsHint(f.unknown_fields)}</Badge>
+            <StatusText color="gold">{formatUnknownFieldsHint(f.unknown_fields)}</StatusText>
           )}
         </Group>
       </Group>

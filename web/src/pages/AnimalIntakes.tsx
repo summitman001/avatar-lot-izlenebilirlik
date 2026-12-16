@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, Table } from '@mantine/core'
+import { Alert, Button, Group, Loader, Table } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { FilterChips, PageHeader, StatCard, StatGrid, countBy } from '../compone
 import { INTAKE_STATUS } from '../lib/animalIntake'
 import { ApiError, apiGet, type AnimalIntake, type AnimalIntakeStatus, type List } from '../lib/api'
 import { money, qty } from '../lib/format'
+import { StatusText } from '../components/StatusText'
 
 const INTAKE_LIST_LIMIT = 200
 
@@ -101,9 +102,7 @@ export default function AnimalIntakes() {
                 </Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{money(a.total_cost)}</Table.Td>
                 <Table.Td>
-                  <Badge color={INTAKE_STATUS[a.status].color} variant="light">
-                    {INTAKE_STATUS[a.status].label}
-                  </Badge>
+                  <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
                 </Table.Td>
                 <Table.Td>
                   {a.lot_no ? (
