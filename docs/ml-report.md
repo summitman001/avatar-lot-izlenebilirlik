@@ -389,3 +389,85 @@ gibi okunmalidir.
    1000 kg karkasta kiyma orani negatif cikiyordu. Yanit bu durumu ayrica bildirmez.
 3. **Kapsama, uretecin dagilimlari icin gecerlidir.** Gercek kesimlerde hem hata hem kapsama yeniden
    olculmelidir.
+
+## 10. Hayvan girisi tahmini: dana
+
+`POST /predict/intake`, `species = "beef"` ile on parcanin kg araligini doner. `carcass_kind`
+`bone_in` (bos ise bu) veya `boneless` olabilir; kemiksizde `kemik_fire` her zaman `0.000`'dir.
+Hesap ve aralik kurallari bolum 9 ile aynidir. **Tum veriler sentetiktir.**
+
+Sayilari yeniden uretmek icin (`ml/` icinde):
+
+```
+python -m data.generate_intake_beef          # veri
+python -m train.train_intake --species beef  # modeller, 10.2'deki tablo
+```
+
+### 10.1 Veri ureteci varsayimlari
+
+`ml/data/generate_intake_beef.py`, 400 hayvan, seed `20261216`. Parca temel oranlari Excel "Tum Tosun"
+kalkulasyonundan gelir (1.200 kg kemikli, 1.000 kg et); dagilimlar ve etkiler olcum degil, varsayimdir.
+
+| Degisken | Dagilim |
+|---|---|
+| Tedarikci | S1..S5, esit olasilik |
+| Cinsiyet | male 0,6 / female 0,4 |
+| Yas sinifi | young 0,2 / yearling 0,5 / adult 0,3 |
+| Yaglilik | lean 0,3 / medium 0,5 / fat 0,2 |
+| Canli agirlik, young | N(340, 50), 250-450 kg |
+| Canli agirlik, yearling | N(600, 90), 400-800 kg |
+| Canli agirlik, adult | N(860, 140), 600-1200 kg |
+| Randiman | 0,55 + etkiler + N(0, 0,017) |
+| Kemik + fire payi (kemikli) | 1/6 + etkiler + N(0, 0,008) |
+
+### 10.2 Modeller
+
+- `intake_beef_ridge`: kemikli karkas -> on parcanin orani.
+- `intake_beef_boneless_ridge`: kemiksiz karkas -> dokuz et parcasinin orani (ayni hayvanlar, hedef
+  parcanin toplam ete orani).
+- `dressing_beef_ridge`: canli kg -> randiman.
+
+5-fold CV; `q` ve kapsama bolum 9.2'deki yontemle hesaplanir.
+
+| Hedef (oran) | MAE, kemikli | q | Kapsama | MAE, kemiksiz | q | Kapsama |
+|---|---|---|---|---|---|---|
+| bonfile | 0,0022 | 0,0035 | 0,797 | 0,0026 | 0,0041 | 0,805 |
+| antrikot | 0,0024 | 0,0037 | 0,802 | 0,0027 | 0,0043 | 0,797 |
+| roastbeef | 0,0023 | 0,0038 | 0,807 | 0,0026 | 0,0043 | 0,802 |
+| but | 0,0045 | 0,0069 | 0,805 | 0,0045 | 0,0069 | 0,800 |
+| dos | 0,0025 | 0,0040 | 0,805 | 0,0027 | 0,0043 | 0,802 |
+| kaburga | 0,0023 | 0,0038 | 0,797 | 0,0026 | 0,0044 | 0,807 |
+| onkol | 0,0023 | 0,0038 | 0,797 | 0,0027 | 0,0043 | 0,810 |
+| boyun | 0,0025 | 0,0040 | 0,802 | 0,0028 | 0,0044 | 0,792 |
+| kiymalik | 0,0034 | 0,0053 | 0,800 | 0,0044 | 0,0069 | 0,802 |
+| kemik_fire | 0,0078 | 0,0128 | 0,800 | - | - | - |
+
+Randiman: MAE 0,0152 (sabit ortalama 0,0211), q 0,0234, kapsama 0,807.
+
+Iyilesme, ureticide etki tanimli parcalardadir (but, dos, boyun, kiymalik, antrikot, kemik_fire). Etkisi
+olmayan parcalarda (bonfile, roastbeef, kaburga, onkol) model sabit ortalama ile ayni duzeydedir.
+
+### 10.3 Tedarikci gecmisinden ogrenme
+
+Egitimde kullanilmayan hayvanlar (ayni uretec, seed `20261217`), ortalamadan sapan tedarikci S1; her satir
+40 tekrar x 50 test hayvani, gozlemler biliniyor. Genislik ve ortalama kapsama tum parcalarin ortalamasidir.
+
+| Gecmis (n) | Kemikli: parca kapsamasi | Kemik payi yanliligi | Kemiksiz: parca kapsamasi | But yanliligi | Randiman kapsamasi | Randiman yanliligi |
+|---|---|---|---|---|---|---|
+| 0 | 0,739 | 0,0080 | 0,758 | 0,0062 | 0,731 | 0,0103 |
+| 5 | 0,801 | 0,0032 | 0,796 | 0,0027 | 0,771 | 0,0049 |
+| 10 | 0,797 | 0,0025 | 0,787 | 0,0020 | 0,765 | 0,0035 |
+| 20 | 0,815 | 0,0019 | 0,806 | 0,0011 | 0,798 | 0,0024 |
+
+Kuzudaki gibi, gecmis tahminin ortasini duzeltir, araligi belirgin daraltmaz.
+
+Kemikli tahminde kemik payi sifir olan (kemiksiz) gecmis kayitlari atlanir; kemiksiz tahminde kemikli
+kayitlar et parcalarina oranlanarak kullanilir. `supplier_history_used.cutting` kullanilan kayit sayisidir.
+
+### 10.4 Sinirliliklar
+
+1. **Egitim araligi disindaki agirliklar guvenilmez.** Model 130,6-677,5 kg karkas ve 250-1200 kg canli
+   agirlikla egitildi. API 2000 kg karkasa kadar kabul eder; aralik disinda en yakin sinirdaki oranlar
+   kullanilir ve yanit bunu ayrica bildirmez.
+2. **Oranlar gercek kesimlerden olculmedi.** Gercek dana kesimleri birikince hata ve kapsama yeniden
+   olculmelidir.
