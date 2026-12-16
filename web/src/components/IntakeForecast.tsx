@@ -1,6 +1,7 @@
 import {
-  Alert, Badge, Card, Group, Loader, Paper, SimpleGrid, Stack, Table, Text,
+  Alert, Card, Group, Loader, Paper, SimpleGrid, Stack, Text,
 } from '@mantine/core'
+import { Table } from './Table'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import butIcon from '../assets/cuts/but.svg?raw'
@@ -187,8 +188,11 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                 >
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {intake.species === 'lamb' && <InlineSvg svg={icons[p.part]!} size={20} className="forecast-icon" />}
-                    {PART_LABEL[p.part] ?? p.item_name}
-                    {isWastePart(p.part) && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
+                    {isWastePart(p.part) ? (
+                      <Text span c="red" fw={500}>{PART_LABEL[p.part] ?? p.item_name}</Text>
+                    ) : (
+                      PART_LABEL[p.part] ?? p.item_name
+                    )}
                   </Table.Td>
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                     {num(p.kg_low)} – {num(p.kg_high)} kg

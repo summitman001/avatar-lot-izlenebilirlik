@@ -1,4 +1,5 @@
-import { Alert, Button, Group, Loader, Modal, Stack, Table, Text, Textarea } from '@mantine/core'
+import { Alert, Button, Group, Loader, Modal, Stack, Text, Textarea } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconArrowBackUp } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

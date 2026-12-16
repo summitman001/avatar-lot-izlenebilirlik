@@ -1,4 +1,5 @@
-import { Alert, Badge, CloseButton, Group, Loader, Select, Table, Text } from '@mantine/core'
+import { Alert, Badge, CloseButton, Group, Loader, Select, Text } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'

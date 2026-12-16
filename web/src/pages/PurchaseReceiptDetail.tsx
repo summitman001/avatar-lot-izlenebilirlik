@@ -1,4 +1,5 @@
-import { Alert, Anchor, Badge, Card, Loader, SimpleGrid, Stack, Table, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Card, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'

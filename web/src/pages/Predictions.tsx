@@ -1,4 +1,5 @@
-import { Alert, Anchor, Card, Group, Loader, SimpleGrid, Select, Stack, Table, Text } from '@mantine/core'
+import { Alert, Anchor, Card, Group, Loader, SimpleGrid, Select, Stack, Text } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { FilterChips, PageHeader } from '../components/Page'

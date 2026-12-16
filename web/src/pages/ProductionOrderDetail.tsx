@@ -1,7 +1,8 @@
 import {
   ActionIcon, Alert, Anchor, Button, Card, Group, Loader, NumberInput, Select, SimpleGrid, Stack,
-  Stepper, Table, Text, TextInput, Timeline, Tooltip,
+  Stepper, Text, TextInput, Timeline, Tooltip,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'

@@ -112,8 +112,9 @@ function PageSearch() {
   return (
     <Select
       ref={ref}
+      className="page-search"
       visibleFrom="sm"
-      w={{ base: 320, md: 420, lg: 480 }}
+      w={{ base: 352, md: 462, lg: 528 }}
       radius="xl"
       searchable
       selectFirstOptionOnChange

@@ -1,4 +1,5 @@
-import { ActionIcon, Alert, Button, FileButton, Group, Loader, Modal, Table, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, FileButton, Group, Loader, Modal, Text, Tooltip } from '@mantine/core'
+import { Table } from '../components/Table'
 import { IconTrash, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'

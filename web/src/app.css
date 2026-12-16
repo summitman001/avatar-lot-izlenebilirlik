@@ -5,7 +5,7 @@
   --app-border: var(--mantine-color-gray-2);
   --app-border-strong: var(--mantine-color-gray-3);
   --app-ink: var(--mantine-color-black);
-  --app-th-bg: #faf8f3;
+  --app-th-bg: var(--side-bg);
   --art-ink: var(--mantine-color-black);
   --side-bg: #ffffff;
   --side-text: #141210;
@@ -13,6 +13,10 @@
   /* beyaz üstünde 5.9:1 */
   --side-hover: rgb(20 18 16 / 0.06);
   --side-line: var(--app-border);
+  --req-ok: var(--mantine-color-green-7);
+  --page-action-bg: #141210;
+  --page-action-hover: #2b2723;
+  --page-action-fg: #ffffff;
 }
 
 [data-mantine-color-scheme='dark'] {
@@ -20,7 +24,7 @@
   --app-border: var(--mantine-color-dark-5);
   --app-border-strong: var(--mantine-color-dark-3);
   --app-ink: var(--mantine-color-dark-0);
-  --app-th-bg: var(--mantine-color-dark-8);
+  --app-th-bg: var(--side-bg);
   --art-ink: var(--mantine-color-dark-0);
   --side-bg: var(--mantine-color-dark-9);
   --side-text: #f3efe6;
@@ -28,6 +32,10 @@
   /* siyah üstünde 6.5:1 */
   --side-hover: rgb(243 239 230 / 0.08);
   --side-line: rgb(243 239 230 / 0.1);
+  --req-ok: var(--mantine-color-green-4);
+  --page-action-bg: #ffffff;
+  --page-action-hover: #e9e5dc;
+  --page-action-fg: #141210;
 }
 
 body {
@@ -76,7 +84,7 @@ a:not([class]):hover {
   border-bottom: none;
 }
 
-.mantine-Table-table[data-with-table-border] .mantine-Table-thead .mantine-Table-th {
+.mantine-Table-thead .mantine-Table-th {
   background: var(--app-th-bg);
 }
 
@@ -330,7 +338,7 @@ a:not([class]):hover {
   --sc-glow: rgb(20 18 16 / 0.055);
   --sc-dot: rgb(20 18 16 / 0.11);
   --sc-text: var(--app-ink);
-  --sc-toggle-bg: var(--app-th-bg);
+  --sc-toggle-bg: #faf8f3;
   --sc-toggle-active: var(--mantine-color-body);
   --sc-tip-bg: #141210;
   --sc-tip-fg: #f3efe6;
@@ -888,6 +896,375 @@ a.mantine-Card-root:hover {
   display: none;
 }
 
+/* Yeni hayvan girişi penceresi: geniş 2 sütunlu yerleşim + zorunlu alan etiketi animasyonu. */
+.intake-modal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 56em) {
+  .intake-modal-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .intake-modal-obs {
+    padding-inline-start: 24px;
+    border-inline-start: 1px solid var(--app-border);
+  }
+}
+
+.intake-modal-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.intake-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--app-border);
+}
+
+.req-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.req-status {
+  display: inline-grid;
+  align-items: center;
+  justify-items: start;
+}
+
+.req-tag,
+.req-check {
+  grid-area: 1 / 1;
+}
+
+.req-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mantine-color-red-text);
+  white-space: nowrap;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 180ms ease, transform 200ms ease;
+}
+
+.req-status[data-filled] .req-tag {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.92);
+  pointer-events: none;
+}
+
+.req-check {
+  display: inline-flex;
+  align-items: center;
+  color: var(--req-ok);
+  opacity: 0;
+  transform: scale(0.5);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 240ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.req-status[data-filled] .req-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.req-check svg {
+  display: block;
+}
+
+.req-check-ring {
+  fill: color-mix(in srgb, var(--req-ok) 14%, transparent);
+  stroke: var(--req-ok);
+  stroke-width: 1.4;
+}
+
+.req-check-path {
+  fill: none;
+  stroke: var(--req-ok);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  transition: stroke-dashoffset 240ms ease-out 70ms;
+}
+
+.req-status[data-filled] .req-check-path {
+  stroke-dashoffset: 0;
+}
+
+/* Sayfa başlığı sağ üst eylem düğmeleri: kenar çubuğu oranlarında (8px köşe, 40px yükseklik) ve %10 büyük. */
+.page-actions .mantine-Button-root {
+  --button-bg: var(--page-action-bg) !important;
+  --button-hover: var(--page-action-hover) !important;
+  --button-color: var(--page-action-fg) !important;
+  --button-radius: 8px !important;
+  --button-height: 40px !important;
+  --button-fz: 15.4px !important;
+  --button-padding-x: 20px !important;
+  font-weight: 600;
+}
+
+.page-actions .mantine-Button-root:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+}
+
+.page-actions .mantine-Button-section svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Üst arama çubuğu: kenar çubuğu zemini + siyah çerçeve ve arama ikonu (koyu temada tersi). */
+.page-search .mantine-Input-input {
+  background: var(--side-bg);
+  border-color: var(--side-text);
+  color: var(--side-text);
+}
+
+.page-search .mantine-Input-input:focus,
+.page-search .mantine-Input-input:focus-within {
+  border-color: var(--side-text);
+}
+
+.page-search .mantine-Input-section[data-position='left'] {
+  color: var(--side-text);
+}
+
+/* Tablo başlık filtreleri: tüm başlık + küçük ok ikonu tıklanabilir, çoklu sütun destekli. */
+tr[hidden] {
+  display: none !important;
+}
+
+.th-filter-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  transition: color 120ms;
+}
+
+.th-filter-btn[data-align='right'] {
+  justify-content: flex-end;
+}
+
+.th-filter-btn:hover,
+.th-filter-btn[data-open],
+.th-filter-btn[data-active] {
+  color: var(--app-ink);
+}
+
+.th-filter-btn:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.th-filter-arrow {
+  flex: none;
+  opacity: 0.65;
+  transition: transform 150ms ease, opacity 120ms;
+}
+
+.th-filter-btn:hover .th-filter-arrow,
+.th-filter-btn[data-active] .th-filter-arrow {
+  opacity: 1;
+}
+
+.th-filter-btn[data-open] .th-filter-arrow {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+.th-filter-badge {
+  flex: none;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--app-ink);
+  color: var(--mantine-color-body);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.th-filter-dropdown {
+  min-width: 220px;
+  max-width: 300px;
+}
+
+.th-filter-dropdown[data-date] {
+  min-width: 272px;
+  max-width: 320px;
+}
+
+.th-date-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.th-date-presets,
+.th-date-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.th-date-months {
+  max-height: 112px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.th-date-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.th-date-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--app-border);
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms, background-color 120ms, color 120ms;
+}
+
+.th-date-chip:hover {
+  border-color: var(--app-ink);
+}
+
+.th-date-chip[data-active] {
+  background: var(--app-ink);
+  border-color: var(--app-ink);
+  color: var(--mantine-color-body);
+}
+
+.th-date-chip-count {
+  font-size: 11px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+.th-filter-list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overscroll-behavior: contain;
+}
+
+.th-filter-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--app-ink);
+}
+
+.th-filter-opt:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.th-filter-opt-text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-filter-opt-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  position: sticky;
+  left: 0;
+}
+
+.table-filter-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--app-border-strong);
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 120ms, background-color 120ms;
+}
+
+.table-filter-chip:hover {
+  border-color: var(--app-ink);
+}
+
+.table-filter-empty {
+  padding: 12px 16px;
+  border: 1px solid var(--app-border);
+  border-top: 0;
+  border-radius: 0 0 var(--mantine-radius-lg) var(--mantine-radius-lg);
+  background: var(--mantine-color-body);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 @media print {
   /* Koyu temada da kâğıda koyu yazı basılsın. */
   html:root[data-mantine-color-scheme='dark'] {
@@ -905,7 +1282,11 @@ a.mantine-Card-root:hover {
   }
   .app-header,
   .app-nav,
-  .no-print {
+  .no-print,
+  .th-filter-arrow,
+  .th-filter-badge,
+  .table-filter-bar,
+  .table-filter-empty {
     display: none !important;
   }
   .mantine-AppShell-main {

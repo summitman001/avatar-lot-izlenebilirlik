@@ -1,4 +1,5 @@
-import { Alert, Anchor, Badge, Button, Card, Loader, Select, Stack, Table, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Loader, Select, Stack, Text } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { IconDownload } from '@tabler/icons-react'

@@ -1,5 +1,5 @@
 import {
-  Alert, Button, Divider, Group, Modal, NumberInput, Paper, SegmentedControl,
+  Alert, Button, Group, Modal, NumberInput, SegmentedControl,
   Select, SimpleGrid, Stack, Text, Textarea, TextInput,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
@@ -10,8 +10,8 @@ import fatSvg from '../assets/fat/fat.svg?raw'
 import leanSvg from '../assets/fat/lean.svg?raw'
 import mediumSvg from '../assets/fat/medium.svg?raw'
 import {
-  AGE_CLASS_LABEL, CARCASS_KIND_LABEL, CARCASS_STATE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL, SPECIES_LABEL,
-  computeIntakePreview, localDateTimeToUtcIso, toLocalDateTimeInput,
+  CARCASS_KIND_LABEL, CARCASS_STATE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL, SPECIES_LABEL,
+  ageClassLabel, computeIntakePreview, localDateTimeToUtcIso, toLocalDateTimeInput,
 } from '../lib/animalIntake'
 import {
   ApiError, apiGet, apiPatch, apiPost,
@@ -35,6 +35,23 @@ function normDec(v: string | null | undefined): string {
   return s.replace(/\.?0+$/, '')
 }
 
+function RequiredLabel({ label, filled }: { label: string; filled: boolean }) {
+  return (
+    <span className="req-label">
+      <span>{label}</span>
+      <span className="req-status" data-filled={filled || undefined}>
+        <span className="req-tag" aria-hidden={filled}>- Zorunlu</span>
+        <span className="req-check" aria-hidden={!filled}>
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <circle className="req-check-ring" cx="8" cy="8" r="6.8" />
+            <path className="req-check-path" d="M4.6 8.2L7 10.6L11.5 5.6" />
+          </svg>
+        </span>
+      </span>
+    </span>
+  )
+}
+
 export function NewAnimalIntakeModal({
   opened,
   onClose,
@@ -50,7 +67,8 @@ export function NewAnimalIntakeModal({
       opened={opened}
       onClose={onClose}
       title={isEdit ? `Fişi Düzenle (${intake.intake_no})` : 'Yeni Hayvan Girişi'}
-      size="lg"
+      size={1040}
+      centered
       // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
       transitionProps={{ transition: 'fade' }}
     >
@@ -258,43 +276,15 @@ function AnimalIntakeForm({
 
   const supplierOptions = suppliers.data?.items.map((s) => ({ value: s.id, label: `${s.name} (${s.code})` })) ?? []
   const unitLabel = priceBasis === 'per_head' ? '€/baş' : mode === 'live' ? '€/kg canlı' : '€/kg karkas'
+  const supplierFilled = !!supplierId
+  const weighedFilled = !!weighedAt
   const weightValid = mode === 'live' ? liveWeightKg !== '' && Number(liveWeightKg) > 0 : carcassWeightKg !== '' && Number(carcassWeightKg) > 0
-  const canSubmit = !!supplierId && !!weighedAt && weightValid && unitPrice !== '' && (!isEdit || canEditObs)
+  const unitPriceValid = unitPrice !== '' && !Number.isNaN(Number(unitPrice)) && Number(unitPrice) >= 0
+  const canSubmit = supplierFilled && weighedFilled && weightValid && unitPriceValid && (!isEdit || canEditObs)
 
   return (
     <Stack gap="sm">
       {formError && <Alert color="red">{formError}</Alert>}
-
-      <SimpleGrid cols={{ base: 1, xs: 2 }}>
-        <div>
-          <Text size="sm" fw={500} mb={4}>Hayvan türü</Text>
-          <SegmentedControl
-            fullWidth
-            disabled={!canEditBase}
-            value={species}
-            onChange={(v) => setSpecies(v as AnimalSpecies)}
-            data={[
-              { value: 'lamb', label: SPECIES_LABEL.lamb },
-              { value: 'beef', label: SPECIES_LABEL.beef },
-            ]}
-          />
-        </div>
-        {species === 'beef' && (
-          <div>
-            <Text size="sm" fw={500} mb={4}>Karkas tipi</Text>
-            <SegmentedControl
-              fullWidth
-              disabled={!canEditBase}
-              value={carcassKind}
-              onChange={(v) => setCarcassKind(v as CarcassKind)}
-              data={[
-                { value: 'bone_in', label: CARCASS_KIND_LABEL.bone_in },
-                { value: 'boneless', label: CARCASS_KIND_LABEL.boneless },
-              ]}
-            />
-          </div>
-        )}
-      </SimpleGrid>
 
       {isEdit && !canEditBase && (
         <Text size="xs" c="dimmed">
@@ -304,275 +294,320 @@ function AnimalIntakeForm({
         </Text>
       )}
 
-      <SimpleGrid cols={{ base: 1, xs: 2 }}>
-        <Select
-          label="Tedarikçi"
-          placeholder="Hayvan tedarikçisi seçin"
-          required
-          searchable
-          disabled={!canEditBase}
-          data={supplierOptions}
-          value={supplierId}
-          onChange={setSupplierId}
-          nothingFoundMessage="Hayvan (livestock) tedarikçisi yok"
-        />
-        <TextInput
-          label="Fatura No"
-          placeholder="HY-F-0105"
-          maxLength={60}
-          disabled={!canEditBase}
-          value={invoiceNo}
-          onChange={(e) => setInvoiceNo(e.currentTarget.value)}
-        />
-      </SimpleGrid>
-
-      <TextInput
-        label="Faturadaki Lot No"
-        description="İsteğe bağlı; boş bırakılırsa otomatik oluşturulur"
-        inputWrapperOrder={['label', 'input', 'description', 'error']}
-        placeholder={species === 'beef' ? 'DN-YYYY-NNN' : 'KZ-YYYY-NNN'}
-        maxLength={40}
-        disabled={!canEditCosts}
-        value={manualLotNo}
-        onChange={(e) => setManualLotNo(e.currentTarget.value)}
-      />
-
-      <TextInput
-        type="datetime-local"
-        label="Tartım zamanı"
-        required
-        disabled={!canEditBase}
-        value={weighedAt}
-        onChange={(e) => setWeighedAt(e.currentTarget.value)}
-      />
-
-      {mode === 'carcass' ? (
-        <>
-          <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <NumberInput
-              label="Karkas ağırlığı (kg)"
-              required
-              min={0}
-              max={2000}
-              decimalScale={3}
-              hideControls
-              disabled={!canEditBase}
-              value={carcassWeightKg}
-              onChange={(v) => setCarcassWeightKg(String(v))}
-            />
+      <div className="intake-modal-grid">
+        <div className="intake-modal-col">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
             <div>
-              <Text size="sm" fw={500} mb={4}>Karkas durumu</Text>
+              <Text size="sm" fw={500} mb={4}>Hayvan türü</Text>
               <SegmentedControl
                 fullWidth
                 disabled={!canEditBase}
-                value={carcassState}
-                onChange={(v) => setCarcassState(v as CarcassState)}
+                value={species}
+                onChange={(v) => setSpecies(v as AnimalSpecies)}
                 data={[
-                  { value: 'cold', label: CARCASS_STATE_LABEL.cold },
-                  { value: 'hot', label: CARCASS_STATE_LABEL.hot },
+                  { value: 'lamb', label: SPECIES_LABEL.lamb },
+                  { value: 'beef', label: SPECIES_LABEL.beef },
                 ]}
               />
-              {carcassState === 'hot' && (
-                <Text size="xs" c="dimmed" mt={4}>Tahminde %2 soğuma firesi düşülür</Text>
-              )}
             </div>
+            {species === 'beef' && (
+              <div>
+                <Text size="sm" fw={500} mb={4}>Karkas tipi</Text>
+                <SegmentedControl
+                  fullWidth
+                  disabled={!canEditBase}
+                  value={carcassKind}
+                  onChange={(v) => setCarcassKind(v as CarcassKind)}
+                  data={[
+                    { value: 'bone_in', label: CARCASS_KIND_LABEL.bone_in },
+                    { value: 'boneless', label: CARCASS_KIND_LABEL.boneless },
+                  ]}
+                />
+              </div>
+            )}
           </SimpleGrid>
 
-          <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <div>
-              <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
-              <SegmentedControl
-                fullWidth
-                disabled={!canEditBase}
-                value={priceBasis}
-                onChange={(v) => setPriceBasis(v as PriceBasis)}
-                data={[
-                  { value: 'per_kg', label: PRICE_BASIS_LABEL.per_kg },
-                  { value: 'per_head', label: PRICE_BASIS_LABEL.per_head },
-                ]}
-              />
-            </div>
-            <NumberInput
-              label={`Birim fiyat (${unitLabel})`}
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+            <Select
+              label={<RequiredLabel label="Tedarikçi" filled={supplierFilled} />}
+              placeholder="Hayvan tedarikçisi seçin"
               required
-              min={0}
-              decimalScale={4}
-              hideControls
+              withAsterisk={false}
+              searchable
               disabled={!canEditBase}
-              value={unitPrice}
-              onChange={(v) => setUnitPrice(String(v))}
+              data={supplierOptions}
+              value={supplierId}
+              onChange={setSupplierId}
+              nothingFoundMessage="Hayvan (livestock) tedarikçisi yok"
+            />
+            <TextInput
+              label="Fatura No"
+              placeholder="HY-F-0105"
+              maxLength={60}
+              disabled={!canEditBase}
+              value={invoiceNo}
+              onChange={(e) => setInvoiceNo(e.currentTarget.value)}
             />
           </SimpleGrid>
 
-          <NumberInput
-            label="Nakliye (€, isteğe bağlı)"
-            min={0}
-            decimalScale={2}
-            hideControls
-            disabled={!canEditCosts}
-            value={transportCost}
-            onChange={(v) => setTransportCost(String(v))}
-          />
-        </>
-      ) : (
-        <>
-          <NumberInput
-            label="Canlı ağırlık (kg)"
-            required
-            min={0}
-            max={3000}
-            decimalScale={3}
-            hideControls
-            disabled={!canEditBase}
-            value={liveWeightKg}
-            onChange={(v) => setLiveWeightKg(String(v))}
-          />
-
-          <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <div>
-              <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
-              <SegmentedControl
-                fullWidth
-                disabled={!canEditBase}
-                value={priceBasis}
-                onChange={(v) => setPriceBasis(v as PriceBasis)}
-                data={[
-                  { value: 'per_kg', label: PRICE_BASIS_LABEL.per_kg },
-                  { value: 'per_head', label: PRICE_BASIS_LABEL.per_head },
-                ]}
-              />
-            </div>
-            <NumberInput
-              label={`Birim fiyat (${unitLabel})`}
-              required
-              min={0}
-              decimalScale={4}
-              hideControls
-              disabled={!canEditBase}
-              value={unitPrice}
-              onChange={(v) => setUnitPrice(String(v))}
-            />
-          </SimpleGrid>
-
-          <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <NumberInput
-              label="Nakliye (€, isteğe bağlı)"
-              min={0}
-              decimalScale={2}
-              hideControls
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+            <TextInput
+              label="Faturadaki Lot No"
+              placeholder={species === 'beef' ? 'Boşsa otomatik (DN-YYYY-NNN)' : 'Boşsa otomatik (KZ-YYYY-NNN)'}
+              maxLength={40}
               disabled={!canEditCosts}
-              value={transportCost}
-              onChange={(v) => setTransportCost(String(v))}
+              value={manualLotNo}
+              onChange={(e) => setManualLotNo(e.currentTarget.value)}
             />
-            <NumberInput
-              label="Kesimhane ücreti (€, isteğe bağlı)"
-              min={0}
-              decimalScale={2}
-              hideControls
-              disabled={!canEditCosts}
-              value={slaughterCost}
-              onChange={(v) => setSlaughterCost(String(v))}
+            <TextInput
+              type="datetime-local"
+              label={<RequiredLabel label="Tartım zamanı" filled={weighedFilled} />}
+              required
+              withAsterisk={false}
+              disabled={!canEditBase}
+              value={weighedAt}
+              onChange={(e) => setWeighedAt(e.currentTarget.value)}
             />
           </SimpleGrid>
-        </>
-      )}
 
-      <Divider label="Hayvana bakarak (isteğe bağlı)" labelPosition="left" my={4} />
+          {mode === 'carcass' ? (
+            <>
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+                <NumberInput
+                  label={<RequiredLabel label="Karkas ağırlığı (kg)" filled={weightValid} />}
+                  required
+                  withAsterisk={false}
+                  min={0}
+                  max={2000}
+                  decimalScale={3}
+                  hideControls
+                  disabled={!canEditBase}
+                  value={carcassWeightKg}
+                  onChange={(v) => setCarcassWeightKg(String(v))}
+                />
+                <div>
+                  <Group justify="space-between" mb={4} gap="xs" wrap="nowrap">
+                    <Text size="sm" fw={500}>Karkas durumu</Text>
+                    {carcassState === 'hot' && (
+                      <Text size="xs" c="dimmed">%2 soğuma firesi</Text>
+                    )}
+                  </Group>
+                  <SegmentedControl
+                    fullWidth
+                    disabled={!canEditBase}
+                    value={carcassState}
+                    onChange={(v) => setCarcassState(v as CarcassState)}
+                    data={[
+                      { value: 'cold', label: CARCASS_STATE_LABEL.cold },
+                      { value: 'hot', label: CARCASS_STATE_LABEL.hot },
+                    ]}
+                  />
+                </div>
+              </SimpleGrid>
 
-      <div>
-        <Text size="sm" fw={500} mb={4}>Cinsiyet</Text>
-        <SegmentedControl
-          fullWidth
-          disabled={!canEditObs}
-          value={sex}
-          onChange={setSex}
-          data={[
-            { value: 'male', label: SEX_LABEL.male },
-            { value: 'female', label: SEX_LABEL.female },
-            { value: '', label: 'Bilmiyorum' },
-          ]}
-        />
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+                <div>
+                  <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
+                  <SegmentedControl
+                    fullWidth
+                    disabled={!canEditBase}
+                    value={priceBasis}
+                    onChange={(v) => setPriceBasis(v as PriceBasis)}
+                    data={[
+                      { value: 'per_kg', label: PRICE_BASIS_LABEL.per_kg },
+                      { value: 'per_head', label: PRICE_BASIS_LABEL.per_head },
+                    ]}
+                  />
+                </div>
+                <NumberInput
+                  label={<RequiredLabel label={`Birim fiyat (${unitLabel})`} filled={unitPriceValid} />}
+                  required
+                  withAsterisk={false}
+                  min={0}
+                  decimalScale={4}
+                  hideControls
+                  disabled={!canEditBase}
+                  value={unitPrice}
+                  onChange={(v) => setUnitPrice(String(v))}
+                />
+              </SimpleGrid>
+
+              <NumberInput
+                label="Nakliye (€, isteğe bağlı)"
+                min={0}
+                decimalScale={2}
+                hideControls
+                disabled={!canEditCosts}
+                value={transportCost}
+                onChange={(v) => setTransportCost(String(v))}
+              />
+            </>
+          ) : (
+            <>
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+                <NumberInput
+                  label={<RequiredLabel label="Canlı ağırlık (kg)" filled={weightValid} />}
+                  required
+                  withAsterisk={false}
+                  min={0}
+                  max={3000}
+                  decimalScale={3}
+                  hideControls
+                  disabled={!canEditBase}
+                  value={liveWeightKg}
+                  onChange={(v) => setLiveWeightKg(String(v))}
+                />
+                <NumberInput
+                  label="Kesimhane ücreti (€, isteğe bağlı)"
+                  min={0}
+                  decimalScale={2}
+                  hideControls
+                  disabled={!canEditCosts}
+                  value={slaughterCost}
+                  onChange={(v) => setSlaughterCost(String(v))}
+                />
+              </SimpleGrid>
+
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+                <div>
+                  <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
+                  <SegmentedControl
+                    fullWidth
+                    disabled={!canEditBase}
+                    value={priceBasis}
+                    onChange={(v) => setPriceBasis(v as PriceBasis)}
+                    data={[
+                      { value: 'per_kg', label: PRICE_BASIS_LABEL.per_kg },
+                      { value: 'per_head', label: PRICE_BASIS_LABEL.per_head },
+                    ]}
+                  />
+                </div>
+                <NumberInput
+                  label={<RequiredLabel label={`Birim fiyat (${unitLabel})`} filled={unitPriceValid} />}
+                  required
+                  withAsterisk={false}
+                  min={0}
+                  decimalScale={4}
+                  hideControls
+                  disabled={!canEditBase}
+                  value={unitPrice}
+                  onChange={(v) => setUnitPrice(String(v))}
+                />
+              </SimpleGrid>
+
+              <NumberInput
+                label="Nakliye (€, isteğe bağlı)"
+                min={0}
+                decimalScale={2}
+                hideControls
+                disabled={!canEditCosts}
+                value={transportCost}
+                onChange={(v) => setTransportCost(String(v))}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="intake-modal-col intake-modal-obs">
+          <Text size="xs" fw={600} tt="uppercase" c="dimmed">Hayvana bakarak (isteğe bağlı)</Text>
+
+          <div>
+            <Text size="sm" fw={500} mb={4}>Cinsiyet</Text>
+            <SegmentedControl
+              fullWidth
+              disabled={!canEditObs}
+              value={sex}
+              onChange={setSex}
+              data={[
+                { value: 'male', label: SEX_LABEL.male },
+                { value: 'female', label: SEX_LABEL.female },
+                { value: '', label: 'Bilmiyorum' },
+              ]}
+            />
+          </div>
+
+          <div>
+            <Text size="sm" fw={500} mb={4}>Yaş sınıfı</Text>
+            <SegmentedControl
+              fullWidth
+              orientation={narrow ? 'vertical' : 'horizontal'}
+              disabled={!canEditObs}
+              value={ageClass}
+              onChange={setAgeClass}
+              data={[
+                { value: 'young', label: ageClassLabel(species, 'young', sex as AnimalSex | '') },
+                { value: 'yearling', label: ageClassLabel(species, 'yearling', sex as AnimalSex | '') },
+                { value: 'adult', label: ageClassLabel(species, 'adult', sex as AnimalSex | '') },
+                { value: '', label: 'Bilmiyorum' },
+              ]}
+            />
+          </div>
+
+          <div>
+            <Text size="sm" fw={500} mb={4}>Yağlılık</Text>
+            <SegmentedControl
+              fullWidth
+              orientation={narrow ? 'vertical' : 'horizontal'}
+              disabled={!canEditObs}
+              value={fatClass}
+              onChange={setFatClass}
+              data={[
+                {
+                  value: 'lean',
+                  label: (
+                    <Group gap={4} justify="center" wrap="nowrap">
+                      <InlineSvg svg={leanSvg} width={28} height={20} />
+                      <span>Az yağlı</span>
+                    </Group>
+                  ),
+                },
+                {
+                  value: 'medium',
+                  label: (
+                    <Group gap={4} justify="center" wrap="nowrap">
+                      <InlineSvg svg={mediumSvg} width={28} height={20} />
+                      <span>Orta</span>
+                    </Group>
+                  ),
+                },
+                {
+                  value: 'fat',
+                  label: (
+                    <Group gap={4} justify="center" wrap="nowrap">
+                      <InlineSvg svg={fatSvg} width={28} height={20} />
+                      <span>Yağlı</span>
+                    </Group>
+                  ),
+                },
+                { value: '', label: 'Bilmiyorum' },
+              ]}
+            />
+          </div>
+
+          <Textarea
+            label="Not"
+            maxLength={500}
+            minRows={2}
+            autosize
+            maxRows={3}
+            disabled={!canEditObs}
+            value={note}
+            onChange={(e) => setNote(e.currentTarget.value)}
+          />
+        </div>
       </div>
 
-      <div>
-        <Text size="sm" fw={500} mb={4}>Yaş sınıfı</Text>
-        <SegmentedControl
-          fullWidth
-          orientation={narrow ? 'vertical' : 'horizontal'}
-          disabled={!canEditObs}
-          value={ageClass}
-          onChange={setAgeClass}
-          data={[
-            { value: 'young', label: AGE_CLASS_LABEL[species].young },
-            { value: 'yearling', label: AGE_CLASS_LABEL[species].yearling },
-            { value: 'adult', label: AGE_CLASS_LABEL[species].adult },
-            { value: '', label: 'Bilmiyorum' },
-          ]}
-        />
-      </div>
-
-      <div>
-        <Text size="sm" fw={500} mb={4}>Yağlılık</Text>
-        <SegmentedControl
-          fullWidth
-          orientation={narrow ? 'vertical' : 'horizontal'}
-          disabled={!canEditObs}
-          value={fatClass}
-          onChange={setFatClass}
-          data={[
-            {
-              value: 'lean',
-              label: (
-                <Group gap={6} justify="center" wrap="nowrap">
-                  <InlineSvg svg={leanSvg} width={36} height={24} />
-                  <span>Az yağlı</span>
-                </Group>
-              ),
-            },
-            {
-              value: 'medium',
-              label: (
-                <Group gap={6} justify="center" wrap="nowrap">
-                  <InlineSvg svg={mediumSvg} width={36} height={24} />
-                  <span>Orta</span>
-                </Group>
-              ),
-            },
-            {
-              value: 'fat',
-              label: (
-                <Group gap={6} justify="center" wrap="nowrap">
-                  <InlineSvg svg={fatSvg} width={36} height={24} />
-                  <span>Yağlı</span>
-                </Group>
-              ),
-            },
-            { value: '', label: 'Bilmiyorum' },
-          ]}
-        />
-      </div>
-
-      <Textarea
-        label="Not"
-        maxLength={500}
-        minRows={2}
-        disabled={!canEditObs}
-        value={note}
-        onChange={(e) => setNote(e.currentTarget.value)}
-      />
-
-      <Paper withBorder p="sm" radius="md">
+      <div className="intake-modal-foot">
         <Text size="sm" fw={600}>
-          Toplam alış: {money(preview.totalPrice)}, toplam maliyet: {money(preview.totalCost)}
+          Toplam alış: {money(preview.totalPrice)} · Toplam maliyet: {money(preview.totalCost)}
         </Text>
-      </Paper>
-
-      <Group justify="flex-end" mt="xs">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
-          Kaydet
-        </Button>
-      </Group>
+        <Group gap="xs">
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
+            Kaydet
+          </Button>
+        </Group>
+      </div>
     </Stack>
   )
 }

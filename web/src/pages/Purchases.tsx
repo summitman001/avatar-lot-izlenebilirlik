@@ -1,7 +1,8 @@
 import {
-  ActionIcon, Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Table, Text,
+  ActionIcon, Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Text,
   TextInput, Tooltip,
 } from '@mantine/core'
+import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -220,7 +221,7 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
         Miktar, seçilen ürünün biriminde girilir (ürün kaydındaki kg veya adet). Lot takipli üründe lot no otomatik önerilir; değiştirebilirsiniz.
       </Text>
       <Table.ScrollContainer minWidth={980} type="native">
-        <Table mb="sm">
+        <Table filterable={false} mb="sm">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Lot No</Table.Th>
