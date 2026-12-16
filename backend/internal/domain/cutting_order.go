@@ -245,6 +245,7 @@ type CuttingOutputLine struct {
 	ReferenceSalePrice Amount  `json:"reference_sale_price"`
 	PredictedWeightKg  *string `json:"predicted_weight_kg"`
 	ActualWeightKg     *Qty    `json:"actual_weight_kg"`
+	ManualUnitCost     *Amount `json:"manual_unit_cost"` // girilen deger; unit_cost ise dagitilan tutardan hesaplanir
 	OutputLotID        *string `json:"output_lot_id"`
 	OutputLotNo        *string `json:"output_lot_no"`
 	AllocatedCost      *Amount `json:"allocated_cost"`
