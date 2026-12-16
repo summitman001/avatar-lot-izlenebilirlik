@@ -10,12 +10,13 @@ import fatSvg from '../assets/fat/fat.svg?raw'
 import leanSvg from '../assets/fat/lean.svg?raw'
 import mediumSvg from '../assets/fat/medium.svg?raw'
 import {
-  AGE_CLASS_LABEL, CARCASS_STATE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL,
+  AGE_CLASS_LABEL, CARCASS_KIND_LABEL, CARCASS_STATE_LABEL, PRICE_BASIS_LABEL, SEX_LABEL, SPECIES_LABEL,
   computeIntakePreview, localDateTimeToUtcIso, toLocalDateTimeInput,
 } from '../lib/animalIntake'
 import {
   ApiError, apiGet, apiPatch, apiPost,
-  type AgeClass, type AnimalIntake, type AnimalIntakeMode, type AnimalSex, type CarcassState,
+  type AgeClass, type AnimalIntake, type AnimalIntakeMode, type AnimalSex, type AnimalSpecies,
+  type CarcassKind, type CarcassState,
   type CreateAnimalIntakeRequest, type FatClass, type List, type PatchAnimalIntakeRequest,
   type PriceBasis, type Supplier,
 } from '../lib/api'
@@ -75,8 +76,11 @@ function AnimalIntakeForm({
 
   // Hayvan hep kesilmiş (karkas) alınır; canlı alanlar yalnızca API ile açılmış canlı fişi düzenlerken görünür.
   const [mode, setMode] = useState<AnimalIntakeMode>('carcass')
+  const [species, setSpecies] = useState<AnimalSpecies>('lamb')
+  const [carcassKind, setCarcassKind] = useState<CarcassKind>('bone_in')
   const [supplierId, setSupplierId] = useState<string | null>(null)
   const [invoiceNo, setInvoiceNo] = useState('')
+  const [manualLotNo, setManualLotNo] = useState('')
   const [weighedAt, setWeighedAt] = useState(() => toLocalDateTimeInput())
   const [liveWeightKg, setLiveWeightKg] = useState('')
   const [carcassWeightKg, setCarcassWeightKg] = useState('')
@@ -102,8 +106,11 @@ function AnimalIntakeForm({
     setFormError(null)
     if (intake) {
       setMode(intake.mode)
+      setSpecies(intake.species)
+      setCarcassKind(intake.carcass_kind ?? 'bone_in')
       setSupplierId(intake.supplier_id)
       setInvoiceNo(intake.invoice_no ?? '')
+      setManualLotNo(intake.manual_lot_no ?? '')
       setWeighedAt(toLocalDateTimeInput(intake.weighed_at))
       setLiveWeightKg(intake.live_weight_kg ?? '')
       setCarcassWeightKg(intake.carcass_weight_kg ?? '')
@@ -118,8 +125,11 @@ function AnimalIntakeForm({
       setNote(intake.note ?? '')
     } else {
       setMode('carcass')
+      setSpecies('lamb')
+      setCarcassKind('bone_in')
       setSupplierId(null)
       setInvoiceNo('')
+      setManualLotNo('')
       setWeighedAt(toLocalDateTimeInput())
       setLiveWeightKg('')
       setCarcassWeightKg('')
@@ -137,7 +147,7 @@ function AnimalIntakeForm({
 
   // Bölüm 4.3 PATCH izinleri:
   // - draft: mode hariç tüm alanlar
-  // - live + received (lotsuz): gözlemler, transport_cost, slaughter_cost, note
+  // - live + received (lotsuz): gözlemler, transport_cost, slaughter_cost, manual_lot_no, note
   // - lot oluşmuş: yalnızca gözlemler ve note
   const canEditBase = !intake || intake.status === 'draft'
   const canEditCosts = !intake || intake.status === 'draft' || (intake.mode === 'live' && intake.status === 'received')
@@ -153,15 +163,20 @@ function AnimalIntakeForm({
     slaughterCost,
   })
 
+  const kind = species === 'beef' ? carcassKind : null
+  const lotNo = manualLotNo.trim() || null
+
   const save = useMutation({
     mutationFn: async () => {
       if (!intake) {
         const weighedIso = localDateTimeToUtcIso(weighedAt)
         const body: CreateAnimalIntakeRequest = {
           mode,
-          species: 'lamb',
+          species,
+          carcass_kind: kind,
           supplier_id: supplierId!,
           invoice_no: invoiceNo.trim() || null,
+          manual_lot_no: lotNo,
           weighed_at: weighedIso,
           live_weight_kg: mode === 'live' ? liveWeightKg : null,
           carcass_weight_kg: mode === 'carcass' ? carcassWeightKg : null,
@@ -180,6 +195,8 @@ function AnimalIntakeForm({
 
       const patch: PatchAnimalIntakeRequest = {}
       if (canEditBase) {
+        if (species !== intake.species) patch.species = species
+        if (kind !== intake.carcass_kind) patch.carcass_kind = kind
         if (supplierId && supplierId !== intake.supplier_id) patch.supplier_id = supplierId
         const inv = invoiceNo.trim() || null
         if (inv !== (intake.invoice_no ?? null)) patch.invoice_no = inv
@@ -200,6 +217,7 @@ function AnimalIntakeForm({
         if (normDec(unitPrice) !== normDec(intake.unit_price)) patch.unit_price = unitPrice
       }
       if (canEditCosts) {
+        if (lotNo !== (intake.manual_lot_no ?? null)) patch.manual_lot_no = lotNo
         const nextTransport = transportCost === '' ? null : transportCost
         if (normDec(nextTransport) !== normDec(intake.transport_cost)) patch.transport_cost = nextTransport
         if (mode === 'live') {
@@ -244,11 +262,42 @@ function AnimalIntakeForm({
     <Stack gap="sm">
       {formError && <Alert color="red">{formError}</Alert>}
 
+      <SimpleGrid cols={{ base: 1, xs: 2 }}>
+        <div>
+          <Text size="sm" fw={500} mb={4}>Hayvan türü</Text>
+          <SegmentedControl
+            fullWidth
+            disabled={!canEditBase}
+            value={species}
+            onChange={(v) => setSpecies(v as AnimalSpecies)}
+            data={[
+              { value: 'lamb', label: SPECIES_LABEL.lamb },
+              { value: 'beef', label: SPECIES_LABEL.beef },
+            ]}
+          />
+        </div>
+        {species === 'beef' && (
+          <div>
+            <Text size="sm" fw={500} mb={4}>Karkas tipi</Text>
+            <SegmentedControl
+              fullWidth
+              disabled={!canEditBase}
+              value={carcassKind}
+              onChange={(v) => setCarcassKind(v as CarcassKind)}
+              data={[
+                { value: 'bone_in', label: CARCASS_KIND_LABEL.bone_in },
+                { value: 'boneless', label: CARCASS_KIND_LABEL.boneless },
+              ]}
+            />
+          </div>
+        )}
+      </SimpleGrid>
+
       {isEdit && !canEditBase && (
         <Text size="xs" c="dimmed">
           {intake.lot_id
             ? 'Lot oluştuğu için yalnızca gözlemler ve not değiştirilebilir.'
-            : 'Teslim alındığı için yalnızca maliyetler, gözlemler ve not değiştirilebilir.'}
+            : 'Teslim alındığı için yalnızca maliyetler, lot no, gözlemler ve not değiştirilebilir.'}
         </Text>
       )}
 
@@ -275,6 +324,17 @@ function AnimalIntakeForm({
       </SimpleGrid>
 
       <TextInput
+        label="Faturadaki Lot No"
+        description="İsteğe bağlı; boş bırakılırsa otomatik oluşturulur"
+        inputWrapperOrder={['label', 'input', 'description', 'error']}
+        placeholder={species === 'beef' ? 'DN-YYYY-NNN' : 'KZ-YYYY-NNN'}
+        maxLength={40}
+        disabled={!canEditCosts}
+        value={manualLotNo}
+        onChange={(e) => setManualLotNo(e.currentTarget.value)}
+      />
+
+      <TextInput
         type="datetime-local"
         label="Tartım zamanı"
         required
@@ -290,7 +350,7 @@ function AnimalIntakeForm({
               label="Karkas ağırlığı (kg)"
               required
               min={0}
-              max={1000}
+              max={2000}
               decimalScale={3}
               hideControls
               disabled={!canEditBase}
@@ -357,7 +417,7 @@ function AnimalIntakeForm({
             label="Canlı ağırlık (kg)"
             required
             min={0}
-            max={1500}
+            max={3000}
             decimalScale={3}
             hideControls
             disabled={!canEditBase}
@@ -440,9 +500,9 @@ function AnimalIntakeForm({
           value={ageClass}
           onChange={setAgeClass}
           data={[
-            { value: 'young', label: AGE_CLASS_LABEL.young },
-            { value: 'yearling', label: AGE_CLASS_LABEL.yearling },
-            { value: 'adult', label: AGE_CLASS_LABEL.adult },
+            { value: 'young', label: AGE_CLASS_LABEL[species].young },
+            { value: 'yearling', label: AGE_CLASS_LABEL[species].yearling },
+            { value: 'adult', label: AGE_CLASS_LABEL[species].adult },
             { value: '', label: 'Bilmiyorum' },
           ]}
         />

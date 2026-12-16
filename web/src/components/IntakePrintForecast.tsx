@@ -1,5 +1,5 @@
 import { Divider, Text } from '@mantine/core'
-import { PART_LABEL } from '../lib/animalIntake'
+import { OFF_DIAGRAM_PARTS, PART_LABEL } from '../lib/animalIntake'
 import type { AnimalIntake } from '../lib/api'
 import { num } from '../lib/format'
 import { CarcassDiagram } from './CarcassDiagram'
@@ -12,12 +12,12 @@ import { useIntakeForecast } from './IntakeForecast'
 export function IntakePrintForecast({ intake }: { intake: AnimalIntake }) {
   const { data } = useIntakeForecast(intake)
   if (!data) return null
-  const rest = data.parts.filter((p) => p.part === 'kiyma' || p.part === 'fire')
+  const rest = data.parts.filter((p) => OFF_DIAGRAM_PARTS[intake.species].includes(p.part))
 
   return (
     <div className="intake-print-forecast">
       <Divider label="Tahmini Parça Dağılımı (kg)" labelPosition="left" mb="xs" />
-      <CarcassDiagram parts={data.parts} />
+      <CarcassDiagram species={intake.species} parts={data.parts} />
       <Text size="sm" ta="center" mt="xs">
         {rest.map((p) => `${PART_LABEL[p.part]}: ${num(p.kg_low, 1, 1)}–${num(p.kg_high, 1, 1)} kg`).join('   ·   ')}
       </Text>

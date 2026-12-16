@@ -136,6 +136,9 @@ export interface Lot {
   item_name: string
   supplier_name: string | null
   origin_type: string
+  // Kök (alış/hayvan) lot: alış lotunda kendisi, tek köklü parçalama çıktısında o hayvanın lotu.
+  root_lot_id: string | null
+  root_lot_no: string | null
   received_or_produced_at: string
   expiry_date: string | null
   initial_qty: Decimal
@@ -977,6 +980,69 @@ export interface Recall {
   customers?: RecallCustomerView[]
 }
 
+// Lot ve hayvan takip detayı: GET /lots/{id}/detail ve /lots/by-no/{lot_no}/detail (Faz IV, Bölüm 3.4)
+export interface LotDetail {
+  lot: Lot
+  root_lot: {
+    id: string
+    lot_no: string
+    item_code: string
+    item_name: string
+    received_or_produced_at: string
+    supplier_name: string | null
+    invoice_no: string | null
+  } | null
+  animal_origins: {
+    intake_id: string
+    intake_no: string
+    species: AnimalSpecies
+    carcass_kind: CarcassKind | null
+    mode: AnimalIntakeMode
+    status: AnimalIntakeStatus
+    supplier_id: string
+    supplier_name: string
+    invoice_no: string | null
+    weighed_at: string
+    carcass_weight_kg: Decimal | null
+    carcass_state: CarcassState | null
+    total_cost: Decimal
+    sex: AnimalSex | null
+    age_class: AgeClass | null
+    fat_class: FatClass | null
+    lot_id: string
+    lot_no: string
+  }[]
+  sibling_lots: {
+    lot_id: string
+    lot_no: string
+    item_code: string
+    item_name: string
+    qty_on_hand: Decimal
+    initial_qty: Decimal
+    uom: 'kg' | 'adet'
+    unit_cost: Decimal
+    status: Lot['status']
+  }[]
+  cutting_orders: {
+    id: string
+    order_no: string
+    recipe_name: string
+    role: 'produced_by' | 'consumed_in'
+    cut_at: string
+    status: CuttingOrderStatus
+  }[]
+  production_orders: {
+    id: string
+    order_no: string
+    product_name: string
+    role: 'produced_by' | 'consumed_in'
+    status: ProductionOrderStatus
+  }[]
+  trace_backward: TraceBackwardResponse | null
+  trace_forward: TraceForwardResponse | null
+  movements: StockMovement[]
+}
+
 // ---------------------------------------------------------------------------
 // Anomali uyarıları (bkz. docs/anomaly-integration.md)
 // ---------------------------------------------------------------------------
@@ -1013,15 +1079,19 @@ export interface AnomalyAlertSummary {
 
 export type AnimalIntakeMode = 'live' | 'carcass'
 export type AnimalIntakeStatus = 'draft' | 'received' | 'slaughtered' | 'cancelled'
-export type AnimalSpecies = 'lamb'
+export type AnimalSpecies = 'lamb' | 'beef'
+export type CarcassKind = 'bone_in' | 'boneless'
 export type PriceBasis = 'per_kg' | 'per_head'
 export type CarcassState = 'hot' | 'cold'
 export type AnimalSex = 'male' | 'female'
 export type AgeClass = 'young' | 'yearling' | 'adult'
 export type FatClass = 'lean' | 'medium' | 'fat'
 export type WeightBasis = 'carcass_given' | 'live' | 'carcass_measured'
-export type IntakePartKey = 'but' | 'kol' | 'sirt' | 'kaburga' | 'gerdan' | 'kiyma' | 'fire'
-export type CarcassRegionKey = 'gerdan' | 'kol' | 'sirt' | 'kaburga' | 'but'
+export type LambPartKey = 'but' | 'kol' | 'sirt' | 'kaburga' | 'gerdan' | 'kiyma' | 'fire'
+export type BeefPartKey =
+  | 'bonfile' | 'antrikot' | 'roastbeef' | 'but' | 'dos' | 'kaburga' | 'onkol' | 'boyun' | 'kiymalik' | 'kemik_fire'
+export type IntakePartKey = LambPartKey | BeefPartKey
+export type CarcassRegionKey = Exclude<IntakePartKey, 'kiyma' | 'fire' | 'kiymalik' | 'kemik_fire'>
 
 export interface AnimalIntake {
   id: string
@@ -1029,9 +1099,11 @@ export interface AnimalIntake {
   mode: AnimalIntakeMode
   status: AnimalIntakeStatus
   species: AnimalSpecies
+  carcass_kind: CarcassKind | null
   supplier_id: string
   supplier_name: string
   invoice_no: string | null
+  manual_lot_no: string | null
   weighed_at: string
   slaughtered_at: string | null
   live_weight_kg: Decimal | null
@@ -1061,8 +1133,10 @@ export interface CreateAnimalIntakeRequest {
   id?: string | null
   mode: AnimalIntakeMode
   species: AnimalSpecies
+  carcass_kind?: CarcassKind | null
   supplier_id: string
   invoice_no?: string | null
+  manual_lot_no?: string | null
   weighed_at: string
   live_weight_kg?: string | null
   carcass_weight_kg?: string | null
@@ -1081,6 +1155,7 @@ export type PatchAnimalIntakeRequest = Partial<Omit<CreateAnimalIntakeRequest, '
 
 export interface ReceiveAnimalIntakeRequest {
   warehouse_id?: string | null
+  lot_no?: string | null
 }
 
 export interface SlaughterAnimalIntakeRequest {
@@ -1089,6 +1164,7 @@ export interface SlaughterAnimalIntakeRequest {
   slaughtered_at: string
   slaughter_cost?: string | null
   warehouse_id: string
+  lot_no?: string | null
 }
 
 export interface ForecastRange {
@@ -1100,6 +1176,7 @@ export interface ForecastRange {
 export interface ForecastInputs {
   mode: AnimalIntakeMode
   species: AnimalSpecies
+  carcass_kind: CarcassKind | null
   weight_basis: WeightBasis
   live_weight_kg: Decimal | null
   carcass_weight_kg: Decimal | null
