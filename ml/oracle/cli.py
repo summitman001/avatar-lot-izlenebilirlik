@@ -37,6 +37,42 @@ _DOC_LOTS = [
 ]
 
 
+def _pdf_prod_001() -> dict[str, Any]:
+    def e(category: str, description: str, amount: str) -> dict[str, str]:
+        return {"category": category, "description": description, "amount": amount}
+
+    return {
+        "product": "Narin Sucuk 1 kg",
+        "unit_weight_kg": "1.000",
+        "lots": [
+            {"name": "Kuzu kıymalık + gulaşlık", "category": "meat", "quantity": "80.000", "unit_cost": "12.1250"},
+            {"name": "Dana eti", "category": "meat", "quantity": "20.000", "unit_cost": "12.0000"},
+        ],
+        "delivered_qty": "95",
+        "service_unit_price": "0.0000",
+        "invoiced_qty": None,
+        "sale_price": None,
+        "actual_output_weight_kg": "95.000",
+        "producer_expenses": [
+            e("spice", "Baharat", "48.00"),
+            e("casing", "Bağırsak", "58.00"),
+            e("packaging", "Ambalaj", "80.00"),
+            e("label", "Etiket", "20.00"),
+            e("labor", "Üretim işçiliği", "450.00"),
+        ],
+        "overhead_expenses": [
+            e("transport_out", "Üreticiye nakliye", "100.00"),
+            e("transport_in", "Geri nakliye", "120.00"),
+            e("receiving_qc", "Mal kabul ve kalite kontrol", "35.00"),
+            e("storage_cooling", "Depo ve soğutma", "60.00"),
+            e("order_processing", "Sipariş işleme", "25.00"),
+            e("invoicing_accounting", "Fatura ve muhasebe", "20.00"),
+            e("sales", "Satış", "70.00"),
+            e("general_admin", "Genel yönetim", "50.00"),
+        ],
+    }
+
+
 def production_cases() -> list[dict[str, Any]]:
     base = {
         "product": "Narin Sucuk",
@@ -68,6 +104,13 @@ def production_cases() -> list[dict[str, Any]]:
         ("UR-004", "Yuvarlama kaniti: ekp_display x adet toplam maliyete esit degil", c4),
         ("UR-005", "Verim bilgisi: 107 kg girdi, 85 adet x 1 kg = 85 kg cikti (satis fiyati yok)", c5),
         ("UR-006", "500 g urun: 170 adet x 0.500 kg = 85 kg cikti, ayni toplam maliyet, adet basi EKP yarisi", c6),
+        (
+            "PDF-PROD-001",
+            "Faz III PDF: P-2001 -> SUC-2026-0001. 80 kg kuzu + 20 kg dana, "
+            "95 paket x 1 kg (kuruma 5 kg). Gider kalemleri toplami 656 EUR (gorev dosyasindaki 630 toplami "
+            "kalemlerle tutmuyor). Herstellkosten 1866.00 / 19.6421, genel gider 480.00, Selbstkosten 2346.00 / 24.6947",
+            _pdf_prod_001(),
+        ),
     ]
     out = []
     for case_id, desc, inp in descriptions:

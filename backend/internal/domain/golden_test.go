@@ -96,6 +96,13 @@ func TestGoldenProduction(t *testing.T) {
 		ServiceUnitPrice string  `json:"service_unit_price"`
 		InvoicedQty      *string `json:"invoiced_qty"`
 		SalePrice        *string `json:"sale_price"`
+		ActualOutputKg   *string `json:"actual_output_weight_kg"`
+		ProducerExpenses []struct {
+			Category, Description, Amount string
+		} `json:"producer_expenses"`
+		OverheadExpenses []struct {
+			Category, Description, Amount string
+		} `json:"overhead_expenses"`
 	}
 	for _, c := range loadGolden(t, "production_cases.json") {
 		t.Run(c.CaseID, func(t *testing.T) {
@@ -109,6 +116,14 @@ func TestGoldenProduction(t *testing.T) {
 				InvoicedQty:      decPtr(t, in.InvoicedQty),
 				SalePrice:        decPtr(t, in.SalePrice),
 				UnitWeightKg:     decPtr(t, in.UnitWeightKg),
+
+				ActualOutputWeightKg: decPtr(t, in.ActualOutputKg),
+			}
+			for _, e := range in.ProducerExpenses {
+				pi.ProducerExpenses = append(pi.ProducerExpenses, ExpenseLine{e.Category, e.Description, dec(t, e.Amount)})
+			}
+			for _, e := range in.OverheadExpenses {
+				pi.OverheadExpenses = append(pi.OverheadExpenses, ExpenseLine{e.Category, e.Description, dec(t, e.Amount)})
 			}
 			for _, l := range in.Lots {
 				pi.Lots = append(pi.Lots, MaterialLot{l.Name, l.Category, dec(t, l.Quantity), dec(t, l.UnitCost)})
