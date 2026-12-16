@@ -23,21 +23,28 @@ import (
 // actual/error). Domain hesabi domain.AllocateCutting'tir (bkz. domain/cutting.go); bu dosya SQL/
 // transaction mantigini ve ML entegrasyonunu (en iyi gayret) tasir.
 
-// partShortCode "KUZU-BUT" -> "BUT" gibi urun kodundan parca kisa kodunu cikarir. Varsayim: bu gorev
-// TEK hayvan turuyle (kuzu) sinirlidir, urun kodlari "KUZU-" onekini tasir (bkz. docs/assumptions.md).
-func partShortCode(itemCode string) string {
-	return strings.TrimPrefix(itemCode, "KUZU-")
-}
-
-// cuttingPartLotPrefix cikti lotu numarasinin oneki: "KUZ-BUT-YYYY-NNN" gibi (atomik number_sequence).
+// cuttingPartLotPrefix cikti lotu numarasinin oneki (atomik number_sequence): urun kodunun ilk
+// bolumunun ilk uc harfi + kalani. KUZU-BUT -> KUZ-BUT, DANA-BONFILE -> DAN-BONFILE. Tire icermeyen
+// kod LOT- alir, yoksa belge oneklerinden biriyle (CUT, SAT, ...) cakisabilir.
 func cuttingPartLotPrefix(itemCode string) string {
-	return "KUZ-" + partShortCode(itemCode)
+	head, rest, ok := strings.Cut(itemCode, "-")
+	prefix := "LOT-" + itemCode
+	if ok {
+		if r := []rune(head); len(r) > 3 {
+			head = string(r[:3])
+		}
+		prefix = head + "-" + rest
+	}
+	if r := []rune(prefix); len(r) > 20 { // number_sequence.prefix VARCHAR(20)
+		prefix = string(r[:20])
+	}
+	return prefix
 }
 
 // partMLKey ML'in /predict/cutting yanitindaki parca anahtari (ASCII, kucuk harf; ör. "but","kiyma",
 // "fire") ile recetedeki urun kodunu eslestirir (ml/app/datasets.py CUTTING_PARTS ile ayni kume).
 func partMLKey(itemCode string) string {
-	return strings.ToLower(partShortCode(itemCode))
+	return strings.ToLower(strings.TrimPrefix(itemCode, "KUZU-"))
 }
 
 // ---------------------------------------------------------------------------
@@ -554,7 +561,12 @@ func (s *Store) ListCuttingOrders(ctx context.Context, f CuttingOrderFilter) ([]
 // predictOnCuttingCreate siparis olusturduktan SONRA cagrilir: ML erisilemezse sessizce atlanir,
 // siparis olusturma BASARISIZ OLMAZ (bkz. docs/assumptions.md).
 func (s *Store) predictOnCuttingCreate(ctx context.Context, o *domain.CuttingOrder) {
-	if s.ml == nil {
+	// Model kuzu karkasiyla egitildi: dana/tosun recetelerinde ve coklu girislerde tahmin istenmez.
+	if s.ml == nil || len(o.Inputs) > 1 {
+		return
+	}
+	var animalType string
+	if err := s.db.QueryRowContext(ctx, `SELECT animal_type FROM cutting_recipe WHERE id = ?`, o.RecipeID).Scan(&animalType); err != nil || animalType != "lamb" {
 		return
 	}
 	carcassKg := o.InputWeightKg.StringFixed(domain.QtyScale)
