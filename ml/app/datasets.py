@@ -18,6 +18,11 @@ TEST_FRACTION = 0.2
 CUTTING_SPLIT_SEED = 42
 CUTTING_PARTS = ["but", "kol", "sirt", "kaburga", "gerdan", "kiyma", "fire"]
 
+# Dana parca anahtarlari; sira /predict/intake sozlesmesinde sabittir. kemik_fire yalniz kemikli karkasta cikar.
+BEEF_MEAT_PARTS = ["bonfile", "antrikot", "roastbeef", "but", "dos", "kaburga", "onkol", "boyun", "kiymalik"]
+BEEF_BONE_PART = "kemik_fire"
+BEEF_PARTS = [*BEEF_MEAT_PARTS, BEEF_BONE_PART]
+
 
 def ensure_data(data_dir: Path | None = None) -> Path:
     """CSV'ler yoksa sabit seed ile uretir (sentetik veri, bkz. docs/ml-data.md)."""

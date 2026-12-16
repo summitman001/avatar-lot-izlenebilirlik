@@ -161,19 +161,9 @@ PositiveKg = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=3)]
 PartKg = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=3)]
 
 
-class IntakeHistoryParts(BaseModel):
-    but: PartKg
-    kol: PartKg
-    sirt: PartKg
-    kaburga: PartKg
-    gerdan: PartKg
-    kiyma: PartKg
-    fire: PartKg
-
-
 class IntakeCuttingHistory(BaseModel):
     carcass_kg: PositiveKg
-    parts: IntakeHistoryParts
+    parts: dict[str, PartKg]  # anahtarlar ture gore IntakeRequest'te dogrulanir
 
 
 class IntakeDressingHistory(BaseModel):
@@ -182,15 +172,27 @@ class IntakeDressingHistory(BaseModel):
 
 
 class IntakeRequest(BaseModel):
-    species: Literal["lamb"]
+    species: Literal["lamb", "beef"]
+    carcass_kind: Literal["bone_in", "boneless"] | None = None  # yalniz dana; bos ise bone_in
     mode: Literal["live", "carcass"]
-    live_weight_kg: Decimal | None = Field(default=None, gt=0, le=1500, max_digits=10, decimal_places=3)
-    carcass_weight_kg: Decimal | None = Field(default=None, gt=0, le=1000, max_digits=10, decimal_places=3)
+    live_weight_kg: Decimal | None = Field(default=None, gt=0, le=3000, max_digits=10, decimal_places=3)
+    carcass_weight_kg: Decimal | None = Field(default=None, gt=0, le=2000, max_digits=10, decimal_places=3)
     sex: Literal["male", "female"] | None = None
     age_class: Literal["young", "yearling", "adult"] | None = None
     fat_class: Literal["lean", "medium", "fat"] | None = None
     supplier_cutting_history: list[IntakeCuttingHistory] = Field(default_factory=list, max_length=intake.MAX_HISTORY)
     supplier_dressing_history: list[IntakeDressingHistory] = Field(default_factory=list, max_length=intake.MAX_HISTORY)
+
+    @model_validator(mode="after")
+    def _species_fields(self) -> "IntakeRequest":
+        if self.species == "lamb" and self.carcass_kind is not None:
+            raise ValueError("carcass_kind yalniz beef icin gonderilir")
+        expected = intake.SPECIES_PARTS[self.species]
+        for record in self.supplier_cutting_history:
+            missing = [p for p in expected if p not in record.parts]
+            if missing:
+                raise ValueError(f"supplier_cutting_history.parts eksik anahtar: {', '.join(missing)}")
+        return self
 
     @model_validator(mode="after")
     def _mode_weights(self) -> "IntakeRequest":
@@ -256,8 +258,10 @@ def predict_intake(req: IntakeRequest, request: Request) -> IntakeResponse:
             live_weight_kg=req.live_weight_kg,
             carcass_weight_kg=req.carcass_weight_kg,
             observations={f: getattr(req, f) for f in intake.OBSERVATION_FIELDS},
-            cutting_history=[(h.carcass_kg, h.parts.model_dump()) for h in req.supplier_cutting_history],
+            cutting_history=[(h.carcass_kg, h.parts) for h in req.supplier_cutting_history],
             dressing_history=[(h.live_kg, h.carcass_kg) for h in req.supplier_dressing_history],
+            species=req.species,
+            carcass_kind=req.carcass_kind,
         )
     )
     return IntakeResponse.model_validate(result)
