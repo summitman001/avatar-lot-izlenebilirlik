@@ -235,7 +235,7 @@ func (s *seeder) items(ctx context.Context, goldenDir string) error {
 		cutPart("KUZU-KIYMA", "Kuzu Kıyma", "kiyma", 2),
 		{Code: "KUZU-FIRE", Name: "Kuzu Fire", ItemType: "waste", CutType: str("fire"), BaseUOM: "kg"}, // fire: satilmaz, SKT'siz
 	} {
-		v.IsActive = true
+		v.IsActive, v.LotTracked = true, true
 		existing, err := s.lookup(ctx, "item", v.Code)
 		if err != nil {
 			return err
