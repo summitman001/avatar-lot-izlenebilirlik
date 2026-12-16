@@ -44,7 +44,10 @@ func cuttingPartLotPrefix(itemCode string) string {
 // partMLKey ML'in /predict/cutting yanitindaki parca anahtari (ASCII, kucuk harf; ör. "but","kiyma",
 // "fire") ile recetedeki urun kodunu eslestirir (ml/app/datasets.py CUTTING_PARTS ile ayni kume).
 func partMLKey(itemCode string) string {
-	return strings.ToLower(strings.TrimPrefix(itemCode, "KUZU-"))
+	s := strings.TrimPrefix(itemCode, "KUZU-")
+	s = strings.TrimPrefix(s, "DANA-")
+	s = strings.ReplaceAll(s, "-", "_")
+	return strings.ToLower(s)
 }
 
 // ---------------------------------------------------------------------------
@@ -869,6 +872,7 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 		}
 		var srcWh string       // cikti lotlari ilk giris lotunun deposuna girer
 		var supplierID *string // tum girisler ayni tedarikcidense o, degilse bos
+		var rootLotID *string  // tum girislerin kok lotu ayniysa o, degilse nil
 		weights := make([]decimal.Decimal, len(inputs))
 		for i, in := range inputs {
 			weights[i] = in.InputWeightKg.Decimal
@@ -880,10 +884,21 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 			if err != nil {
 				return err
 			}
+			inRoot := inputLot.ID
+			if inputLot.RootLotID != nil && *inputLot.RootLotID != "" {
+				inRoot = *inputLot.RootLotID
+			}
 			if i == 0 {
 				srcWh, supplierID = wh, inputLot.SupplierID
-			} else if supplierID != nil && (inputLot.SupplierID == nil || *inputLot.SupplierID != *supplierID) {
-				supplierID = nil
+				r := inRoot
+				rootLotID = &r
+			} else {
+				if supplierID != nil && (inputLot.SupplierID == nil || *inputLot.SupplierID != *supplierID) {
+					supplierID = nil
+				}
+				if rootLotID != nil && *rootLotID != inRoot {
+					rootLotID = nil
+				}
 			}
 			if _, err := insertMovement(ctx, tx, domain.StockMovement{
 				LotID: in.LotID, WarehouseID: wh, MovementType: "cutting_consume",
@@ -930,10 +945,10 @@ func (s *Store) CloseCuttingOrder(ctx context.Context, orderID string) (*domain.
 			today := domain.Today()
 
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO lot (id, lot_no, item_id, supplier_id, origin_type, origin_id, received_or_produced_at,
+				`INSERT INTO lot (id, lot_no, item_id, supplier_id, origin_type, origin_id, root_lot_id, received_or_produced_at,
 				                  expiry_date, initial_qty, uom, unit_cost, status)
-				 VALUES (?, ?, ?, ?, 'cutting', ?, ?, ?, ?, 'kg', ?, 'active')`,
-				outputLotID, lotNo, rl.PartItemID, supplierID, orderID, today,
+				 VALUES (?, ?, ?, ?, 'cutting', ?, ?, ?, ?, ?, 'kg', ?, 'active')`,
+				outputLotID, lotNo, rl.PartItemID, supplierID, orderID, rootLotID, today,
 				domain.ExpiryFrom(nil, today, partItem.ShelfLifeDays), domain.NewQty(actualKg), unitCost); err != nil {
 				return mapErr(err)
 			}

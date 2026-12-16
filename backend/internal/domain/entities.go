@@ -269,6 +269,8 @@ type Lot struct {
 	SupplierName         *string      `json:"supplier_name"`
 	OriginType           string       `json:"origin_type"`
 	OriginID             *string      `json:"origin_id"`
+	RootLotID            *string      `json:"root_lot_id"`
+	RootLotNo            *string      `json:"root_lot_no"`
 	ReceivedOrProducedAt Date         `json:"received_or_produced_at"`
 	ExpiryDate           *Date        `json:"expiry_date"`
 	InitialQty           Qty          `json:"initial_qty"`

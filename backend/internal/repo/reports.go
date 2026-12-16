@@ -243,7 +243,7 @@ func (s *Store) ReportProductionCosts(ctx context.Context, f domain.ReportFilter
 			OverheadTotal: c.OverheadTotal, OverheadDisplay: c.OverheadDisplay,
 			SelbstkostenTotal: c.SelbstkostenTotal, SelbstkostenDisplay: c.SelbstkostenDisplay,
 		})
-		qty, mat, prod = qty.Add(dec(c.ReceivedQty)), mat.Add(dec(c.MaterialCost)), prod.Add(dec(c.ProducerExpenseTotal))
+		qty, mat, prod = qty.Add(dec(c.ReceivedQty)), mat.Add(dec(c.MaterialCost)), prod.Add(dec(c.ServiceCost)).Add(dec(c.ProducerExpenseTotal))
 		herst, over, selbst = herst.Add(dec(c.HerstellkostenTotal)), over.Add(dec(c.OverheadTotal)), selbst.Add(dec(c.SelbstkostenTotal))
 	}
 	rep.Summary = domain.ProductionCostSummary{

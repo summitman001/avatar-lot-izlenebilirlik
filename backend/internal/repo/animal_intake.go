@@ -18,18 +18,20 @@ import (
 // Sozlesme: docs/hayvan-girisi-gorev-dosyasi.md, Bolum 4. Fisin lotu mevcut alis akisiyla
 // (createPurchaseReceiptInTx, origin_type='purchase') olusur; stok defterine ayrica yazilmaz.
 
-const animalIntakeCols = `ai.id, ai.intake_no, ai.mode, ai.status, ai.species, ai.supplier_id, s.name, ai.invoice_no,
+const animalIntakeCols = `ai.id, ai.intake_no, ai.mode, ai.status, ai.species, ai.carcass_kind, ai.supplier_id, s.name, ai.invoice_no, ai.manual_lot_no,
        ai.weighed_at, ai.slaughtered_at, ai.live_weight_kg, ai.carcass_weight_kg, ai.carcass_state, ai.price_basis,
        ai.unit_price, ai.total_price, ai.transport_cost, ai.slaughter_cost, ai.total_cost, ai.sex, ai.age_class,
        ai.fat_class, ai.lot_id, l.lot_no, ai.purchase_receipt_id, pr.doc_no, co.id, co.order_no, ai.note,
        ai.created_at, ai.updated_at`
 
-// Parcalama emri: fisin lotunu girdi alan en yeni emir.
+// Parcalama emri: fisin lotunu girdi alan en yeni emir (coklu girisli emirler dahil).
 const animalIntakeFrom = ` FROM animal_intake ai
 JOIN supplier s ON s.id = ai.supplier_id
 LEFT JOIN lot l ON l.id = ai.lot_id
 LEFT JOIN purchase_receipt pr ON pr.id = ai.purchase_receipt_id
-LEFT JOIN cutting_order co ON co.id = (SELECT c2.id FROM cutting_order c2 WHERE c2.input_lot_id = ai.lot_id
+LEFT JOIN cutting_order co ON co.id = (SELECT c2.id FROM cutting_order c2
+                                       WHERE c2.input_lot_id = ai.lot_id
+                                          OR EXISTS (SELECT 1 FROM cutting_input ci WHERE ci.cutting_order_id = c2.id AND ci.lot_id = ai.lot_id)
                                        ORDER BY c2.created_at DESC, c2.order_no DESC LIMIT 1)`
 
 const (
@@ -41,7 +43,7 @@ const (
 
 func scanAnimalIntake(row interface{ Scan(...any) error }) (*domain.AnimalIntake, error) {
 	var a domain.AnimalIntake
-	err := row.Scan(&a.ID, &a.IntakeNo, &a.Mode, &a.Status, &a.Species, &a.SupplierID, &a.SupplierName, &a.InvoiceNo,
+	err := row.Scan(&a.ID, &a.IntakeNo, &a.Mode, &a.Status, &a.Species, &a.CarcassKind, &a.SupplierID, &a.SupplierName, &a.InvoiceNo, &a.ManualLotNo,
 		&a.WeighedAt, &a.SlaughteredAt, &a.LiveWeightKg, &a.CarcassWeightKg, &a.CarcassState, &a.PriceBasis,
 		&a.UnitPrice, &a.TotalPrice, &a.TransportCost, &a.SlaughterCost, &a.TotalCost, &a.Sex, &a.AgeClass,
 		&a.FatClass, &a.LotID, &a.LotNo, &a.PurchaseReceiptID, &a.PurchaseDocNo, &a.CuttingOrderID, &a.CuttingOrderNo,
@@ -73,6 +75,7 @@ func (s *Store) GetAnimalIntake(ctx context.Context, id string) (*domain.AnimalI
 type AnimalIntakeFilter struct {
 	Status     string
 	Mode       string
+	Species    string
 	SupplierID string
 	Page       Page
 }
@@ -84,6 +87,9 @@ func (s *Store) ListAnimalIntakes(ctx context.Context, f AnimalIntakeFilter) ([]
 	}
 	if f.Mode != "" {
 		b.add(`ai.mode = ?`, f.Mode)
+	}
+	if f.Species != "" {
+		b.add(`ai.species = ?`, f.Species)
 	}
 	if f.SupplierID != "" {
 		b.add(`ai.supplier_id = ?`, f.SupplierID)
@@ -155,11 +161,11 @@ func (s *Store) CreateAnimalIntake(ctx context.Context, in domain.AnimalIntakeIn
 			return err
 		}
 		_, err = tx.ExecContext(ctx,
-			`INSERT INTO animal_intake (id, intake_no, mode, status, species, supplier_id, invoice_no, weighed_at,
+			`INSERT INTO animal_intake (id, intake_no, mode, status, species, carcass_kind, supplier_id, invoice_no, manual_lot_no, weighed_at,
 			     live_weight_kg, carcass_weight_kg, carcass_state, price_basis, unit_price, total_price,
 			     transport_cost, slaughter_cost, total_cost, sex, age_class, fat_class, note)
-			 VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, intakeNo, in.Mode, in.Species, in.SupplierID, in.InvoiceNo, in.WeighedAt.UTC(),
+			 VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, intakeNo, in.Mode, in.Species, in.CarcassKind, in.SupplierID, in.InvoiceNo, in.ManualLotNo, in.WeighedAt.UTC(),
 			in.LiveWeightKg, in.CarcassWeightKg, in.CarcassState, in.PriceBasis, in.UnitPrice, domain.NewMoney(totalPrice),
 			in.TransportCost, in.SlaughterCost, domain.NewMoney(totalCost), in.Sex, in.AgeClass, in.FatClass, in.Note)
 		return mapErr(err)
@@ -174,11 +180,11 @@ func (s *Store) CreateAnimalIntake(ctx context.Context, in domain.AnimalIntakeIn
 func writeIntakeFields(ctx context.Context, tx *sql.Tx, id string, in domain.AnimalIntakeInput) error {
 	totalPrice, totalCost := in.Totals()
 	_, err := tx.ExecContext(ctx,
-		`UPDATE animal_intake SET species = ?, supplier_id = ?, invoice_no = ?, weighed_at = ?, live_weight_kg = ?,
+		`UPDATE animal_intake SET species = ?, carcass_kind = ?, supplier_id = ?, invoice_no = ?, manual_lot_no = ?, weighed_at = ?, live_weight_kg = ?,
 		     carcass_weight_kg = ?, carcass_state = ?, price_basis = ?, unit_price = ?, total_price = ?,
 		     transport_cost = ?, slaughter_cost = ?, total_cost = ?, sex = ?, age_class = ?, fat_class = ?, note = ?
 		 WHERE id = ?`,
-		in.Species, in.SupplierID, in.InvoiceNo, in.WeighedAt.UTC(), in.LiveWeightKg, in.CarcassWeightKg, in.CarcassState,
+		in.Species, in.CarcassKind, in.SupplierID, in.InvoiceNo, in.ManualLotNo, in.WeighedAt.UTC(), in.LiveWeightKg, in.CarcassWeightKg, in.CarcassState,
 		in.PriceBasis, in.UnitPrice, domain.NewMoney(totalPrice), in.TransportCost, in.SlaughterCost,
 		domain.NewMoney(totalCost), in.Sex, in.AgeClass, in.FatClass, in.Note, id)
 	return mapErr(err)
@@ -218,11 +224,12 @@ type intakeLot struct {
 	unitPrice                decimal.Decimal
 }
 
-// createIntakeLotInTx fisin karkasini mevcut alis akisiyla stoga alir (Bolum 4.3): tek satirli alis fisi,
-// lot numarasi KZ-YYYY-NNN, birim maliyet = round4(toplam maliyet / karkas kg), beyan edilen toplam yok.
+// createIntakeLotInTx fisin karkasini mevcut alis akisiyla stoga alir (Faz IV Bolum 3.4):
+// tek satirli alis fisi, lot numarasi oncelik sirasi: overrideLotNo > a.ManualLotNo > otomatik (KZ/DN-YYYY-NNN).
+// Birim maliyet = round4(toplam maliyet / karkas kg), beyan edilen toplam yok.
 func createIntakeLotInTx(ctx context.Context, tx *sql.Tx, a *domain.AnimalIntake, warehouseID string,
-	receivedAt time.Time, carcassKg, totalCost decimal.Decimal) (*intakeLot, error) {
-	code := domain.SpeciesCarcassItemCode[a.Species]
+	receivedAt time.Time, carcassKg, totalCost decimal.Decimal, overrideLotNo *string) (*intakeLot, error) {
+	code := domain.CarcassItemCode(a.Species, a.CarcassKind)
 	var itemID string
 	err := tx.QueryRowContext(ctx, `SELECT id FROM item WHERE code = ?`, code).Scan(&itemID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -230,9 +237,17 @@ func createIntakeLotInTx(ctx context.Context, tx *sql.Tx, a *domain.AnimalIntake
 	} else if err != nil {
 		return nil, err
 	}
-	lotNo, err := nextSequenceNo(ctx, tx, "KZ")
-	if err != nil {
-		return nil, err
+	var lotNo string
+	switch {
+	case overrideLotNo != nil && strings.TrimSpace(*overrideLotNo) != "":
+		lotNo = strings.TrimSpace(*overrideLotNo)
+	case a.ManualLotNo != nil && strings.TrimSpace(*a.ManualLotNo) != "":
+		lotNo = strings.TrimSpace(*a.ManualLotNo)
+	default:
+		lotNo, err = nextSequenceNo(ctx, tx, domain.AutoLotPrefix(a.Species))
+		if err != nil {
+			return nil, err
+		}
 	}
 	unit := totalCost.DivRound(carcassKg, domain.AmountScale)
 	day := receivedAt.UTC()
@@ -256,6 +271,9 @@ func createIntakeLotInTx(ctx context.Context, tx *sql.Tx, a *domain.AnimalIntake
 // ReceiveAnimalIntake taslak fisi teslim alir. Kesilmis fiste karkas lotu olusur (depo zorunlu);
 // canli fiste yalniz durum degisir, lot kesimde olusur.
 func (s *Store) ReceiveAnimalIntake(ctx context.Context, id string, req domain.ReceiveIntakeRequest) (*domain.AnimalIntake, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
 	var created *intakeLot
 	err := s.InTx(ctx, func(tx *sql.Tx) error {
 		a, err := lockAnimalIntake(ctx, tx, id)
@@ -269,8 +287,12 @@ func (s *Store) ReceiveAnimalIntake(ctx context.Context, id string, req domain.R
 			if req.WarehouseID != nil {
 				return domain.Invalid("canli fis teslim alinirken depo secilmez; depo kesimde secilir")
 			}
-			_, err := tx.ExecContext(ctx, `UPDATE animal_intake SET status = 'received' WHERE id = ?`, id)
-			return err
+			if req.LotNo != nil {
+				_, err = tx.ExecContext(ctx, `UPDATE animal_intake SET status = 'received', manual_lot_no = ? WHERE id = ?`, req.LotNo, id)
+			} else {
+				_, err = tx.ExecContext(ctx, `UPDATE animal_intake SET status = 'received' WHERE id = ?`, id)
+			}
+			return mapErr(err)
 		}
 		if req.WarehouseID == nil {
 			return domain.Invalid("warehouse_id zorunlu")
@@ -278,14 +300,20 @@ func (s *Store) ReceiveAnimalIntake(ctx context.Context, id string, req domain.R
 		if _, err := domain.ParseID(*req.WarehouseID); err != nil {
 			return domain.Invalid("warehouse_id: %s", err)
 		}
-		created, err = createIntakeLotInTx(ctx, tx, a, *req.WarehouseID, a.WeighedAt, a.CarcassWeightKg.Decimal, a.TotalCost.Decimal)
+		created, err = createIntakeLotInTx(ctx, tx, a, *req.WarehouseID, a.WeighedAt, a.CarcassWeightKg.Decimal, a.TotalCost.Decimal, req.LotNo)
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx,
-			`UPDATE animal_intake SET status = 'received', lot_id = ?, purchase_receipt_id = ? WHERE id = ?`,
-			created.lotID, created.receiptID, id)
-		return err
+		if req.LotNo != nil {
+			_, err = tx.ExecContext(ctx,
+				`UPDATE animal_intake SET status = 'received', manual_lot_no = ?, lot_id = ?, purchase_receipt_id = ? WHERE id = ?`,
+				req.LotNo, created.lotID, created.receiptID, id)
+		} else {
+			_, err = tx.ExecContext(ctx,
+				`UPDATE animal_intake SET status = 'received', lot_id = ?, purchase_receipt_id = ? WHERE id = ?`,
+				created.lotID, created.receiptID, id)
+		}
+		return mapErr(err)
 	})
 	if err != nil {
 		return nil, err
@@ -319,6 +347,9 @@ func (s *Store) SlaughterAnimalIntake(ctx context.Context, id string, req domain
 		if req.SlaughterCost != nil {
 			in.SlaughterCost = req.SlaughterCost
 		}
+		if req.LotNo != nil {
+			in.ManualLotNo = req.LotNo
+		}
 		if err := in.ValidateFor(domain.IntakeSlaughtered); err != nil {
 			return err
 		}
@@ -326,7 +357,7 @@ func (s *Store) SlaughterAnimalIntake(ctx context.Context, id string, req domain
 			return err
 		}
 		_, totalCost := in.Totals()
-		created, err = createIntakeLotInTx(ctx, tx, a, req.WarehouseID, *req.SlaughteredAt, req.CarcassWeightKg.Decimal, totalCost)
+		created, err = createIntakeLotInTx(ctx, tx, a, req.WarehouseID, *req.SlaughteredAt, req.CarcassWeightKg.Decimal, totalCost, req.LotNo)
 		if err != nil {
 			return err
 		}
@@ -372,13 +403,14 @@ func deref(p *string) string {
 	return *p
 }
 
-// latestRecipeID turun en yeni parcalama recetesi (Bolum 4.1).
-func latestRecipeID(ctx context.Context, q DBTX, species string) (string, error) {
+// latestRecipeID tur ve karkas tipinin en yeni parcalama recetesi (Faz IV Bolum 3.1).
+func latestRecipeID(ctx context.Context, q DBTX, species string, carcassKind *string) (string, error) {
+	animalType := domain.RecipeAnimalType(species, carcassKind)
 	var id string
 	err := q.QueryRowContext(ctx,
-		`SELECT id FROM cutting_recipe WHERE animal_type = ? ORDER BY created_at DESC, code DESC LIMIT 1`, species).Scan(&id)
+		`SELECT id FROM cutting_recipe WHERE animal_type = ? ORDER BY created_at DESC, code DESC LIMIT 1`, animalType).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", domain.Invalid("%s turu icin parcalama recetesi tanimli degil", species)
+		return "", domain.Invalid("%s turu icin parcalama recetesi tanimli degil", animalType)
 	}
 	return id, err
 }
@@ -395,7 +427,7 @@ func (s *Store) CreateCuttingOrderFromIntake(ctx context.Context, id string) (*d
 	if a.CuttingOrderID != nil {
 		return nil, domain.Conflict("bu lot icin parcalama emri zaten var: %s", deref(a.CuttingOrderNo))
 	}
-	recipeID, err := latestRecipeID(ctx, s.db, a.Species)
+	recipeID, err := latestRecipeID(ctx, s.db, a.Species, a.CarcassKind)
 	if err != nil {
 		return nil, err
 	}
@@ -418,8 +450,9 @@ func (s *Store) CreateCuttingOrderFromIntake(ctx context.Context, id string) (*d
 // ---------------------------------------------------------------------------
 
 // supplierCuttingHistory tedarikcinin kapanmis parcalama emirleri (Bolum 4.6): girdi karkasi ve parca
-// basina fiili kg. Yedi parcadan biri eksik olan emir atlanir.
-func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species string) ([]mlclient.IntakeCuttingHistory, error) {
+// basina fiili kg. Beklenen parcalardan biri eksik olan emir atlanir.
+func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species string, carcassKind *string) ([]mlclient.IntakeCuttingHistory, error) {
+	animalType := domain.RecipeAnimalType(species, carcassKind)
 	rows, err := q.QueryContext(ctx,
 		`SELECT co.id, co.input_weight_kg
 		 FROM cutting_order co
@@ -427,7 +460,7 @@ func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species str
 		 JOIN cutting_recipe r ON r.id = co.recipe_id
 		 WHERE co.status = 'closed' AND l.supplier_id = ? AND r.animal_type = ?
 		   AND (SELECT COUNT(*) FROM cutting_input ci WHERE ci.cutting_order_id = co.id) <= 1
-		 ORDER BY co.cut_at DESC, co.order_no DESC LIMIT ?`, supplierID, species, intakeHistoryLimit)
+		 ORDER BY co.cut_at DESC, co.order_no DESC LIMIT ?`, supplierID, animalType, intakeHistoryLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -448,14 +481,21 @@ func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species str
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	expectedParts := domain.IntakePartsFor(species)
+	isBonelessBeef := species == domain.SpeciesBeef && deref(carcassKind) == domain.CarcassKindBoneless
 	out := []mlclient.IntakeCuttingHistory{}
 	for _, o := range orders { // satirlar ayri sorgu: liste rows'u kapandiktan SONRA
 		parts, err := cuttingOutputsByPart(ctx, q, o.id)
 		if err != nil {
 			return nil, err
 		}
+		if isBonelessBeef {
+			if _, ok := parts["kemik_fire"]; !ok {
+				parts["kemik_fire"] = "0.000"
+			}
+		}
 		complete := true
-		for _, p := range domain.IntakeParts {
+		for _, p := range expectedParts {
 			if _, ok := parts[p]; !ok {
 				complete = false
 				break
@@ -525,8 +565,8 @@ type forecastPartInfo struct {
 	price              decimal.Decimal
 }
 
-func recipePartInfo(ctx context.Context, q DBTX, species string) (map[string]forecastPartInfo, error) {
-	recipeID, err := latestRecipeID(ctx, q, species)
+func recipePartInfo(ctx context.Context, q DBTX, species string, carcassKind *string) (map[string]forecastPartInfo, error) {
+	recipeID, err := latestRecipeID(ctx, q, species, carcassKind)
 	if err != nil {
 		return nil, err
 	}
@@ -545,14 +585,27 @@ func recipePartInfo(ctx context.Context, q DBTX, species string) (map[string]for
 		if def != nil {
 			info.price = def.Decimal
 		}
-		if key == "fire" || l.IsWaste {
+		if domain.IsWastePart(key) || l.IsWaste {
 			info.price = decimal.Zero
 		}
 		out[key] = info
 	}
-	for _, p := range domain.IntakeParts {
+	if species == domain.SpeciesBeef && deref(carcassKind) == domain.CarcassKindBoneless {
+		if _, ok := out["kemik_fire"]; !ok {
+			var info forecastPartInfo
+			err := q.QueryRowContext(ctx, `SELECT id, code, name FROM item WHERE code = 'DANA-KEMIK-FIRE'`).
+				Scan(&info.itemID, &info.code, &info.name)
+			if errors.Is(err, sql.ErrNoRows) {
+				info = forecastPartInfo{code: "DANA-KEMIK-FIRE", name: "Dana Kemik / Fire", price: decimal.Zero}
+			} else if err != nil {
+				return nil, err
+			}
+			out["kemik_fire"] = info
+		}
+	}
+	for _, p := range domain.IntakePartsFor(species) {
 		if _, ok := out[p]; !ok {
-			return nil, domain.Invalid("%s recetesinde %s parcasi yok", species, p)
+			return nil, domain.Invalid("%s recetesinde %s parcasi yok", domain.RecipeAnimalType(species, carcassKind), p)
 		}
 	}
 	return out, nil
@@ -604,17 +657,19 @@ func (s *Store) ForecastAnimalIntake(ctx context.Context, id string) (*domain.An
 	if s.ml == nil {
 		return nil, domain.Unavailable(msgForecastUnavailable)
 	}
-	parts, err := recipePartInfo(ctx, s.db, a.Species)
+	parts, err := recipePartInfo(ctx, s.db, a.Species, a.CarcassKind)
 	if err != nil {
 		return nil, err
 	}
 
 	inputs := domain.ForecastInputs{
-		Mode: a.Mode, Species: a.Species, LiveWeightKg: a.LiveWeightKg, CarcassWeightKg: a.CarcassWeightKg,
+		Mode: a.Mode, Species: a.Species, CarcassKind: a.CarcassKind, LiveWeightKg: a.LiveWeightKg, CarcassWeightKg: a.CarcassWeightKg,
 		CarcassState: a.CarcassState, Sex: a.Sex, AgeClass: a.AgeClass, FatClass: a.FatClass,
 		SupplierID: a.SupplierID, SupplierName: a.SupplierName,
 	}
-	mlIn := mlclient.IntakePredictionInput{Species: a.Species, Sex: a.Sex, AgeClass: a.AgeClass, FatClass: a.FatClass}
+	mlIn := mlclient.IntakePredictionInput{
+		Species: a.Species, CarcassKind: a.CarcassKind, Sex: a.Sex, AgeClass: a.AgeClass, FatClass: a.FatClass,
+	}
 	switch {
 	case a.Mode == domain.IntakeModeCarcass:
 		inputs.WeightBasis = domain.WeightBasisCarcassGiven
@@ -632,7 +687,7 @@ func (s *Store) ForecastAnimalIntake(ctx context.Context, id string) (*domain.An
 		coldStr := cold.StringFixed(domain.QtyScale)
 		mlIn.Mode, mlIn.CarcassWeightKg = domain.IntakeModeCarcass, &coldStr
 	}
-	if mlIn.SupplierCuttingHistory, err = supplierCuttingHistory(ctx, s.db, a.SupplierID, a.Species); err != nil {
+	if mlIn.SupplierCuttingHistory, err = supplierCuttingHistory(ctx, s.db, a.SupplierID, a.Species, a.CarcassKind); err != nil {
 		return nil, err
 	}
 	if mlIn.SupplierDressingHistory, err = supplierDressingHistory(ctx, s.db, a.SupplierID, a.Species, a.ID); err != nil {
@@ -657,7 +712,9 @@ func (s *Store) ForecastAnimalIntake(ctx context.Context, id string) (*domain.An
 // buildForecast ML yanitini sozlesmedeki forecast nesnesine cevirir; parca sirasi ve kumesi denetlenir.
 func buildForecast(a *domain.AnimalIntake, inputs domain.ForecastInputs, pred *mlclient.IntakePrediction,
 	parts map[string]forecastPartInfo) (*domain.AnimalIntakeForecast, error) {
-	if len(pred.Parts) != len(domain.IntakeParts) {
+	expectedParts := domain.IntakePartsFor(a.Species)
+	regions := domain.CarcassRegionsFor(a.Species)
+	if len(pred.Parts) != len(expectedParts) {
 		return nil, errors.New("parca sayisi " + itoa(len(pred.Parts)))
 	}
 	carcass, err := parseQtyRange(pred.Carcass.IntakeRange)
@@ -690,8 +747,8 @@ func buildForecast(a *domain.AnimalIntake, inputs domain.ForecastInputs, pred *m
 		f.DressingRatio = &r
 	}
 	for i, p := range pred.Parts {
-		if p.Part != domain.IntakeParts[i] {
-			return nil, errors.New("beklenmeyen parca sirasi: " + strings.Join([]string{p.Part, domain.IntakeParts[i]}, " != "))
+		if p.Part != expectedParts[i] {
+			return nil, errors.New("beklenmeyen parca sirasi: " + strings.Join([]string{p.Part, expectedParts[i]}, " != "))
 		}
 		r, err := parseQtyRange(p.IntakeRange)
 		if err != nil {
@@ -702,7 +759,7 @@ func buildForecast(a *domain.AnimalIntake, inputs domain.ForecastInputs, pred *m
 			Part: p.Part, ItemID: info.itemID, ItemCode: info.code, ItemName: info.name,
 			KgLow: r.Low, KgMid: r.Mid, KgHigh: r.High, SalePrice: domain.NewAmount(info.price),
 		}
-		if domain.CarcassRegions[p.Part] {
+		if regions[p.Part] {
 			region := p.Part
 			fp.Region = &region
 		}
