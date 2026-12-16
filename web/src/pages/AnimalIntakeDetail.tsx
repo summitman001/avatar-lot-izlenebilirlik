@@ -85,7 +85,7 @@ export default function AnimalIntakeDetail() {
   const canCreateCutting = a.lot_id != null && a.cutting_order_id == null
 
   const purchaseFormula = a.price_basis === 'per_head'
-    ? `1 baş × ${unitCost(a.unit_price)}`
+    ? `1 baş × ${money(a.unit_price)}`
     : `${qty(a.mode === 'live' ? a.live_weight_kg : a.carcass_weight_kg, 'kg')} × ${unitCost(a.unit_price)}`
 
   return (
@@ -181,7 +181,9 @@ export default function AnimalIntakeDetail() {
           <Stat label="Fiyat esası" value={PRICE_BASIS_LABEL[a.price_basis]} />
           <Stat
             label="Birim fiyat"
-            value={`${unitCost(a.unit_price)} ${a.price_basis === 'per_head' ? '/ baş' : '/ kg'}`}
+            value={a.price_basis === 'per_head'
+              ? `${money(a.unit_price)} / baş`
+              : `${unitCost(a.unit_price)} / kg`}
           />
         </SimpleGrid>
 

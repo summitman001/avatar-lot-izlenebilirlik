@@ -424,7 +424,7 @@ function AnimalIntakeForm({
                   required
                   withAsterisk={false}
                   min={0}
-                  decimalScale={4}
+                  decimalScale={priceBasis === 'per_head' ? 2 : 4}
                   hideControls
                   disabled={!canEditBase}
                   value={unitPrice}
@@ -487,7 +487,7 @@ function AnimalIntakeForm({
                   required
                   withAsterisk={false}
                   min={0}
-                  decimalScale={4}
+                  decimalScale={priceBasis === 'per_head' ? 2 : 4}
                   hideControls
                   disabled={!canEditBase}
                   value={unitPrice}

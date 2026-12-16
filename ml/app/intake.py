@@ -41,11 +41,18 @@ OWN_ERROR_MIN_HISTORY = 10
 
 SYNTHETIC_WARNING = "Model sentetik veriyle eğitildi; aralıklar gerçek kesimlerle daralacak."
 
-BEEF_AGE_LABELS: dict[str, str] = {
-    "young": "Buzağı (<12 ay)",
-    "yearling": "Dana (12–24 ay)",
-    "adult": "Tosun / Sığır (24+ ay)",
-}
+def _beef_age_label(age: str, sex: str | None) -> str:
+    if age == "young":
+        return "Buzağı (<12 ay)"
+    if age == "yearling":
+        return "Düve (12–24 ay)" if sex == "female" else "Dana (12–24 ay)"
+    if sex == "female":
+        return "İnek (24+ ay)"
+    if sex == "male":
+        return "Tosun (24+ ay)"
+    return "Sığır (24+ ay)"
+
+
 BEEF_TYPICAL_WEIGHT_KG: dict[str, dict[str, tuple[Decimal, Decimal]]] = {
     "carcass": {
         "young": (Decimal("80"), Decimal("280")),
@@ -64,7 +71,7 @@ def _weight_age_warning(inp: IntakeInput) -> str | None:
     if inp.species != "beef":
         return None
     age = inp.observations.get("age_class")
-    if age not in BEEF_AGE_LABELS:
+    if age not in BEEF_TYPICAL_WEIGHT_KG[inp.mode]:
         return None
     weight = inp.carcass_weight_kg if inp.mode == "carcass" else inp.live_weight_kg
     if weight is None:
@@ -72,14 +79,15 @@ def _weight_age_warning(inp: IntakeInput) -> str | None:
     low, high = BEEF_TYPICAL_WEIGHT_KG[inp.mode][age]
     w_str = f"{weight:.1f}".replace(".", ",")
     label = "karkas ağırlığı" if inp.mode == "carcass" else "canlı ağırlık"
+    age_label = _beef_age_label(age, inp.observations.get("sex"))
     if weight < low:
         return (
-            f"Girilen {label} ({w_str} kg), seçilen yaş sınıfı ({BEEF_AGE_LABELS[age]}) için "
+            f"Girilen {label} ({w_str} kg), seçilen yaş sınıfı ({age_label}) için "
             f"tipik aralığın ({int(low)}–{int(high)} kg) altında; yaş sınıfını veya yarım karkas girişini kontrol edin."
         )
     if weight > high:
         return (
-            f"Girilen {label} ({w_str} kg), seçilen yaş sınıfı ({BEEF_AGE_LABELS[age]}) için "
+            f"Girilen {label} ({w_str} kg), seçilen yaş sınıfı ({age_label}) için "
             f"tipik aralığın ({int(low)}–{int(high)} kg) üzerinde; yaş sınıfını veya tartımı kontrol edin."
         )
     return None

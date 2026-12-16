@@ -106,6 +106,15 @@ def test_age_weight_soft_warning(client):
     )
     assert len(low_body["warnings"]) == 2
     assert "tipik aralığın" in low_body["warnings"][1]
+    assert "Tosun (24+ ay)" in low_body["warnings"][1]
+
+    female_body = predict(
+        client,
+        carcass_request("226.000", "bone_in", sex="female", age_class="adult", fat_class="medium"),
+    )
+    assert len(female_body["warnings"]) == 2
+    assert "İnek (24+ ay)" in female_body["warnings"][1]
+    assert "Tosun" not in female_body["warnings"][1]
 
     adult_ok = predict(
         client,

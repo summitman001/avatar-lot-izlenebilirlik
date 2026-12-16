@@ -11,8 +11,8 @@ import { LotReason, LotStatusBadge } from '../components/LotStatus'
 import { PageHeader } from '../components/Page'
 import { StatusText } from '../components/StatusText'
 import {
-  AGE_CLASS_LABEL, CARCASS_STATE_LABEL, FAT_CLASS_LABEL, INTAKE_MODE_LABEL,
-  INTAKE_STATUS, SEX_LABEL, speciesText,
+  CARCASS_STATE_LABEL, FAT_CLASS_LABEL, INTAKE_MODE_LABEL,
+  INTAKE_STATUS, SEX_LABEL, ageClassLabel, speciesText,
 } from '../lib/animalIntake'
 import { ApiError, apiGet, type LotDetail as LotDetailData } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
@@ -214,7 +214,7 @@ export default function LotDetail() {
                   />
                   <Stat label="Toplam Maliyet" value={money(o.total_cost)} />
                   <Stat label="Cinsiyet" value={o.sex ? SEX_LABEL[o.sex] : '—'} />
-                  <Stat label="Yaş Sınıfı" value={o.age_class ? AGE_CLASS_LABEL[o.species][o.age_class] : '—'} />
+                  <Stat label="Yaş Sınıfı" value={o.age_class ? ageClassLabel(o.species, o.age_class, o.sex) : '—'} />
                   <Stat label="Yağlılık" value={o.fat_class ? FAT_CLASS_LABEL[o.fat_class] : '—'} />
                   <Stat label="Hayvan Lotu" value={<LotLink lotId={o.lot_id} lotNo={o.lot_no} />} />
                 </SimpleGrid>

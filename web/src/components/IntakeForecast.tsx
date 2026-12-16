@@ -129,7 +129,14 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
               <Text size="xs" c="dimmed">Orta: {unitCost(f.totals.effective_cost_per_kg.mid)}/kg</Text>
             </>
           ) : (
-            <Text fz={20} fw={700}>{unitCost(f.totals.effective_cost_per_kg.mid)}</Text>
+            <>
+              <Text fz={20} fw={700}>{unitCost(f.totals.effective_cost_per_kg.mid)}</Text>
+              {f.inputs.carcass_state === 'hot' && f.inputs.carcass_weight_kg && f.inputs.carcass_weight_cold_kg && (
+                <Text size="xs" c="dimmed">
+                  {num(f.inputs.carcass_weight_kg)} kg sıcak → {num(f.inputs.carcass_weight_cold_kg, 1, 3)} kg soğuk (-%2 soğuma firesi)
+                </Text>
+              )}
+            </>
           )}
         </Paper>
         <Paper withBorder p="sm" radius="md">
