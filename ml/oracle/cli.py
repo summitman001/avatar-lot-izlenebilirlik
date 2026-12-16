@@ -192,9 +192,53 @@ def cutting_cases() -> list[dict[str, Any]]:
             _cutting_input(_doc_parts(True), "quantity", basis=None, note=None),
         )
     )
+    specs.extend(_faz3_cutting_specs())
     return [
         {"case_id": cid, "description": desc, "input": inp, "expected": cutting_allocation.allocate(inp)}
         for cid, desc, inp in specs
+    ]
+
+
+# Faz III: PDF kuzu parcalama (LAMM-2026-0001) ve Excel "Tum Tosun" kalkulasyonlari.
+_PDF_LAMB_PARTS = [
+    ("Kuzu but", "6.200", "18.00"),
+    ("Kuzu pirzola", "3.400", "24.00"),
+    ("Kuzu kol", "4.100", "16.00"),
+    ("Kuzu kaburga", "2.600", "12.00"),
+    ("Kuzu gulaşlık", "2.700", "16.00"),
+    ("Kuzu kıymalık", "2.120", "13.00"),
+]
+
+# (ad, kg, kalkulasyon EUR/kg): kemiksiz tabloda kalkulasyon fiyati ayni zamanda referans satis fiyatidir
+_XLS_TOSUN_PARTS = [
+    ("Bonfile", "50.000", "18.0000"),
+    ("Antrikot", "100.000", "11.0000"),
+    ("Roastbeef", "100.000", "11.0000"),
+    ("But", "150.000", "9.0000"),
+    ("Döş", "150.000", "8.0000"),
+    ("Kaburga", "100.000", "6.0000"),
+    ("Ön Kol", "100.000", "7.0000"),
+    ("Boyun", "150.000", "7.0000"),
+    ("Kıymalık", "100.000", "5.0000"),
+]
+
+
+def _faz3_cutting_specs() -> list[tuple[str, str, dict[str, Any]]]:
+    lamb = [_part(*p) for p in _PDF_LAMB_PARTS] + [_part("Fire", "0.880", "0.00", waste=True)]
+    boneless = [{**_part(n, kg, price), "manual_unit_cost": price} for n, kg, price in _XLS_TOSUN_PARTS]
+    bone_in = copy.deepcopy(boneless)
+    bone_in[0]["manual_unit_cost"] = "19.6000"  # +80.00 EUR fark Bonfile'ye yuklenir
+    bone_in.append(_part("Kemik / Fire", "200.000", "0.0000", waste=True))
+    lamb_args = {"weight": "22.000", "unit_cost": "11.5000", "declared": None, "basis": None}
+    return [
+        ("PDF-CUT-001", "PDF kuzu parcalama LAMM-2026-0001, satis degerine gore: kar orani %42.59, verim %96",
+         _cutting_input(lamb, "value", **lamb_args)),
+        ("PDF-CUT-002", "PDF kuzu parcalama LAMM-2026-0001, agirliga gore: efektif maliyet 11.9792 EUR/kg",
+         _cutting_input(lamb, "quantity", **lamb_args)),
+        ("XLS-CUT-001", "Excel Tum Tosun kemiksiz, elle kalkulasyon: 1000 kg, 8500.00 EUR",
+         _cutting_input(boneless, "manual", weight="1000.000", unit_cost="8.5000", declared=None, basis=None)),
+        ("XLS-CUT-002", "Excel Tum Tosun kemikli, elle kalkulasyon: 1200 kg, 8580.00 EUR, efektif 8.5800 EUR/kg",
+         _cutting_input(bone_in, "manual", weight="1200.000", unit_cost="7.1500", declared=None, basis=None)),
     ]
 
 

@@ -12,6 +12,10 @@ Kurallar:
   bu tutar toplam maliyetten dusulur; kalan havuz ana parcalara dagitilir (net realizable value)
 - quantity yontemi: ana parcalara kg oranina, value yontemi: kg * referans fiyat oranina
 - dagitim yuvarlamasi: oracle.rounding.distribute (toplam kaynaga birebir esit)
+- manual yontemi (kalkulasyon): ana ve yan urun parcasi kg * manual_unit_cost (2 ondalik; girilmemisse 0.00)
+  kadar maliyet tasir. allocation_diff = toplam maliyet - dagitilan; sifir degilse ALLOCATION_TOTAL_MISMATCH
+  ve closable=false
+- parti metrikleri: satis degeri, brut kar, alisa gore kar orani, marj, verim, fire ve efektif kg maliyeti
 """
 from __future__ import annotations
 
@@ -26,7 +30,8 @@ WEIGHT_TOLERANCE_KG = Decimal("0.05")
 WEIGHT_IMBALANCE = "WEIGHT_IMBALANCE"
 PURCHASE_TOTAL_MISMATCH = "PURCHASE_TOTAL_MISMATCH"
 MISMATCH_RESOLUTION_MISSING = "MISMATCH_RESOLUTION_MISSING"
-METHODS = ("quantity", "value")
+ALLOCATION_TOTAL_MISMATCH = "ALLOCATION_TOTAL_MISMATCH"
+METHODS = ("quantity", "value", "manual")
 COST_BASES = ("computed", "declared")
 
 
@@ -37,6 +42,7 @@ class Part:
     reference_price: Decimal  # EUR/kg
     is_waste: bool = False
     is_by_product: bool = False
+    manual_unit_cost: Decimal | None = None  # EUR/kg, yalniz manual yonteminde kullanilir
 
     @property
     def role(self) -> str:
@@ -49,6 +55,8 @@ class Part:
 
 def _distribute_costs(total_cost: Decimal, parts: list[Part], method: str) -> tuple[list[Decimal], Decimal, Decimal]:
     """(parca maliyetleri, ana parca havuzu, yan urun degeri toplami)"""
+    if method == "manual":
+        return _manual_costs(total_cost, parts)
     # Yan urun: kendi satis degeri kadar maliyet tasir
     by_product_cost = {i: money(p.kg * p.reference_price) for i, p in enumerate(parts) if p.role == "by_product"}
     by_product_total = sum(by_product_cost.values(), Decimal(0))
@@ -74,6 +82,33 @@ def _distribute_costs(total_cost: Decimal, parts: list[Part], method: str) -> tu
     return costs, pool, by_product_total
 
 
+def _manual_costs(total_cost: Decimal, parts: list[Part]) -> tuple[list[Decimal], Decimal, Decimal]:
+    if not any(p.role == "main" for p in parts):
+        raise ValueError("en az bir ana parca gerekli")
+    costs = [
+        Decimal("0.00") if p.is_waste else money(p.kg * (p.manual_unit_cost or Decimal(0)))
+        for p in parts
+    ]
+    by_product_total = sum((c for p, c in zip(parts, costs) if p.role == "by_product"), Decimal("0.00"))
+    return costs, total_cost - by_product_total, by_product_total
+
+
+def _metrics(input_weight_kg: Decimal, total_cost: Decimal, parts: list[Part], sellable_kg: Decimal) -> dict[str, Any]:
+    sale_value = sum((money(p.kg * p.reference_price) for p in parts if not p.is_waste), Decimal("0.00"))
+    profit = money(sale_value - total_cost)
+    fire_kg = qty3(sum((p.kg for p in parts if p.is_waste), Decimal(0)))
+    return {
+        "total_sale_value": dstr(sale_value),
+        "gross_profit": dstr(profit),
+        "markup_pct": dstr(pct2(profit / total_cost * 100)) if total_cost > 0 else None,
+        "margin_pct": dstr(pct2(profit / sale_value * 100)) if sale_value > 0 else None,
+        "yield_pct": dstr(pct2(sellable_kg / input_weight_kg * 100)),
+        "fire_kg": dstr(fire_kg),
+        "fire_pct": dstr(pct2(fire_kg / input_weight_kg * 100)),
+        "effective_sellable_unit_cost": dstr(unit4(total_cost / sellable_kg)) if sellable_kg > 0 else None,
+    }
+
+
 def allocate_cutting(
     input_weight_kg: Decimal,
     parts: list[Part],
@@ -82,6 +117,7 @@ def allocate_cutting(
     declared_total_cost: Decimal | None = None,
     cost_basis: str | None = None,
     resolution_note: str | None = None,
+    weight_tolerance_kg: Decimal = WEIGHT_TOLERANCE_KG,
 ) -> dict[str, Any]:
     if method not in METHODS:
         raise ValueError(f"gecersiz yontem: {method}")
@@ -94,7 +130,7 @@ def allocate_cutting(
     for p in parts:
         if p.is_waste and p.is_by_product:
             raise ValueError(f"parca hem fire hem yan urun olamaz: {p.name}")
-        if p.kg < 0 or p.reference_price < 0:
+        if p.kg < 0 or p.reference_price < 0 or (p.manual_unit_cost is not None and p.manual_unit_cost < 0):
             raise ValueError(f"negatif deger: {p.name}")
 
     computed_total = money(input_weight_kg * unit_cost_per_kg) if unit_cost_per_kg is not None else None
@@ -120,14 +156,20 @@ def allocate_cutting(
 
     parts_weight = sum((p.kg for p in parts), Decimal(0))
     balance_diff = input_weight_kg - parts_weight
-    balanced = abs(balance_diff) <= WEIGHT_TOLERANCE_KG
+    balanced = abs(balance_diff) <= weight_tolerance_kg
     if not balanced:
         warnings.append(WEIGHT_IMBALANCE)
-    closable = balanced and not unresolved
 
     costs, pool, by_product_total = _distribute_costs(total_cost, parts, method)
-    total_allocated = sum(costs, Decimal(0))
-    assert total_allocated == total_cost, "dagitim toplami maliyete esit olmali"
+    total_allocated = sum(costs, Decimal("0.00"))
+    allocation_diff = None
+    if method == "manual":
+        allocation_diff = total_cost - total_allocated
+        if allocation_diff != 0:
+            warnings.append(ALLOCATION_TOTAL_MISMATCH)
+    else:
+        assert total_allocated == total_cost, "dagitim toplami maliyete esit olmali"
+    closable = balanced and not unresolved and not allocation_diff
 
     out_parts = [
         {
@@ -172,6 +214,8 @@ def allocate_cutting(
         "total_allocated": dstr(total_allocated),
         "alternative_basis": alternative,
         "warnings": warnings,
+        **_metrics(input_weight_kg, total_cost, parts, sellable_kg),
+        "allocation_diff": None if allocation_diff is None else dstr(money(allocation_diff)),
     }
 
 
@@ -184,6 +228,7 @@ def allocate(inp: dict[str, Any]) -> dict[str, Any]:
             reference_price=D(raw["reference_price"]),
             is_waste=bool(raw.get("is_waste", False)),
             is_by_product=bool(raw.get("is_by_product", False)),
+            manual_unit_cost=D(raw["manual_unit_cost"]) if raw.get("manual_unit_cost") is not None else None,
         )
         for raw in inp["parts"]
     ]
