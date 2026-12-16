@@ -207,6 +207,7 @@ func NewRouter(d Deps) nethttp.Handler {
 		// Faz III: parcalama, ayarlar, lot onerisi
 		r.Get("/settings", h.getSettings)
 		r.Put("/settings", h.updateSettings)
+		r.Get("/lots/suggest-no", h.suggestLotNo)
 
 		r.Post("/sync/push", h.syncPush)
 		r.Get("/sync/pull", h.syncPull)

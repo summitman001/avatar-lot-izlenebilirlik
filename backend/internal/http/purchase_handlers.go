@@ -13,6 +13,21 @@ import (
 // alis fisleri (purchase-receipts)
 // ---------------------------------------------------------------------------
 
+// suggestLotNo mal kabul formuna urunun siradaki lot numarasini onerir (sayac tuketmez).
+func (h *handlers) suggestLotNo(w nethttp.ResponseWriter, r *nethttp.Request) {
+	itemID, err := domain.ParseID(r.URL.Query().Get("item_id"))
+	if err != nil {
+		writeError(w, r, badRequest("item_id gecersiz"))
+		return
+	}
+	out, err := h.store.SuggestLotNo(r.Context(), itemID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, nethttp.StatusOK, out)
+}
+
 func (h *handlers) listPurchaseReceipts(w nethttp.ResponseWriter, r *nethttp.Request) {
 	p, err := pageFrom(r)
 	if err != nil {
