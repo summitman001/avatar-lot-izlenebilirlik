@@ -331,7 +331,7 @@ private fun ForecastContent(f: ForecastDto) {
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(f.inputs.supplierName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                speciesLabel(f.inputs.species, null)?.let { Badge(stringResource(it)) }
+                speciesLabel(f.inputs.species, f.inputs.carcassKind)?.let { Badge(stringResource(it)) }
                 ModeBadge(f.inputs.mode)
             }
             Text(weightLine(f.inputs), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)

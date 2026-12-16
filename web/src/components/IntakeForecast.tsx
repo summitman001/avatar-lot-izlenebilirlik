@@ -10,7 +10,9 @@ import kaburgaIcon from '../assets/cuts/kaburga.svg?raw'
 import kiymaIcon from '../assets/cuts/kiyma.svg?raw'
 import kolIcon from '../assets/cuts/kol.svg?raw'
 import sirtIcon from '../assets/cuts/sirt.svg?raw'
-import { PART_LABEL, formatUnknownFieldsHint, scalePct } from '../lib/animalIntake'
+import {
+  OFF_DIAGRAM_PARTS, PART_LABEL, formatUnknownFieldsHint, isWastePart, scalePct, speciesText,
+} from '../lib/animalIntake'
 import {
   ApiError, apiGet,
   type AnimalIntake, type AnimalIntakeForecast, type ForecastPart, type IntakePartKey,
@@ -18,10 +20,13 @@ import {
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { CarcassDiagram } from './CarcassDiagram'
 import { InlineSvg } from './InlineSvg'
+import { StatusText } from './StatusText'
 
-const PART_ICON: Record<IntakePartKey, string> = {
+const LAMB_ICON: Partial<Record<IntakePartKey, string>> = {
   but: butIcon, kol: kolIcon, sirt: sirtIcon, kaburga: kaburgaIcon, gerdan: gerdanIcon, kiyma: kiymaIcon, fire: fireIcon,
 }
+// Dana kesimlerinin çizimi yok (kuzu butu dana butuna benzemez); yalnız kıyma ve fire ortak.
+const BEEF_ICON: Partial<Record<IntakePartKey, string>> = { kiymalik: kiymaIcon, kemik_fire: fireIcon }
 
 /** Ekrandaki panel ile yazdırılan fiş aynı sorguyu paylaşır. */
 export function useIntakeForecast(intake: AnimalIntake) {
@@ -35,6 +40,7 @@ export function useIntakeForecast(intake: AnimalIntake) {
 export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
   // Şema ile tablo aynı parçayı birlikte vurgular.
   const [active, setActive] = useState<string | null>(null)
+  const icons = intake.species === 'beef' ? BEEF_ICON : LAMB_ICON
 
   const { data, isLoading, error } = useIntakeForecast(intake)
 
@@ -80,13 +86,13 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
         </div>
         <Group gap="xs" wrap="wrap">
           {f.model.synthetic && (
-            <Badge color="gray" variant="light">Sentetik veriyle eğitilmiş model</Badge>
+            <StatusText>Sentetik veriyle eğitilmiş model</StatusText>
           )}
-          <Badge color="brand" variant="light">
+          <StatusText color="brand">
             Bu tedarikçiden {f.supplier_history.cutting} kesim
-          </Badge>
+          </StatusText>
           {f.unknown_fields.length > 0 && (
-            <Badge color="gold" variant="light">{formatUnknownFieldsHint(f.unknown_fields)}</Badge>
+            <StatusText color="gold">{formatUnknownFieldsHint(f.unknown_fields)}</StatusText>
           )}
         </Group>
       </Group>
@@ -138,17 +144,17 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
       <Stack gap="md">
         <Paper withBorder p="md" radius="md" className="carcass-panel">
           <div>
-            <Text fz={26} fw={800} lh={1.1}>Kuzu</Text>
+            <Text fz={26} fw={800} lh={1.1}>{speciesText(intake.species, intake.carcass_kind)}</Text>
             <Text size="sm" c="dimmed">Parça başına beklenen kg</Text>
           </div>
-          <CarcassDiagram parts={f.parts} active={active} onActive={setActive} />
+          <CarcassDiagram species={intake.species} parts={f.parts} active={active} onActive={setActive} />
           <Group gap="xl" justify="center" mt="md">
-            {(['kiyma', 'fire'] as const).map((k) => {
+            {OFF_DIAGRAM_PARTS[intake.species].map((k) => {
               const p = partByKey.get(k)
               if (!p) return null
               return (
                 <Group key={k} gap="sm" wrap="nowrap">
-                  <InlineSvg svg={PART_ICON[k]} size={30} />
+                  {icons[k] && <InlineSvg svg={icons[k]} size={30} />}
                   <div>
                     <Text fw={700} lh={1.2}>{PART_LABEL[k]}</Text>
                     <Text size="sm" c="dimmed">{num(p.kg_low, 1, 1)}–{num(p.kg_high, 1, 1)} kg</Text>
@@ -180,9 +186,9 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                   onMouseLeave={() => setActive(null)}
                 >
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    <InlineSvg svg={PART_ICON[p.part]} size={20} className="forecast-icon" />
+                    {intake.species === 'lamb' && <InlineSvg svg={icons[p.part]!} size={20} className="forecast-icon" />}
                     {PART_LABEL[p.part] ?? p.item_name}
-                    {p.part === 'fire' && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
+                    {isWastePart(p.part) && <Badge ml="xs" size="xs" color="gray" variant="outline">fire</Badge>}
                   </Table.Td>
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                     {num(p.kg_low)} – {num(p.kg_high)} kg
@@ -191,10 +197,10 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                     {qty(p.kg_mid, 'kg')}
                   </Table.Td>
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                    {p.part === 'fire' ? '—' : unitCost(p.sale_price)}
+                    {isWastePart(p.part) ? '—' : unitCost(p.sale_price)}
                   </Table.Td>
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                    {p.part === 'fire' ? '—' : unitCost(p.cost_per_kg)}
+                    {isWastePart(p.part) ? '—' : unitCost(p.cost_per_kg)}
                   </Table.Td>
                 </Table.Tr>
               ))}

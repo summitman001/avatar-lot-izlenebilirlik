@@ -117,7 +117,7 @@ function ItemForm({ opened, item, initialName, onSaved }: {
         <Switch mt={30} label="Lot takipli" description="Mal kabulde lot no önerilir"
           checked={lotTracked} onChange={(e) => setLotTracked(e.currentTarget.checked)} />
       </Group>
-      <Button disabled={!code.trim() || !name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
+      <Button variant="filled" disabled={!code.trim() || !name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
         {item ? 'Kaydet' : 'Oluştur'}
       </Button>
     </Stack>

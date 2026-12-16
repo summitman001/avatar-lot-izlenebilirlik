@@ -7,6 +7,7 @@ import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Page'
 import { ApiError, apiGet, apiPost, type SalesOrder } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
+import { StatusText } from '../components/StatusText'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -45,7 +46,7 @@ export default function SalesOrderDetail() {
           {recallViolation && <Badge color="red" variant="filled">Geri çağırma ihlali</Badge>}
           {negativeStock && <Badge color="red" variant="filled">Eksi stok (çevrimdışı)</Badge>}
           {order.review_status && (
-            <Badge color={REVIEW_BADGE[order.review_status].color} variant="light">{REVIEW_BADGE[order.review_status].label}</Badge>
+            <StatusText color={REVIEW_BADGE[order.review_status].color}>{REVIEW_BADGE[order.review_status].label}</StatusText>
           )}
         </>} />
 
@@ -68,7 +69,7 @@ export default function SalesOrderDetail() {
                     <Link to={`/lotlar?q=${l.lot_no}`}>{l.lot_no}</Link>
                     {l.recall_violation && <Badge color="red" variant="filled" ml="xs">Bloke lot satışı</Badge>}
                     {l.negative_stock_violation && <Badge color="red" variant="filled" ml="xs">Stok yetersizken satıldı</Badge>}
-                    {milli(l.returned_qty) > 0 && <Badge color="gray" variant="light" ml="xs">İade: {qty(l.returned_qty)}</Badge>}
+                    {milli(l.returned_qty) > 0 && <Text span size="xs" c="dimmed" ml="xs">İade: {qty(l.returned_qty)}</Text>}
                   </Table.Td>
                   <Table.Td>{l.item_name}</Table.Td>
                   <Table.Td ta="right">{qty(l.qty)}</Table.Td>
@@ -164,8 +165,8 @@ function ReturnModal({ opened, onClose, salesLine, onDone }: {
       <NumberInput label="İade Miktarı" required min={0} decimalScale={3} value={qty} onChange={(v) => setQty(v as number)} mb="sm" />
       <Textarea label="Sebep" required value={reason} onChange={(e) => setReason(e.currentTarget.value)} mb="md" />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button loading={create.isPending} disabled={qty === '' || !reason} onClick={() => create.mutate()}>İadeyi Kaydet</Button>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={create.isPending} disabled={qty === '' || !reason} onClick={() => create.mutate()}>İadeyi Kaydet</Button>
       </Group>
     </Modal>
   )

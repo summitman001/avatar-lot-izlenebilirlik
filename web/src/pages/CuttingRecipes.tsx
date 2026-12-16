@@ -202,7 +202,7 @@ function RecipeForm({ recipe, onSaved }: { recipe?: CuttingRecipe; onSaved: () =
         Fire satırı stoğa girmez ve maliyet almaz. Yan ürün, satış değeri kadar maliyet alır; kalan maliyet ana parçalara dağıtılır.
       </Text>
       <Group justify="flex-end">
-        <Button loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>{recipe ? 'Kaydet' : 'Oluştur'}</Button>
+        <Button variant="filled" loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>{recipe ? 'Kaydet' : 'Oluştur'}</Button>
       </Group>
     </Stack>
   )

@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Stack, Table, Text, Textarea, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Loader, Modal, NumberInput, Select, Stack, Table, Text, Textarea, TextInput } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,6 +12,7 @@ import {
 import { sumKg } from '../lib/cutting'
 import { qty } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 
 const STATUS: Record<CuttingOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
@@ -38,7 +39,7 @@ export default function CuttingOrders() {
     <>
       <PageHeader eyebrow="Karkası parçalara ayır, maliyeti parçalara dağıt" title="Parçalama"
         actions={<>
-          <Button component={Link} to="/parcalama/receteler" variant="default">Reçeteler</Button>
+          <Button component={Link} to="/parcalama/receteler">Reçeteler</Button>
           <Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Parçalama Emri</Button>
         </>} />
       <Group mb="md">
@@ -68,9 +69,9 @@ export default function CuttingOrders() {
                 <Table.Td>{o.input_item_name}</Table.Td>
                 <Table.Td ta="right">{qty(o.input_weight_kg)}</Table.Td>
                 <Table.Td>
-                  <Badge color={STATUS[o.status].color} variant="light">{STATUS[o.status].label}</Badge>
+                  <StatusText color={STATUS[o.status].color}>{STATUS[o.status].label}</StatusText>
                   {o.status === 'draft' && !o.closable && (
-                    <Badge color="gold" variant="light" ml="xs">denge tutmuyor</Badge>
+                    <div><StatusText color="gold" size="xs">denge tutmuyor</StatusText></div>
                   )}
                 </Table.Td>
                 <Table.Td>{ALLOCATION_METHOD_LABEL[o.allocation_method]}</Table.Td>
@@ -101,7 +102,10 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   const [formError, setFormError] = useState<string | null>(null)
 
   const recipes = useQuery({ queryKey: ['cutting-recipes'], queryFn: () => apiGet<List<CuttingRecipe>>('/cutting-recipes') })
-  const lots = useQuery({ queryKey: ['lots', 'active'], queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active' }) })
+  const lots = useQuery({
+    queryKey: ['lots', 'active', SUMMARY_LIMIT],
+    queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active', limit: String(SUMMARY_LIMIT) }),
+  })
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => apiGet<AppSettings>('/settings') })
   const allocationMethod = pickedMethod ?? settings.data?.cutting_default_allocation_method ?? 'value'
   const updateInput = (key: number, patch: Partial<InputRow>) =>
@@ -201,8 +205,8 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
       </Group>
       <Textarea label="Not (uyuşmazlık varsa zorunlu)" value={resolutionNote} onChange={(e) => setResolutionNote(e.currentTarget.value)} mb="md" minRows={2} />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled"
           loading={create.isPending}
           disabled={!recipeId || !inputsValid}
           onClick={() => create.mutate()}

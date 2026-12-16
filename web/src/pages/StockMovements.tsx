@@ -53,7 +53,7 @@ export default function StockMovements() {
     <>
       <PageHeader eyebrow="Değiştirilemez stok defteri: her giriş, çıkış ve transfer lot bazında" title="Stok Hareketleri"
         badges={lotId && (
-          <Badge size="lg" variant="light" rightSection={
+          <Badge size="lg" variant="outline" rightSection={
             <CloseButton size="xs" variant="transparent" c="inherit" aria-label="Lot filtresini kaldır" onClick={() => setParam('lot_id', null)} />
           }>
             Lot: {data?.items[0]?.lot_no ?? lotId.slice(0, 8)}

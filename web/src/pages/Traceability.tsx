@@ -330,7 +330,7 @@ export default function Traceability() {
           <Group justify="space-between">
             <Title order={4}>{genealogyQuery.data?.root_lot_no ?? '…'}</Title>
             <Group>
-              <Button variant="default" onClick={() => setParams({})}>Aramaya dön</Button>
+              <Button onClick={() => setParams({})}>Aramaya dön</Button>
               <Button color="red" onClick={openRecall}>Bu lottan geri çağırma başlat</Button>
             </Group>
           </Group>
@@ -363,8 +363,8 @@ export default function Traceability() {
         <Text size="sm" c="dimmed" mb="sm">Kök lot: {genealogyQuery.data?.root_lot_no}</Text>
         <Textarea label="Sebep" required value={reason} onChange={(e) => setReason(e.currentTarget.value)} mb="md" />
         <Group justify="flex-end">
-          <Button variant="default" onClick={closeRecall}>Vazgeç</Button>
-          <Button color="red" loading={createRecall.isPending} disabled={!reason} onClick={() => createRecall.mutate()}>
+          <Button onClick={closeRecall}>Vazgeç</Button>
+          <Button variant="filled" color="red" loading={createRecall.isPending} disabled={!reason} onClick={() => createRecall.mutate()}>
             Başlat
           </Button>
         </Group>

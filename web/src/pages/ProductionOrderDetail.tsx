@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Loader, NumberInput, Select, SimpleGrid, Stack,
+  ActionIcon, Alert, Anchor, Button, Card, Group, Loader, NumberInput, Select, SimpleGrid, Stack,
   Stepper, Table, Text, TextInput, Timeline, Tooltip,
 } from '@mantine/core'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -15,6 +15,7 @@ import {
 import { toCents } from '../lib/cutting'
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { EXPENSE_CATEGORIES, EXPENSE_GROUP_LABEL, expenseCategoryLabel, modelLabel, warningLabel } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 
 const STEPS: ProductionOrder['status'][] = ['draft', 'materials_sent', 'received', 'closed']
 const STEP_LABEL: Record<ProductionOrder['status'], string> = {
@@ -65,7 +66,7 @@ export default function ProductionOrderDetail() {
     <Stack>
       <PageHeader mb="xs" title={order.order_no}
         eyebrow={<><Anchor component={Link} to="/dis-uretim" size="sm">Dış Üretim</Anchor> · {order.product_item_name}</>}
-        badges={order.warnings.map((w) => <Badge key={w} color="gold" variant="light">{warningLabel(w)}</Badge>)} />
+        badges={order.warnings.map((w) => <StatusText key={w} color="gold">{warningLabel(w)}</StatusText>)} />
 
       <Stepper active={STEPS.indexOf(order.status)} size="sm">
         {STEPS.map((s) => <Stepper.Step key={s} label={STEP_LABEL[s]} />)}
@@ -139,8 +140,8 @@ function PredictionCard({ prediction: p }: { prediction: NonNullable<ProductionO
         <Group justify="space-between">
           <Text fw={500}>Tahmin vs Gerçek</Text>
           <Group gap="xs">
-            <Badge variant="light" color="gray">{STAGE_LABEL[p.stage]}</Badge>
-            <Badge variant="light" tt="none">{modelLabel(p.model_name)}</Badge>
+            <StatusText>{STAGE_LABEL[p.stage]}</StatusText>
+            <StatusText color="brand">{modelLabel(p.model_name)}</StatusText>
           </Group>
         </Group>
         <Group justify="space-between"><Text size="sm" c="dimmed">Beklenen Adet</Text><Text size="sm">{qty(p.predicted_delivered_qty)}</Text></Group>
@@ -389,11 +390,11 @@ function ExpensesCard({ order, group, expenses, onChanged }: {
           <NumberInput label="Tutar" w={140} min={0} decimalScale={2} hideControls value={amount}
             onChange={(v) => setAmount(v === '' ? '' : Number(v))}
             rightSection={<Text size="xs" c="dimmed">€</Text>} rightSectionPointerEvents="none" />
-          <Button loading={save.isPending} disabled={!category || amount === ''} onClick={() => save.mutate()}
+          <Button variant="filled" loading={save.isPending} disabled={!category || amount === ''} onClick={() => save.mutate()}
             aria-label={editing ? `${EXPENSE_GROUP_LABEL[group]} güncelle` : `${EXPENSE_GROUP_LABEL[group]} ekle`}>
             {editing ? 'Güncelle' : 'Ekle'}
           </Button>
-          {editing && <Button variant="default" onClick={reset}>Vazgeç</Button>}
+          {editing && <Button onClick={reset}>Vazgeç</Button>}
         </Group>
       )}
     </Card>
@@ -472,7 +473,7 @@ function SendMaterialsForm({ orderId, externalWarehouseId, onDone }: { orderId: 
           <Button variant="subtle" leftSection={<IconPlus size={16} />} onClick={() => setLines((ls) => [...ls, { lotId: '', qty: '' }])}>
             Satır Ekle
           </Button>
-          <Button loading={send.isPending} onClick={() => send.mutate()}>Sevk Et</Button>
+          <Button variant="filled" loading={send.isPending} onClick={() => send.mutate()}>Sevk Et</Button>
         </Group>
       </Stack>
     </Card>
@@ -521,7 +522,7 @@ function ReceiveForm({ orderId, onDone }: { orderId: string; onDone: () => void 
         <NumberInput label="Faturalanan Adet (opsiyonel)" min={0} decimalScale={3} value={serviceInvoicedQty} onChange={(v) => setServiceInvoicedQty(v as number)} />
       </Group>
       <Group justify="flex-end">
-        <Button loading={receive.isPending} disabled={receivedQty === ''} onClick={() => receive.mutate()}>Teslim Al</Button>
+        <Button variant="filled" loading={receive.isPending} disabled={receivedQty === ''} onClick={() => receive.mutate()}>Teslim Al</Button>
       </Group>
     </Card>
   )
@@ -551,7 +552,7 @@ function CloseForm({ orderId, invoiceSet, onDone }: { orderId: string; invoiceSe
       )}
       <Group justify="flex-end">
         <Tooltip label="Fatura numarası olmadan kapatılamaz" disabled={invoiceSet || !!serviceInvoiceNo}>
-          <Button loading={close.isPending} disabled={!invoiceSet && !serviceInvoiceNo} onClick={() => close.mutate()}>
+          <Button variant="filled" loading={close.isPending} disabled={!invoiceSet && !serviceInvoiceNo} onClick={() => close.mutate()}>
             Kapat
           </Button>
         </Tooltip>

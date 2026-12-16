@@ -1,8 +1,12 @@
 import { useComputedColorScheme } from '@mantine/core'
 import type { CSSProperties } from 'react'
+import beef from '../assets/carcass/beef.json'
 import lamb from '../assets/carcass/lamb.json'
-import type { CarcassRegionKey, ForecastPart } from '../lib/api'
+import { SPECIES_LABEL } from '../lib/animalIntake'
+import type { AnimalSpecies, CarcassRegionKey, ForecastPart } from '../lib/api'
 import { num } from '../lib/format'
+
+const SCHEMA = { lamb, beef }
 
 // Ağır parça koyu, hafif parça bir ton açık; hepsinin üstünde yazı kontrastı en az 4.5:1.
 // Koyu temada kart zaten siyah olduğundan ton kemik beyazından başlar.
@@ -17,28 +21,32 @@ function rangeLabel(p: ForecastPart): string {
 
 /** Kasap şeması: bölge üstünde parça adı ve beklenen kg aralığı. Aynı değerler tabloda da vardır. */
 export function CarcassDiagram({
+  species,
   parts,
   active = null,
   onActive,
 }: {
+  species: AnimalSpecies
   parts: ForecastPart[]
   active?: string | null
   onActive?: (part: CarcassRegionKey | null) => void
 }) {
+  const schema = SCHEMA[species]
   const dark = useComputedColorScheme('light') === 'dark'
   const shades = dark ? DARK_SHADES : LIGHT_SHADES
   const byKey = new Map<string, ForecastPart>(parts.map((p) => [p.part, p]))
-  const mids = lamb.regions.map((r) => Number(byKey.get(r.id)?.kg_mid ?? 0))
+  const mids = schema.regions.map((r) => Number(byKey.get(r.id)?.kg_mid ?? 0))
   const min = Math.min(...mids)
   const span = Math.max(...mids) - min
-  const highlighted = lamb.regions.some((r) => r.id === active)
+  const highlighted = schema.regions.some((r) => r.id === active)
 
   return (
     <svg
       className="carcass"
-      viewBox={lamb.viewBox.join(' ')}
+      data-species={species}
+      viewBox={schema.viewBox.join(' ')}
       role="img"
-      aria-label={`Kuzu parça şeması. ${lamb.regions
+      aria-label={`${SPECIES_LABEL[species]} parça şeması. ${schema.regions
         .map((r) => {
           const p = byKey.get(r.id)
           return `${r.label}: ${p ? `${rangeLabel(p)} kg` : '—'}`
@@ -46,9 +54,9 @@ export function CarcassDiagram({
         .join(', ')}`}
     >
       <g className="carcass-decor">
-        {lamb.decor.map((decor) => <path key={decor.d} d={decor.d} />)}
+        {schema.decor.map((decor) => <path key={decor.d} d={decor.d} />)}
       </g>
-      {lamb.regions.map((r, i) => {
+      {schema.regions.map((r, i) => {
         const part = byKey.get(r.id)
         const shade = shades[span > 0 ? Math.min(2, Math.floor(((mids[i] - min) / span) * 3)) : 2]
         const [x, y] = r.labelAt

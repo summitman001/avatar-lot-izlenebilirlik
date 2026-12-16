@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Card, Group, Loader, SimpleGrid, Select, Stack, Table, Text } from '@mantine/core'
+import { Alert, Anchor, Card, Group, Loader, SimpleGrid, Select, Stack, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { FilterChips, PageHeader } from '../components/Page'
@@ -8,6 +8,7 @@ import {
 } from '../lib/api'
 import { num, pct } from '../lib/format'
 import { modelLabel } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -78,7 +79,7 @@ function PartsBreakdown({ parts }: { parts: PredictionListItem['parts'] }) {
             <Table.Td ta="right">{num(p.diff_kg)}</Table.Td>
             <Table.Td ta="right">
               {p.diff_pct != null ? (
-                <Badge color={errorBadgeColor(p.diff_pct)} variant="light">{pct(p.diff_pct)}</Badge>
+                <StatusText color={errorBadgeColor(p.diff_pct)}>{pct(p.diff_pct)}</StatusText>
               ) : '—'}
             </Table.Td>
           </Table.Tr>
@@ -173,9 +174,9 @@ export default function Predictions() {
                     <Table.Td ta="right">{num(it.actual_value)} {it.has_actual ? it.metric_unit : ''}</Table.Td>
                     <Table.Td ta="right">
                       {it.error_pct != null ? (
-                        <Badge color={errorBadgeColor(it.error_pct)} variant="light">
+                        <StatusText color={errorBadgeColor(it.error_pct)}>
                           {num(it.error_abs)} {it.metric_unit} ({pct(it.error_pct)})
-                        </Badge>
+                        </StatusText>
                       ) : (
                         <Text size="xs" c="dimmed">bekliyor</Text>
                       )}
@@ -184,7 +185,7 @@ export default function Predictions() {
                   </Table.Tr>
                   {isOpen && canExpand && (
                     <Table.Tr>
-                      <Table.Td colSpan={8} style={{ background: 'var(--mantine-color-gray-0)' }}>
+                      <Table.Td colSpan={8}>
                         <PartsBreakdown parts={it.parts} />
                       </Table.Td>
                     </Table.Tr>

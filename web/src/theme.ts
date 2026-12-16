@@ -1,5 +1,5 @@
 import {
-  Badge, Button, Card, Checkbox, createTheme, defaultVariantColorsResolver, Modal, NumberInput, Radio, Stepper, Table, ThemeIcon, Tooltip,
+  ActionIcon, Badge, Button, Card, Checkbox, createTheme, defaultVariantColorsResolver, Modal, NumberInput, Radio, Stepper, Table, ThemeIcon, Tooltip,
   type CSSVariablesResolver, type MantineColorsTuple, type VariantColorsResolver,
 } from '@mantine/core'
 import type { ClipboardEvent } from 'react'
@@ -97,11 +97,10 @@ export const theme = createTheme({
     Stepper: Stepper.extend({ vars: () => ({ root: { '--stepper-icon-color': 'var(--mantine-primary-color-contrast)' } }) }),
     // miw: tablo hücresinde rozet en dar sütun olarak "Krit…" diye kırpılmasın, yazısı kadar yer kaplasın.
     Badge: Badge.extend({ defaultProps: { tt: 'none', fw: 600, radius: 'sm', miw: 'max-content' } }),
-    // Düğmeler 8px köşeli (hap değil). Zeminsiz (subtle) düğmenin zemini yalnızca üzerine gelince çıkar; o an yuvarlak.
-    Button: Button.extend({
-      defaultProps: { radius: 'md' },
-      vars: (theme, props) => ({ root: props.variant === 'subtle' ? { '--button-radius': theme.radius.xl } : {} }),
-    }),
+    // Lotlar ekranı dili: düğmeler varsayılanda zeminsiz; zemin yalnızca üzerine gelince yuvarlak çıkar.
+    // Dolgulu (variant="filled") yalnızca form/pencerenin asıl kaydet-oluştur-onayla düğmesidir.
+    ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', radius: 'xl' } }),
+    Button: Button.extend({ defaultProps: { variant: 'subtle', radius: 'xl' } }),
     // Sayı girişi Türkçe: "11,5" de "11.5" de yazılabilir, ekranda virgül görünür. Bileşenin verdiği değer
     // (number veya "11." gibi ara metin) nokta ondalıklıdır; API'ye giden format değişmez. valueIsNumericString:
     // metin değerler (ör. OCR'dan gelen "11.5") virgüllü değil nokta ondalıklı sayı olarak okunur.

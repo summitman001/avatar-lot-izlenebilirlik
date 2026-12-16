@@ -60,7 +60,7 @@ export default function PurchaseReceiptDetailPage() {
           </Table.Thead>
           <Table.Tbody>
             {r.lines.map((l) => (
-              <Table.Tr key={l.id} bg={l.has_mismatch ? 'red.0' : undefined}>
+              <Table.Tr key={l.id} bg={l.has_mismatch ? 'var(--mantine-color-red-light)' : undefined}>
                 <Table.Td>{l.item_name} <Text span size="xs" c="dimmed">({l.item_code})</Text></Table.Td>
                 <Table.Td><Link to={`/lotlar?q=${l.lot_no}`}>{l.lot_no}</Link></Table.Td>
                 <Table.Td ta="right">{qty(l.qty, r.lots.find((x) => x.id === l.lot_id)?.uom)}</Table.Td>

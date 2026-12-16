@@ -3,7 +3,7 @@
 
 import type {
   AgeClass, AnimalIntakeMode, AnimalIntakeStatus, AnimalSex, AnimalSpecies,
-  CarcassState, CutType, FatClass, IntakePartKey, PriceBasis,
+  CarcassKind, CarcassState, CutType, FatClass, IntakePartKey, PriceBasis,
 } from './api'
 import { num } from './format'
 
@@ -20,7 +20,18 @@ export const INTAKE_STATUS: Record<AnimalIntakeStatus, { label: string; color: s
 }
 
 export const SPECIES_LABEL: Record<AnimalSpecies, string> = {
-  lamb: 'Kuzu',
+  lamb: 'Koyun',
+  beef: 'Dana',
+}
+
+export const CARCASS_KIND_LABEL: Record<CarcassKind, string> = {
+  bone_in: 'Kemikli',
+  boneless: 'Kemiksiz',
+}
+
+/** "Dana · Kemikli" gibi; koyunda yalnız tür. */
+export function speciesText(species: AnimalSpecies, kind: CarcassKind | null): string {
+  return kind ? `${SPECIES_LABEL[species]} · ${CARCASS_KIND_LABEL[kind]}` : SPECIES_LABEL[species]
 }
 
 export const PRICE_BASIS_LABEL: Record<PriceBasis, string> = {
@@ -38,10 +49,17 @@ export const SEX_LABEL: Record<AnimalSex, string> = {
   female: 'Dişi',
 }
 
-export const AGE_CLASS_LABEL: Record<AgeClass, string> = {
-  young: 'Kuzu (12 aydan küçük)',
-  yearling: 'Toklu (12–24 ay)',
-  adult: 'Koyun (24 aydan büyük)',
+export const AGE_CLASS_LABEL: Record<AnimalSpecies, Record<AgeClass, string>> = {
+  lamb: {
+    young: 'Kuzu (12 aydan küçük)',
+    yearling: 'Toklu (12–24 ay)',
+    adult: 'Koyun (24 aydan büyük)',
+  },
+  beef: {
+    young: 'Buzağı (12 aydan küçük)',
+    yearling: 'Dana (12–24 ay)',
+    adult: 'Tosun / Sığır (24 aydan büyük)',
+  },
 }
 
 export const FAT_CLASS_LABEL: Record<FatClass, string> = {
@@ -74,7 +92,23 @@ export const PART_LABEL: Record<IntakePartKey, string> = {
   gerdan: 'Gerdan',
   kiyma: 'Kıyma',
   fire: 'Fire',
+  bonfile: 'Bonfile',
+  antrikot: 'Antrikot',
+  roastbeef: 'Roastbeef',
+  dos: 'Döş',
+  onkol: 'Ön Kol',
+  boyun: 'Boyun',
+  kiymalik: 'Kıymalık',
+  kemik_fire: 'Kemik / Fire',
 }
+
+/** Şemada bölgesi olmayan, altta ayrıca gösterilen parçalar. */
+export const OFF_DIAGRAM_PARTS: Record<AnimalSpecies, IntakePartKey[]> = {
+  lamb: ['kiyma', 'fire'],
+  beef: ['kiymalik', 'kemik_fire'],
+}
+
+export const isWastePart = (part: IntakePartKey) => part === 'fire' || part === 'kemik_fire'
 
 const UNKNOWN_FIELD_LABEL: Record<string, string> = {
   sex: 'cinsiyet',

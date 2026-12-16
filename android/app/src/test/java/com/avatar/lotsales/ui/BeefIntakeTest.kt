@@ -2,6 +2,7 @@ package com.avatar.lotsales.ui
 
 import com.avatar.lotsales.R
 import com.avatar.lotsales.data.net.AppJson
+import com.avatar.lotsales.data.net.ForecastInputsDto
 import com.avatar.lotsales.data.net.IntakeDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,5 +64,14 @@ class BeefIntakeTest {
     fun diagramRegionsAreContractParts() {
         val schema = AppJson.decodeFromString(CarcassSchema.serializer(), File("src/main/assets/carcass/beef.json").readText())
         assertEquals(parts.toSet() - setOf("kiymalik", "kemik_fire"), schema.regions.map { it.id }.toSet())
+    }
+
+    @Test
+    fun parsesForecastInputsCarcassKind() {
+        val base = """"mode":"carcass","species":"beef","weight_basis":"carcass_given","supplier_id":"s","supplier_name":"Yayla""""
+        val boneIn = AppJson.decodeFromString(ForecastInputsDto.serializer(), """{$base,"carcass_kind":"bone_in"}""")
+        val omitted = AppJson.decodeFromString(ForecastInputsDto.serializer(), """{$base}""")
+        assertEquals("bone_in", boneIn.carcassKind)
+        assertNull(omitted.carcassKind)
     }
 }

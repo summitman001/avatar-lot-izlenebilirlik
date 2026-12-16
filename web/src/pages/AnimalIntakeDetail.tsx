@@ -5,21 +5,23 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconPrinter } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { IntakeForecast } from '../components/IntakeForecast'
 import { IntakePrintForecast } from '../components/IntakePrintForecast'
+import { LotLink } from '../components/LotLink'
 import { NewAnimalIntakeModal } from '../components/NewAnimalIntakeModal'
 import { PageHeader } from '../components/Page'
 import {
   AGE_CLASS_LABEL, CARCASS_STATE_LABEL, FAT_CLASS_LABEL, INTAKE_MODE_LABEL, INTAKE_STATUS,
-  PRICE_BASIS_LABEL, SEX_LABEL, SPECIES_LABEL, localDateTimeToUtcIso, toLocalDateTimeInput,
+  PRICE_BASIS_LABEL, SEX_LABEL, localDateTimeToUtcIso, speciesText, toLocalDateTimeInput,
 } from '../lib/animalIntake'
 import {
-  ApiError, apiGet, apiPost,
+  ApiError, apiGet, apiPatch, apiPost,
   type AnimalIntake, type CarcassState, type CuttingOrder, type List, type Warehouse,
 } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
+import { StatusText } from '../components/StatusText'
 
 function errMsg(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -91,24 +93,20 @@ export default function AnimalIntakeDetail() {
         <PageHeader
           mb="xs"
           title={a.intake_no}
-          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Girişi</Anchor> · {SPECIES_LABEL[a.species]} — {a.supplier_name}</>}
+          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Girişi</Anchor> · {speciesText(a.species, a.carcass_kind)} — {a.supplier_name}</>}
           badges={(
             <>
-              <Badge color="gray" variant="light">
-                {INTAKE_MODE_LABEL[a.mode]}
-              </Badge>
-              <Badge color={INTAKE_STATUS[a.status].color} variant="light">
-                {INTAKE_STATUS[a.status].label}
-              </Badge>
+              <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
+              <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
             </>
           )}
           actions={(
             <>
-              <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
+              <Button leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
                 Yazdır
               </Button>
               {canEdit && (
-                <Button variant="light" onClick={editHandlers.open}>Düzenle</Button>
+                <Button onClick={editHandlers.open}>Düzenle</Button>
               )}
               {canReceive && (
                 <Button
@@ -122,7 +120,7 @@ export default function AnimalIntakeDetail() {
                 <Button onClick={slaughterHandlers.open}>Kesimi kaydet</Button>
               )}
               {canCancel && (
-                <Button variant="light" color="red" onClick={cancelHandlers.open}>İptal</Button>
+                <Button color="red" onClick={cancelHandlers.open}>İptal</Button>
               )}
               {canCreateCutting && (
                 <Button loading={createCuttingOrder.isPending} onClick={() => createCuttingOrder.mutate()}>
@@ -130,7 +128,7 @@ export default function AnimalIntakeDetail() {
                 </Button>
               )}
               {a.cutting_order_id && (
-                <Button component={Link} to={`/parcalama/${a.cutting_order_id}`} variant="light">
+                <Button component={Link} to={`/parcalama/${a.cutting_order_id}`}>
                   Parçalama emrini aç ({a.cutting_order_no})
                 </Button>
               )}
@@ -152,19 +150,19 @@ export default function AnimalIntakeDetail() {
             <Text fz={22} fw={700}>{a.intake_no}</Text>
           </div>
           <Group gap="xs">
-            <Badge variant="outline">{SPECIES_LABEL[a.species]}</Badge>
-            <Badge color="gray" variant="light">
-              {INTAKE_MODE_LABEL[a.mode]}
-            </Badge>
-            <Badge color={INTAKE_STATUS[a.status].color} variant="light">
-              {INTAKE_STATUS[a.status].label}
-            </Badge>
+            <Badge variant="outline">{speciesText(a.species, a.carcass_kind)}</Badge>
+            <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
+            <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
           </Group>
         </Group>
 
         <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
           <Stat label="Tedarikçi" value={a.supplier_name} />
           <Stat label="Fatura No" value={a.invoice_no ?? '—'} />
+          <Stat
+            label="Lot No"
+            value={a.lot_no ? <LotLink lotId={a.lot_id} lotNo={a.lot_no} /> : a.manual_lot_no ?? 'Otomatik verilecek'}
+          />
           <Stat label="Tartım tarihi" value={new Date(a.weighed_at).toLocaleString('tr-TR')} />
           <Stat
             label="Kesim tarihi"
@@ -223,7 +221,7 @@ export default function AnimalIntakeDetail() {
 
         <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
           <Stat label="Cinsiyet" value={a.sex ? SEX_LABEL[a.sex] : '—'} />
-          <Stat label="Yaş sınıfı" value={a.age_class ? AGE_CLASS_LABEL[a.age_class] : '—'} />
+          <Stat label="Yaş sınıfı" value={a.age_class ? AGE_CLASS_LABEL[a.species][a.age_class] : '—'} />
           <Stat label="Yağlılık" value={a.fat_class ? FAT_CLASS_LABEL[a.fat_class] : '—'} />
           <Stat label="Not" value={a.note ?? '—'} />
         </SimpleGrid>
@@ -236,7 +234,7 @@ export default function AnimalIntakeDetail() {
             <SimpleGrid cols={{ base: 1, md: 3 }}>
               <Stat
                 label="Karkas Lotu"
-                value={a.lot_no ? <Link to={`/lotlar?q=${a.lot_no}`}>{a.lot_no}</Link> : '—'}
+                value={a.lot_no ? <LotLink lotId={a.lot_id} lotNo={a.lot_no} /> : '—'}
               />
               <Stat
                 label="Alış Fişi"
@@ -277,7 +275,10 @@ function ReceiveModal({
   onDone: () => void
 }) {
   const [warehouseId, setWarehouseId] = useState<string | null>(null)
+  const [lotNo, setLotNo] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const intakeRef = useRef(intake)
+  intakeRef.current = intake
   const warehouses = useQuery({
     queryKey: ['warehouses', 'internal'],
     queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }),
@@ -287,11 +288,21 @@ function ReceiveModal({
   useEffect(() => {
     if (!opened) return
     setWarehouseId(null)
+    setLotNo(intakeRef.current.manual_lot_no ?? '')
     setFormError(null)
-  }, [opened])
+  }, [opened, intake.id])
 
   const submit = useMutation({
-    mutationFn: () => apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/receive`, { warehouse_id: warehouseId }),
+    mutationFn: async () => {
+      const nextLotNo = lotNo.trim() || null
+      if (nextLotNo === null && intake.manual_lot_no) {
+        await apiPatch<AnimalIntake>(`/animal-intakes/${intake.id}`, { manual_lot_no: null })
+      }
+      return apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/receive`, {
+        warehouse_id: warehouseId,
+        lot_no: nextLotNo,
+      })
+    },
     onSuccess: () => { onDone(); onClose() },
     onError: (e) => setFormError(errMsg(e)),
   })
@@ -311,9 +322,10 @@ function ReceiveModal({
           value={warehouseId}
           onChange={setWarehouseId}
         />
+        <LotNoInput value={lotNo} onChange={setLotNo} />
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Vazgeç</Button>
-          <Button disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
             Teslim al
           </Button>
         </Group>
@@ -338,8 +350,11 @@ function SlaughterModal({
   const [slaughteredAt, setSlaughteredAt] = useState(() => toLocalDateTimeInput())
   const [slaughterCost, setSlaughterCost] = useState('')
   const [warehouseId, setWarehouseId] = useState<string | null>(null)
+  const [lotNo, setLotNo] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
+  const intakeRef = useRef(intake)
+  intakeRef.current = intake
   const warehouses = useQuery({
     queryKey: ['warehouses', 'internal'],
     queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }),
@@ -348,23 +363,31 @@ function SlaughterModal({
 
   useEffect(() => {
     if (!opened) return
+    const current = intakeRef.current
     setCarcassWeightKg('')
     setCarcassState('cold')
     setSlaughteredAt(toLocalDateTimeInput())
-    setSlaughterCost(intake.slaughter_cost ?? '')
+    setSlaughterCost(current.slaughter_cost ?? '')
     setWarehouseId(null)
+    setLotNo(current.manual_lot_no ?? '')
     setFormError(null)
-  }, [opened, intake])
+  }, [opened, intake.id])
 
   const submit = useMutation({
-    mutationFn: () =>
-      apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/slaughter`, {
+    mutationFn: async () => {
+      const nextLotNo = lotNo.trim() || null
+      if (nextLotNo === null && intake.manual_lot_no) {
+        await apiPatch<AnimalIntake>(`/animal-intakes/${intake.id}`, { manual_lot_no: null })
+      }
+      return apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/slaughter`, {
         carcass_weight_kg: carcassWeightKg,
         carcass_state: carcassState,
         slaughtered_at: localDateTimeToUtcIso(slaughteredAt),
         slaughter_cost: slaughterCost === '' ? null : slaughterCost,
         warehouse_id: warehouseId!,
-      }),
+        lot_no: nextLotNo,
+      })
+    },
     onSuccess: () => { onDone(); onClose() },
     onError: (e) => setFormError(errMsg(e)),
   })
@@ -380,7 +403,7 @@ function SlaughterModal({
           label="Karkas ağırlığı (kg)"
           required
           min={0}
-          max={1000}
+          max={2000}
           decimalScale={3}
           hideControls
           value={carcassWeightKg}
@@ -424,14 +447,29 @@ function SlaughterModal({
           value={warehouseId}
           onChange={setWarehouseId}
         />
+        <LotNoInput value={lotNo} onChange={setLotNo} />
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Vazgeç</Button>
-          <Button disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
             Kesimi kaydet
           </Button>
         </Group>
       </Stack>
     </Modal>
+  )
+}
+
+// Faturadaki lot no; boşsa sunucu KZ-/DN-YYYY-NNN üretir, var olan bir numara 409 döner.
+function LotNoInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <TextInput
+      label="Lot No"
+      description="Faturadaki lot numarası; boş bırakılırsa otomatik oluşturulur"
+      inputWrapperOrder={['label', 'input', 'description', 'error']}
+      maxLength={40}
+      value={value}
+      onChange={(e) => onChange(e.currentTarget.value)}
+    />
   )
 }
 
@@ -465,8 +503,8 @@ function CancelModal({
           Bu hayvan giriş fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
         </Text>
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Vazgeç</Button>
-          <Button color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
             İptal et
           </Button>
         </Group>

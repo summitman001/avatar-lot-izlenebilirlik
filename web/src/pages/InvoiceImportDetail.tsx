@@ -10,6 +10,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NewItemModal } from '../components/NewItemModal'
 import { PageHeader } from '../components/Page'
 import { ocrWarning } from '../lib/messages'
+import { StatusText } from '../components/StatusText'
 import {
   ApiError, OCR_CONFIDENCE_HIGH, OCR_CONFIDENCE_MEDIUM, apiDelete, apiFileURL, apiGet, apiPost,
   type CreatePurchaseReceiptRequest, type Item, type InvoiceImportDetail as InvoiceImportDetailT,
@@ -31,9 +32,9 @@ function confidenceColor(c: number): string {
 function ConfidenceBadge({ field }: { field: OcrField }) {
   return (
     <Tooltip label={field.source_text ? `Okunan: "${field.source_text}"` : 'Okunamadı'} multiline w={260}>
-      <Badge size="xs" color={confidenceColor(field.confidence)} variant="light">
+      <StatusText size="xs" color={confidenceColor(field.confidence)}>
         öneri %{Math.round(field.confidence * 100)}
-      </Badge>
+      </StatusText>
     </Tooltip>
   )
 }
@@ -186,10 +187,10 @@ export default function InvoiceImportDetailPage() {
       <PageHeader mb="xs" title={r.file_name}
         eyebrow={<><Anchor component={Link} to="/fatura-okuma" size="sm">Fatura Okuma</Anchor> · OCR önerisi</>}
         badges={<>
-          <Badge color={confidenceColor(r.overall_confidence)} variant="light">Güven %{Math.round(r.overall_confidence * 100)}</Badge>
-          <Badge color={r.status === 'confirmed' ? 'brand' : r.status === 'discarded' ? 'gray' : 'gold'} variant="light">
+          <StatusText color={confidenceColor(r.overall_confidence)}>Güven %{Math.round(r.overall_confidence * 100)}</StatusText>
+          <StatusText color={r.status === 'confirmed' ? 'brand' : r.status === 'discarded' ? 'gray' : 'gold'}>
             {r.status === 'confirmed' ? 'Onaylandı' : r.status === 'discarded' ? 'İptal edildi' : 'Öneri bekliyor'}
-          </Badge>
+          </StatusText>
         </>} />
 
       {formError && <Alert color="red">{formError}</Alert>}
@@ -281,7 +282,7 @@ export default function InvoiceImportDetailPage() {
                   const declared = l.declaredLineTotal === '' ? null : Number(l.declaredLineTotal)
                   const mismatch = declared !== null && Number.isFinite(computed) && Math.abs(computed - declared) > 0.02
                   return (
-                    <Table.Tr key={l.key} bg={mismatch ? 'red.0' : undefined}>
+                    <Table.Tr key={l.key} bg={mismatch ? 'var(--mantine-color-red-light)' : undefined}>
                       <Table.Td>
                         <Group gap={4}>
                           <TextInput disabled={readOnly} value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value })}
@@ -377,8 +378,8 @@ export default function InvoiceImportDetailPage() {
           {!readOnly && (
             <Group justify="flex-end">
               <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
-              <Button variant="default" loading={discard.isPending} onClick={() => discard.mutate()}>Vazgeç</Button>
-              <Button loading={confirm.isPending} disabled={!canConfirm} onClick={() => confirm.mutate()}>
+              <Button loading={discard.isPending} onClick={() => discard.mutate()}>Vazgeç</Button>
+              <Button variant="filled" loading={confirm.isPending} disabled={!canConfirm} onClick={() => confirm.mutate()}>
                 Onayla ve alış fişi oluştur
               </Button>
             </Group>
@@ -408,7 +409,7 @@ function NewSupplierForm({ onSubmit, loading }: { onSubmit: (b: { code: string; 
     <Stack>
       <TextInput label="Kod" value={code} onChange={(e) => setCode(e.currentTarget.value)} required />
       <TextInput label="Ad" value={name} onChange={(e) => setName(e.currentTarget.value)} required />
-      <Button disabled={!code || !name} loading={loading} onClick={() => onSubmit({ code, name })}>Oluştur</Button>
+      <Button variant="filled" disabled={!code || !name} loading={loading} onClick={() => onSubmit({ code, name })}>Oluştur</Button>
     </Stack>
   )
 }

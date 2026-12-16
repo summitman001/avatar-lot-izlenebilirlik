@@ -64,6 +64,9 @@ export default function SalesOrders() {
   )
 }
 
+// Mamulün yanında parçalamadan çıkan et parçaları ve yan ürünler de satılır.
+const SALEABLE = new Set<Item['item_type']>(['finished', 'cut_part', 'by_product'])
+
 interface DraftLine {
   itemId: string
   lotId: string
@@ -82,10 +85,10 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
 
   const customers = useQuery({ queryKey: ['customers'], queryFn: () => apiGet<List<Customer>>('/customers') })
   const warehouses = useQuery({ queryKey: ['warehouses', 'internal'], queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }) })
-  const items = useQuery({ queryKey: ['items', 'finished'], queryFn: () => apiGet<List<Item>>('/items', { item_type: 'finished', is_active: 'true' }) })
+  const items = useQuery({ queryKey: ['items', 'summary'], queryFn: () => apiGet<List<Item>>('/items', { limit: String(SUMMARY_LIMIT) }) })
   const activeLots = useQuery({
     queryKey: ['lots', 'active-for-sale'],
-    queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active' }),
+    queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active', limit: String(SUMMARY_LIMIT) }),
   })
 
   const create = useMutation({
@@ -107,7 +110,9 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
     onError: (e) => setFormError(err(e)),
   })
 
-  const itemOptions = (items.data?.items ?? []).map((i) => ({ value: i.id, label: `${i.name} (${i.code})` }))
+  const itemOptions = (items.data?.items ?? [])
+    .filter((i) => i.is_active && SALEABLE.has(i.item_type))
+    .map((i) => ({ value: i.id, label: `${i.name} (${i.code})` }))
   const lotsForItem = (itemId: string) =>
     (activeLots.data?.items ?? []).filter((l) => l.item_id === itemId).map((l) => ({
       value: l.id, label: `${l.lot_no} (${qty(l.qty_on_hand ?? '0', l.uom)} mevcut)`,
@@ -136,12 +141,12 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
       {lines.map((line, idx) => (
         <Group key={idx} mb="xs" wrap="nowrap">
           <Select
-            placeholder="Ürün" data={itemOptions} style={{ flex: 1.2 }}
+            placeholder="Ürün" data={itemOptions} style={{ flex: 1.2 }} searchable
             value={line.itemId || null}
             onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, itemId: v ?? '', lotId: '' } : l)))}
           />
           <Select
-            placeholder="Aktif lot" data={lotsForItem(line.itemId)} style={{ flex: 1.2 }} disabled={!line.itemId}
+            placeholder="Aktif lot" data={lotsForItem(line.itemId)} style={{ flex: 1.2 }} disabled={!line.itemId} searchable
             value={line.lotId || null}
             onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, lotId: v ?? '' } : l)))}
           />
@@ -165,8 +170,8 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
       </Button>
       <Checkbox label="Sevkiyat da oluştur" checked={createShipment} onChange={(e) => setCreateShipment(e.currentTarget.checked)} mb="md" />
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Vazgeç</Button>
-        <Button loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>Satışı Oluştur</Button>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>Satışı Oluştur</Button>
       </Group>
     </Modal>
   )

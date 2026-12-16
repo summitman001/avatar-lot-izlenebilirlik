@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text, Textarea } from '@mantine/core'
+import { Alert, Button, Group, Loader, Modal, Stack, Table, Text, Textarea } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconArrowBackUp } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { LotSearch } from '../components/LotSearch'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { ApiError, apiGet, apiPost, type List, type Lot, type Recall, type TraceForwardResponse } from '../lib/api'
+import { StatusText } from '../components/StatusText'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -52,7 +53,7 @@ export default function Recalls() {
                 <Table.Td>{r.recall_no}</Table.Td>
                 <Table.Td>{r.root_lot_no}</Table.Td>
                 <Table.Td>{r.reason}</Table.Td>
-                <Table.Td><Badge color={STATUS_COLOR[r.status]} variant="light">{STATUS_LABEL[r.status]}</Badge></Table.Td>
+                <Table.Td><StatusText color={STATUS_COLOR[r.status]}>{STATUS_LABEL[r.status]}</StatusText></Table.Td>
                 <Table.Td ta="right">{r.affected_lot_count}</Table.Td>
                 <Table.Td ta="right">{r.pending_customer_count}</Table.Td>
               </Table.Tr>
@@ -122,8 +123,8 @@ function NewRecallModal({ opened, onClose, onDone }: { opened: boolean; onClose:
           )}
           <Textarea label="Sebep" required value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => { reset(); onClose() }}>Vazgeç</Button>
-            <Button color="red" loading={create.isPending} disabled={!reason} onClick={() => create.mutate()}>
+            <Button onClick={() => { reset(); onClose() }}>Vazgeç</Button>
+            <Button variant="filled" color="red" loading={create.isPending} disabled={!reason} onClick={() => create.mutate()}>
               Onayla ve Başlat
             </Button>
           </Group>
