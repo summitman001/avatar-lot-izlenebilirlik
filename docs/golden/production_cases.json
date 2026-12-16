@@ -63,7 +63,24 @@
       "gross_profit_unit": "6.7412",
       "gross_profit_total": "573.00",
       "margin_pct": "27.07",
-      "warnings": []
+      "warnings": [],
+      "producer_expense_lines": [],
+      "producer_expense_total": "0.00",
+      "herstellkosten_total": "1543.50",
+      "herstellkosten_unit": "18.1588",
+      "herstellkosten_display": "18.16",
+      "overhead_lines": [],
+      "overhead_total": "0.00",
+      "overhead_unit": "0.0000",
+      "overhead_display": "0.00",
+      "selbstkosten_total": "1543.50",
+      "selbstkosten_unit": "18.1588",
+      "selbstkosten_display": "18.16",
+      "actual_output_weight_kg": null,
+      "drying_loss_kg": "22.000",
+      "net_profit_unit": "6.7412",
+      "net_profit_total": "573.00",
+      "net_margin_pct": "27.07"
     }
   },
   {
@@ -130,7 +147,24 @@
       "gross_profit_unit": "6.4361",
       "gross_profit_total": "534.20",
       "margin_pct": "25.85",
-      "warnings": []
+      "warnings": [],
+      "producer_expense_lines": [],
+      "producer_expense_total": "0.00",
+      "herstellkosten_total": "1532.50",
+      "herstellkosten_unit": "18.4639",
+      "herstellkosten_display": "18.46",
+      "overhead_lines": [],
+      "overhead_total": "0.00",
+      "overhead_unit": "0.0000",
+      "overhead_display": "0.00",
+      "selbstkosten_total": "1532.50",
+      "selbstkosten_unit": "18.4639",
+      "selbstkosten_display": "18.46",
+      "actual_output_weight_kg": null,
+      "drying_loss_kg": "24.000",
+      "net_profit_unit": "6.4361",
+      "net_profit_total": "534.20",
+      "net_margin_pct": "25.85"
     }
   },
   {
@@ -199,7 +233,24 @@
       "margin_pct": "25.32",
       "warnings": [
         "INVOICED_QTY_MISMATCH"
-      ]
+      ],
+      "producer_expense_lines": [],
+      "producer_expense_total": "0.00",
+      "herstellkosten_total": "1543.50",
+      "herstellkosten_unit": "18.5964",
+      "herstellkosten_display": "18.60",
+      "overhead_lines": [],
+      "overhead_total": "0.00",
+      "overhead_unit": "0.0000",
+      "overhead_display": "0.00",
+      "selbstkosten_total": "1543.50",
+      "selbstkosten_unit": "18.5964",
+      "selbstkosten_display": "18.60",
+      "actual_output_weight_kg": null,
+      "drying_loss_kg": "24.000",
+      "net_profit_unit": "6.3036",
+      "net_profit_total": "523.20",
+      "net_margin_pct": "25.32"
     }
   },
   {
@@ -267,6 +318,23 @@
       "gross_profit_total": "573.00",
       "margin_pct": "27.07",
       "warnings": [],
+      "producer_expense_lines": [],
+      "producer_expense_total": "0.00",
+      "herstellkosten_total": "1543.50",
+      "herstellkosten_unit": "18.1588",
+      "herstellkosten_display": "18.16",
+      "overhead_lines": [],
+      "overhead_total": "0.00",
+      "overhead_unit": "0.0000",
+      "overhead_display": "0.00",
+      "selbstkosten_total": "1543.50",
+      "selbstkosten_unit": "18.1588",
+      "selbstkosten_display": "18.16",
+      "actual_output_weight_kg": null,
+      "drying_loss_kg": "22.000",
+      "net_profit_unit": "6.7412",
+      "net_profit_total": "573.00",
+      "net_margin_pct": "27.07",
       "rounding_proof": {
         "ekp_display_times_qty": "1543.60",
         "total_cost": "1543.50",
@@ -338,7 +406,24 @@
       "gross_profit_unit": null,
       "gross_profit_total": null,
       "margin_pct": null,
-      "warnings": []
+      "warnings": [],
+      "producer_expense_lines": [],
+      "producer_expense_total": "0.00",
+      "herstellkosten_total": "1543.50",
+      "herstellkosten_unit": "18.1588",
+      "herstellkosten_display": "18.16",
+      "overhead_lines": [],
+      "overhead_total": "0.00",
+      "overhead_unit": "0.0000",
+      "overhead_display": "0.00",
+      "selbstkosten_total": "1543.50",
+      "selbstkosten_unit": "18.1588",
+      "selbstkosten_display": "18.16",
+      "actual_output_weight_kg": null,
+      "drying_loss_kg": "22.000",
+      "net_profit_unit": null,
+      "net_profit_total": null,
+      "net_margin_pct": null
     }
   },
   {
@@ -405,7 +490,235 @@
       "gross_profit_unit": "3.3706",
       "gross_profit_total": "573.00",
       "margin_pct": "27.07",
-      "warnings": []
+      "warnings": [],
+      "producer_expense_lines": [],
+      "producer_expense_total": "0.00",
+      "herstellkosten_total": "1543.50",
+      "herstellkosten_unit": "9.0794",
+      "herstellkosten_display": "9.08",
+      "overhead_lines": [],
+      "overhead_total": "0.00",
+      "overhead_unit": "0.0000",
+      "overhead_display": "0.00",
+      "selbstkosten_total": "1543.50",
+      "selbstkosten_unit": "9.0794",
+      "selbstkosten_display": "9.08",
+      "actual_output_weight_kg": null,
+      "drying_loss_kg": "22.000",
+      "net_profit_unit": "3.3706",
+      "net_profit_total": "573.00",
+      "net_margin_pct": "27.07"
+    }
+  },
+  {
+    "case_id": "PDF-PROD-001",
+    "description": "Faz III PDF: P-2001 -> SUC-2026-0001. 80 kg kuzu + 20 kg dana, 95 paket x 1 kg (kuruma 5 kg). Gider kalemleri toplami 656 EUR (gorev dosyasindaki 630 toplami kalemlerle tutmuyor). Herstellkosten 1866.00 / 19.6421, genel gider 480.00, Selbstkosten 2346.00 / 24.6947",
+    "input": {
+      "product": "Narin Sucuk 1 kg",
+      "unit_weight_kg": "1.000",
+      "lots": [
+        {
+          "name": "Kuzu kıymalık + gulaşlık",
+          "category": "meat",
+          "quantity": "80.000",
+          "unit_cost": "12.1250"
+        },
+        {
+          "name": "Dana eti",
+          "category": "meat",
+          "quantity": "20.000",
+          "unit_cost": "12.0000"
+        }
+      ],
+      "delivered_qty": "95",
+      "service_unit_price": "0.0000",
+      "invoiced_qty": null,
+      "sale_price": null,
+      "actual_output_weight_kg": "95.000",
+      "producer_expenses": [
+        {
+          "category": "spice",
+          "description": "Baharat",
+          "amount": "48.00"
+        },
+        {
+          "category": "casing",
+          "description": "Bağırsak",
+          "amount": "58.00"
+        },
+        {
+          "category": "packaging",
+          "description": "Ambalaj",
+          "amount": "80.00"
+        },
+        {
+          "category": "label",
+          "description": "Etiket",
+          "amount": "20.00"
+        },
+        {
+          "category": "labor",
+          "description": "Üretim işçiliği",
+          "amount": "450.00"
+        }
+      ],
+      "overhead_expenses": [
+        {
+          "category": "transport_out",
+          "description": "Üreticiye nakliye",
+          "amount": "100.00"
+        },
+        {
+          "category": "transport_in",
+          "description": "Geri nakliye",
+          "amount": "120.00"
+        },
+        {
+          "category": "receiving_qc",
+          "description": "Mal kabul ve kalite kontrol",
+          "amount": "35.00"
+        },
+        {
+          "category": "storage_cooling",
+          "description": "Depo ve soğutma",
+          "amount": "60.00"
+        },
+        {
+          "category": "order_processing",
+          "description": "Sipariş işleme",
+          "amount": "25.00"
+        },
+        {
+          "category": "invoicing_accounting",
+          "description": "Fatura ve muhasebe",
+          "amount": "20.00"
+        },
+        {
+          "category": "sales",
+          "description": "Satış",
+          "amount": "70.00"
+        },
+        {
+          "category": "general_admin",
+          "description": "Genel yönetim",
+          "amount": "50.00"
+        }
+      ]
+    },
+    "expected": {
+      "lot_lines": [
+        {
+          "name": "Kuzu kıymalık + gulaşlık",
+          "amount": "970.00"
+        },
+        {
+          "name": "Dana eti",
+          "amount": "240.00"
+        }
+      ],
+      "material_cost": "1210.00",
+      "service_cost": "0.00",
+      "total_cost": "1866.00",
+      "delivered_qty": "95",
+      "invoiced_qty": "95",
+      "ekp_unit": "19.6421",
+      "ekp_display": "19.64",
+      "unit_weight_kg": "1.000",
+      "output_kg": "95.000",
+      "ekp_per_kg": "19.6421",
+      "input_kg_total": "100.000",
+      "yield_input_pct": "95.00",
+      "yield_meat_ratio": "0.9500",
+      "sale_price": null,
+      "revenue": null,
+      "gross_profit_unit": null,
+      "gross_profit_total": null,
+      "margin_pct": null,
+      "warnings": [],
+      "producer_expense_lines": [
+        {
+          "category": "spice",
+          "description": "Baharat",
+          "amount": "48.00"
+        },
+        {
+          "category": "casing",
+          "description": "Bağırsak",
+          "amount": "58.00"
+        },
+        {
+          "category": "packaging",
+          "description": "Ambalaj",
+          "amount": "80.00"
+        },
+        {
+          "category": "label",
+          "description": "Etiket",
+          "amount": "20.00"
+        },
+        {
+          "category": "labor",
+          "description": "Üretim işçiliği",
+          "amount": "450.00"
+        }
+      ],
+      "producer_expense_total": "656.00",
+      "herstellkosten_total": "1866.00",
+      "herstellkosten_unit": "19.6421",
+      "herstellkosten_display": "19.64",
+      "overhead_lines": [
+        {
+          "category": "transport_out",
+          "description": "Üreticiye nakliye",
+          "amount": "100.00"
+        },
+        {
+          "category": "transport_in",
+          "description": "Geri nakliye",
+          "amount": "120.00"
+        },
+        {
+          "category": "receiving_qc",
+          "description": "Mal kabul ve kalite kontrol",
+          "amount": "35.00"
+        },
+        {
+          "category": "storage_cooling",
+          "description": "Depo ve soğutma",
+          "amount": "60.00"
+        },
+        {
+          "category": "order_processing",
+          "description": "Sipariş işleme",
+          "amount": "25.00"
+        },
+        {
+          "category": "invoicing_accounting",
+          "description": "Fatura ve muhasebe",
+          "amount": "20.00"
+        },
+        {
+          "category": "sales",
+          "description": "Satış",
+          "amount": "70.00"
+        },
+        {
+          "category": "general_admin",
+          "description": "Genel yönetim",
+          "amount": "50.00"
+        }
+      ],
+      "overhead_total": "480.00",
+      "overhead_unit": "5.0526",
+      "overhead_display": "5.05",
+      "selbstkosten_total": "2346.00",
+      "selbstkosten_unit": "24.6947",
+      "selbstkosten_display": "24.69",
+      "actual_output_weight_kg": "95.000",
+      "drying_loss_kg": "5.000",
+      "net_profit_unit": null,
+      "net_profit_total": null,
+      "net_margin_pct": null
     }
   }
 ]
