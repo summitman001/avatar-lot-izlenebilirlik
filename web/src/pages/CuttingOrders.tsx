@@ -102,7 +102,10 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   const [formError, setFormError] = useState<string | null>(null)
 
   const recipes = useQuery({ queryKey: ['cutting-recipes'], queryFn: () => apiGet<List<CuttingRecipe>>('/cutting-recipes') })
-  const lots = useQuery({ queryKey: ['lots', 'active'], queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active' }) })
+  const lots = useQuery({
+    queryKey: ['lots', 'active', SUMMARY_LIMIT],
+    queryFn: () => apiGet<List<Lot>>('/lots', { status: 'active', limit: String(SUMMARY_LIMIT) }),
+  })
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => apiGet<AppSettings>('/settings') })
   const allocationMethod = pickedMethod ?? settings.data?.cutting_default_allocation_method ?? 'value'
   const updateInput = (key: number, patch: Partial<InputRow>) =>

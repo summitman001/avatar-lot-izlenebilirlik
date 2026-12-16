@@ -5,7 +5,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconPrinter } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { IntakeForecast } from '../components/IntakeForecast'
 import { IntakePrintForecast } from '../components/IntakePrintForecast'
@@ -17,7 +17,7 @@ import {
   PRICE_BASIS_LABEL, SEX_LABEL, localDateTimeToUtcIso, speciesText, toLocalDateTimeInput,
 } from '../lib/animalIntake'
 import {
-  ApiError, apiGet, apiPost,
+  ApiError, apiGet, apiPatch, apiPost,
   type AnimalIntake, type CarcassState, type CuttingOrder, type List, type Warehouse,
 } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
@@ -277,6 +277,8 @@ function ReceiveModal({
   const [warehouseId, setWarehouseId] = useState<string | null>(null)
   const [lotNo, setLotNo] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const intakeRef = useRef(intake)
+  intakeRef.current = intake
   const warehouses = useQuery({
     queryKey: ['warehouses', 'internal'],
     queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }),
@@ -286,13 +288,21 @@ function ReceiveModal({
   useEffect(() => {
     if (!opened) return
     setWarehouseId(null)
-    setLotNo(intake.manual_lot_no ?? '')
+    setLotNo(intakeRef.current.manual_lot_no ?? '')
     setFormError(null)
-  }, [opened, intake])
+  }, [opened, intake.id])
 
   const submit = useMutation({
-    mutationFn: () =>
-      apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/receive`, { warehouse_id: warehouseId, lot_no: lotNo.trim() || null }),
+    mutationFn: async () => {
+      const nextLotNo = lotNo.trim() || null
+      if (nextLotNo === null && intake.manual_lot_no) {
+        await apiPatch<AnimalIntake>(`/animal-intakes/${intake.id}`, { manual_lot_no: null })
+      }
+      return apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/receive`, {
+        warehouse_id: warehouseId,
+        lot_no: nextLotNo,
+      })
+    },
     onSuccess: () => { onDone(); onClose() },
     onError: (e) => setFormError(errMsg(e)),
   })
@@ -343,6 +353,8 @@ function SlaughterModal({
   const [lotNo, setLotNo] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
+  const intakeRef = useRef(intake)
+  intakeRef.current = intake
   const warehouses = useQuery({
     queryKey: ['warehouses', 'internal'],
     queryFn: () => apiGet<List<Warehouse>>('/warehouses', { warehouse_type: 'internal' }),
@@ -351,25 +363,31 @@ function SlaughterModal({
 
   useEffect(() => {
     if (!opened) return
+    const current = intakeRef.current
     setCarcassWeightKg('')
     setCarcassState('cold')
     setSlaughteredAt(toLocalDateTimeInput())
-    setSlaughterCost(intake.slaughter_cost ?? '')
+    setSlaughterCost(current.slaughter_cost ?? '')
     setWarehouseId(null)
-    setLotNo(intake.manual_lot_no ?? '')
+    setLotNo(current.manual_lot_no ?? '')
     setFormError(null)
-  }, [opened, intake])
+  }, [opened, intake.id])
 
   const submit = useMutation({
-    mutationFn: () =>
-      apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/slaughter`, {
+    mutationFn: async () => {
+      const nextLotNo = lotNo.trim() || null
+      if (nextLotNo === null && intake.manual_lot_no) {
+        await apiPatch<AnimalIntake>(`/animal-intakes/${intake.id}`, { manual_lot_no: null })
+      }
+      return apiPost<AnimalIntake>(`/animal-intakes/${intake.id}/slaughter`, {
         carcass_weight_kg: carcassWeightKg,
         carcass_state: carcassState,
         slaughtered_at: localDateTimeToUtcIso(slaughteredAt),
         slaughter_cost: slaughterCost === '' ? null : slaughterCost,
         warehouse_id: warehouseId!,
-        lot_no: lotNo.trim() || null,
-      }),
+        lot_no: nextLotNo,
+      })
+    },
     onSuccess: () => { onDone(); onClose() },
     onError: (e) => setFormError(errMsg(e)),
   })

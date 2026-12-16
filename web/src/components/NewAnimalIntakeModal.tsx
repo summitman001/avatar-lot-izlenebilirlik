@@ -4,7 +4,7 @@ import {
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import fatSvg from '../assets/fat/fat.svg?raw'
 import leanSvg from '../assets/fat/lean.svg?raw'
@@ -95,6 +95,8 @@ function AnimalIntakeForm({
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
+  const intakeRef = useRef(intake)
+  intakeRef.current = intake
   const suppliers = useQuery({
     queryKey: ['suppliers', 'livestock'],
     queryFn: () => apiGet<List<Supplier>>('/suppliers', { supplier_type: 'livestock', limit: '200' }),
@@ -103,26 +105,27 @@ function AnimalIntakeForm({
 
   useEffect(() => {
     if (!opened) return
+    const current = intakeRef.current
     setFormError(null)
-    if (intake) {
-      setMode(intake.mode)
-      setSpecies(intake.species)
-      setCarcassKind(intake.carcass_kind ?? 'bone_in')
-      setSupplierId(intake.supplier_id)
-      setInvoiceNo(intake.invoice_no ?? '')
-      setManualLotNo(intake.manual_lot_no ?? '')
-      setWeighedAt(toLocalDateTimeInput(intake.weighed_at))
-      setLiveWeightKg(intake.live_weight_kg ?? '')
-      setCarcassWeightKg(intake.carcass_weight_kg ?? '')
-      setCarcassState(intake.carcass_state ?? 'cold')
-      setPriceBasis(intake.price_basis)
-      setUnitPrice(intake.unit_price)
-      setTransportCost(intake.transport_cost ?? '')
-      setSlaughterCost(intake.slaughter_cost ?? '')
-      setSex(intake.sex ?? '')
-      setAgeClass(intake.age_class ?? '')
-      setFatClass(intake.fat_class ?? '')
-      setNote(intake.note ?? '')
+    if (current) {
+      setMode(current.mode)
+      setSpecies(current.species)
+      setCarcassKind(current.carcass_kind ?? 'bone_in')
+      setSupplierId(current.supplier_id)
+      setInvoiceNo(current.invoice_no ?? '')
+      setManualLotNo(current.manual_lot_no ?? '')
+      setWeighedAt(toLocalDateTimeInput(current.weighed_at))
+      setLiveWeightKg(current.live_weight_kg ?? '')
+      setCarcassWeightKg(current.carcass_weight_kg ?? '')
+      setCarcassState(current.carcass_state ?? 'cold')
+      setPriceBasis(current.price_basis)
+      setUnitPrice(current.unit_price)
+      setTransportCost(current.transport_cost ?? '')
+      setSlaughterCost(current.slaughter_cost ?? '')
+      setSex(current.sex ?? '')
+      setAgeClass(current.age_class ?? '')
+      setFatClass(current.fat_class ?? '')
+      setNote(current.note ?? '')
     } else {
       setMode('carcass')
       setSpecies('lamb')
@@ -143,7 +146,7 @@ function AnimalIntakeForm({
       setFatClass('')
       setNote('')
     }
-  }, [opened, intake])
+  }, [opened, intake?.id])
 
   // Bölüm 4.3 PATCH izinleri:
   // - draft: mode hariç tüm alanlar

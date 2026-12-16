@@ -43,6 +43,7 @@ export function CarcassDiagram({
   return (
     <svg
       className="carcass"
+      data-species={species}
       viewBox={schema.viewBox.join(' ')}
       role="img"
       aria-label={`${SPECIES_LABEL[species]} parça şeması. ${schema.regions

@@ -858,6 +858,11 @@ a.mantine-Card-root:hover {
     transform: translateY(8px);
   }
 
+  .carcass[data-species='beef'] .carcass-name {
+    font-size: 16px;
+    transform: translateY(6px);
+  }
+
   .carcass-kg {
     display: none;
   }

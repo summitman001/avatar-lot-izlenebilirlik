@@ -433,8 +433,8 @@ export function StatGrid({ children, capped, cols = 4 }: { children: ReactNode; 
 export interface ChipOption { value: string; label: string; count?: number; color?: string }
 
 // Tek seçimli filtre çipleri; null = "Tümü".
-export function FilterChips({ value, onChange, options, allCount }: {
-  value: string | null; onChange: (v: string | null) => void; options: ChipOption[]; allCount?: number
+export function FilterChips({ value, onChange, options, allCount, allLabel = 'Tümü' }: {
+  value: string | null; onChange: (v: string | null) => void; options: ChipOption[]; allCount?: number; allLabel?: string
 }) {
   const chip = (v: string | null, label: string, count?: number, color?: string) => (
     <UnstyledButton key={v ?? ''} className="filter-chip" data-active={value === v || undefined}
@@ -446,7 +446,7 @@ export function FilterChips({ value, onChange, options, allCount }: {
   )
   return (
     <Group gap={6}>
-      {chip(null, 'Tümü', allCount)}
+      {chip(null, allLabel, allCount)}
       {options.map((o) => chip(o.value, o.label, o.count, o.color))}
     </Group>
   )

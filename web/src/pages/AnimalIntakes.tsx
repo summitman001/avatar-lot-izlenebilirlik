@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LotLink } from '../components/LotLink'
 import { NewAnimalIntakeModal } from '../components/NewAnimalIntakeModal'
-import { FilterChips, PageHeader, StatCard, StatGrid, countBy } from '../components/Page'
+import { FilterChips, PageHeader, countBy } from '../components/Page'
 import { INTAKE_STATUS, SPECIES_LABEL, speciesText } from '../lib/animalIntake'
 import {
   ApiError, apiGet, type AnimalIntake, type AnimalIntakeStatus, type AnimalSpecies, type List,
@@ -44,9 +44,11 @@ export default function AnimalIntakes() {
   })
 
   const intakes = all.data?.items
-  const byStatus = countBy(intakes, (a) => a.status)
-  const bySpecies = countBy(intakes, (a) => a.species)
-  const n = (v?: number) => (all.isLoading ? '…' : v ?? 0)
+  const forSpecies = intakes?.filter((a) => !status || a.status === status)
+  const forStatus = intakes?.filter((a) => !species || a.species === species)
+  const bySpecies = countBy(forSpecies, (a) => a.species)
+  const byStatus = countBy(forStatus, (a) => a.status)
+  const hasSlaughtered = intakes?.some((a) => a.status === 'slaughtered') ?? false
 
   return (
     <>
@@ -55,16 +57,12 @@ export default function AnimalIntakes() {
         title="Hayvan Girişi"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Hayvan Girişi</Button>}
       />
-      <StatGrid cols={3} capped={intakes?.length === INTAKE_LIST_LIMIT}>
-        <StatCard label="Toplam fiş" value={n(intakes?.length)} />
-        <StatCard label="Taslak" value={n(byStatus.draft)} tone="gray" part={byStatus.draft ?? 0} of={intakes?.length} />
-        <StatCard label="Teslim alındı" value={n(byStatus.received)} tone="gold" part={byStatus.received ?? 0} of={intakes?.length} />
-      </StatGrid>
       <Group mb="md" gap="lg">
         <FilterChips
           value={species}
           onChange={setSpecies}
-          allCount={intakes?.length}
+          allLabel="Tüm türler"
+          allCount={forSpecies?.length}
           options={(Object.keys(SPECIES_LABEL) as AnimalSpecies[]).map((s) => ({
             value: s, label: SPECIES_LABEL[s], count: bySpecies[s] ?? 0,
           }))}
@@ -72,10 +70,11 @@ export default function AnimalIntakes() {
         <FilterChips
           value={status}
           onChange={setStatus}
-          allCount={intakes?.length}
+          allLabel="Tüm durumlar"
+          allCount={forStatus?.length}
           options={(Object.keys(INTAKE_STATUS) as AnimalIntakeStatus[])
             // "Kesildi" yalnızca canlı fişte oluşur.
-            .filter((s) => s !== 'slaughtered' || byStatus.slaughtered)
+            .filter((s) => s !== 'slaughtered' || hasSlaughtered)
             .map((s) => ({
               value: s,
               label: INTAKE_STATUS[s].label,

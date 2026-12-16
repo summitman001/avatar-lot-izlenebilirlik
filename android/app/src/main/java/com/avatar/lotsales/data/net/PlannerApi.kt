@@ -82,6 +82,7 @@ data class ForecastDto(
 data class ForecastInputsDto(
     val mode: String,
     val species: String,
+    @SerialName("carcass_kind") val carcassKind: String? = null,
     @SerialName("weight_basis") val weightBasis: String,
     @SerialName("live_weight_kg") val liveWeightKg: String? = null,
     @SerialName("carcass_weight_kg") val carcassWeightKg: String? = null,

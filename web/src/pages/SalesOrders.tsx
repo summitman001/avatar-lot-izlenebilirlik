@@ -141,12 +141,12 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
       {lines.map((line, idx) => (
         <Group key={idx} mb="xs" wrap="nowrap">
           <Select
-            placeholder="Ürün" data={itemOptions} style={{ flex: 1.2 }}
+            placeholder="Ürün" data={itemOptions} style={{ flex: 1.2 }} searchable
             value={line.itemId || null}
             onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, itemId: v ?? '', lotId: '' } : l)))}
           />
           <Select
-            placeholder="Aktif lot" data={lotsForItem(line.itemId)} style={{ flex: 1.2 }} disabled={!line.itemId}
+            placeholder="Aktif lot" data={lotsForItem(line.itemId)} style={{ flex: 1.2 }} disabled={!line.itemId} searchable
             value={line.lotId || null}
             onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, lotId: v ?? '' } : l)))}
           />
