@@ -15,6 +15,8 @@ import { qty, unitCost } from '../lib/format'
 import { processLabel } from '../lib/messages'
 import { DownstreamCell } from '../components/Downstream'
 
+const NOWRAP = { whiteSpace: 'nowrap' } as const
+
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
 }
@@ -131,10 +133,27 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
         </Table>
       </Card>
 
-      {data.nodes.filter((n) => n.sales.length > 0).map((n) => (
+      {data.nodes.filter((n) => n.sales.length > 0 || n.shipments.length > 0).map((n) => (
         <Card withBorder key={n.lot_id}>
-          <Text fw={600} mb="sm">{n.lot_no} — Satışlar</Text>
-          <Table fz="sm">
+          <Text fw={600} mb="sm">{n.lot_no} — Sevkiyat ve Satışlar</Text>
+          {n.shipments.length > 0 && (
+            <Table fz="sm" mb={n.sales.length > 0 ? 'md' : undefined}>
+              <Table.Thead>
+                <Table.Tr><Table.Th>İrsaliye No</Table.Th><Table.Th>Müşteri</Table.Th><Table.Th ta="right">Miktar</Table.Th><Table.Th>Sevk tarihi</Table.Th></Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {n.shipments.map((s, i) => (
+                  <Table.Tr key={i}>
+                    <Table.Td>{s.shipment_no}</Table.Td>
+                    <Table.Td>{s.customer_name}</Table.Td>
+                    <Table.Td ta="right">{qty(s.qty, n.uom)}</Table.Td>
+                    <Table.Td>{new Date(s.shipped_at).toLocaleDateString('tr-TR')}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          )}
+          {n.sales.length > 0 && <Table fz="sm">
             <Table.Thead>
               <Table.Tr><Table.Th>Sipariş</Table.Th><Table.Th>Müşteri</Table.Th><Table.Th ta="right">Miktar</Table.Th><Table.Th>Tarih</Table.Th><Table.Th></Table.Th></Table.Tr>
             </Table.Thead>
@@ -149,7 +168,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </Table>}
         </Card>
       ))}
     </Stack>
@@ -166,23 +185,26 @@ function BackwardPanel({ data }: { data: TraceBackwardResponse }) {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Lot</Table.Th><Table.Th>Ürün</Table.Th><Table.Th>Tedarikçi</Table.Th><Table.Th>İletişim</Table.Th>
+            <Table.Th>Alış Fatura No</Table.Th><Table.Th>Alış Belge No</Table.Th>
             <Table.Th ta="right">Kullanılan miktar</Table.Th><Table.Th>Parti tarihi</Table.Th><Table.Th>İşlem / Sipariş</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {data.nodes.map((n) => (
             <Table.Tr key={n.lot_id}>
-              <Table.Td>{n.lot_no}</Table.Td>
+              <Table.Td style={NOWRAP}>{n.lot_no}</Table.Td>
               <Table.Td>{n.item_name}</Table.Td>
               <Table.Td>{n.supplier_name ?? '—'}</Table.Td>
               <Table.Td><Text size="xs">{[n.supplier_phone, n.supplier_email].filter(Boolean).join(' · ') || '—'}</Text></Table.Td>
+              <Table.Td style={NOWRAP}>{n.purchase_invoice_no ?? '—'}</Table.Td>
+              <Table.Td style={NOWRAP}>{n.purchase_doc_no ?? '—'}</Table.Td>
               <Table.Td ta="right">{qty(n.qty_used, n.uom)}</Table.Td>
-              <Table.Td>{n.received_or_produced_at}</Table.Td>
-              <Table.Td>{processLabel(n.process_type)}{n.order_no ? ` (${n.order_no})` : ''}</Table.Td>
+              <Table.Td style={NOWRAP}>{n.received_or_produced_at}</Table.Td>
+              <Table.Td style={NOWRAP}>{processLabel(n.process_type)}{n.order_no ? ` (${n.order_no})` : ''}</Table.Td>
             </Table.Tr>
           ))}
           {data.nodes.length === 0 && (
-            <Table.Tr><Table.Td colSpan={7}><Text c="dimmed" size="sm">Hammadde kaydı yok</Text></Table.Td></Table.Tr>
+            <Table.Tr><Table.Td colSpan={9}><Text c="dimmed" size="sm">Hammadde kaydı yok</Text></Table.Td></Table.Tr>
           )}
         </Table.Tbody>
       </Table>

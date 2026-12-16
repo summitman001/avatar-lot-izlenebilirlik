@@ -8,6 +8,8 @@ import { PageHeader } from '../components/Page'
 import { API_URL, ApiError, apiGet, apiPatch, apiPost, type Recall } from '../lib/api'
 import { qty } from '../lib/format'
 
+const NOWRAP = { whiteSpace: 'nowrap' } as const
+
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
 }
@@ -72,7 +74,7 @@ export default function RecallDetail() {
         <Text fw={600} mb="sm">Etkilenen Lotlar ({recall.affected_lot_count})</Text>
         <Table striped>
           <Table.Thead>
-            <Table.Tr><Table.Th>Lot</Table.Th><Table.Th>Ürün</Table.Th><Table.Th ta="right">Derinlik</Table.Th><Table.Th>Durum</Table.Th></Table.Tr>
+            <Table.Tr><Table.Th>Lot</Table.Th><Table.Th>Ürün</Table.Th><Table.Th ta="right">Derinlik</Table.Th><Table.Th ta="right">Kalan Stok</Table.Th><Table.Th>Durum</Table.Th></Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {recall.affected_lots?.map((l) => (
@@ -80,6 +82,7 @@ export default function RecallDetail() {
                 <Table.Td><Link to={`/izlenebilirlik?lot_id=${l.lot_id}`}>{l.lot_no}</Link></Table.Td>
                 <Table.Td>{l.item_name}</Table.Td>
                 <Table.Td ta="right">{l.depth}</Table.Td>
+                <Table.Td ta="right">{qty(l.qty_on_hand, l.uom)}</Table.Td>
                 <Table.Td><Badge color="red" variant="light">Bloke (geri çağrıldı)</Badge></Table.Td>
               </Table.Tr>
             ))}
@@ -92,7 +95,7 @@ export default function RecallDetail() {
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Müşteri</Table.Th><Table.Th>Telefon/Mail</Table.Th><Table.Th>Lot</Table.Th>
+              <Table.Th>Müşteri</Table.Th><Table.Th>Telefon/Mail</Table.Th><Table.Th>Lot</Table.Th><Table.Th>İrsaliye No</Table.Th>
               <Table.Th ta="right">Sevk</Table.Th><Table.Th ta="right">İade</Table.Th><Table.Th ta="right">Kalan Risk</Table.Th>
               <Table.Th>İkinci Kademe</Table.Th><Table.Th>Durum</Table.Th>
             </Table.Tr>
@@ -105,7 +108,8 @@ export default function RecallDetail() {
                   {c.has_violation && <Badge color="red" variant="filled" ml="xs" size="xs">offline ihlal</Badge>}
                 </Table.Td>
                 <Table.Td><Text size="xs">{[c.customer_phone, c.customer_email].filter(Boolean).join(' · ') || '—'}</Text></Table.Td>
-                <Table.Td>{c.lot_no}</Table.Td>
+                <Table.Td style={NOWRAP}>{c.lot_no}</Table.Td>
+                <Table.Td style={NOWRAP}>{c.shipment_nos?.length ? c.shipment_nos.map((no) => <div key={no}>{no}</div>) : '—'}</Table.Td>
                 <Table.Td ta="right">{qty(c.qty_shipped)}</Table.Td>
                 <Table.Td ta="right">{qty(c.qty_returned)}</Table.Td>
                 <Table.Td ta="right">{qty(c.remaining_risk_qty)}</Table.Td>
@@ -125,7 +129,7 @@ export default function RecallDetail() {
               </Table.Tr>
             ))}
             {(recall.customers?.length ?? 0) === 0 && (
-              <Table.Tr><Table.Td colSpan={8}><Text c="dimmed" size="sm">Bu lotlar hiçbir müşteriye sevk edilmemiş</Text></Table.Td></Table.Tr>
+              <Table.Tr><Table.Td colSpan={9}><Text c="dimmed" size="sm">Bu lotlar hiçbir müşteriye sevk edilmemiş</Text></Table.Td></Table.Tr>
             )}
           </Table.Tbody>
         </Table>
