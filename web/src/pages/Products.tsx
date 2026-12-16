@@ -9,7 +9,7 @@ import { CUT_TYPE_LABEL } from '../lib/animalIntake'
 import { apiGet, type Item, type List } from '../lib/api'
 import { num, unitCost } from '../lib/format'
 
-const TYPE_LABEL: Record<Item['item_type'], string> = {
+export const TYPE_LABEL: Record<Item['item_type'], string> = {
   raw: 'Hammadde',
   finished: 'Mamul',
   cut_part: 'Parça',

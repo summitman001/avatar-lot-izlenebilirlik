@@ -919,6 +919,24 @@ a.mantine-Card-root:hover {
   .intake-print-card .mantine-Table-td {
     padding-block: 5px;
   }
+  /* Raporlar geniş tablo: yalnız bu sayfa yatay A4 basılır (adlandırılmış sayfa, diğer çıktılar dikey kalır).
+     Ada body'de verilir; iç öğede verilince ardından boş dikey bir sayfa çıkıyor. */
+  body:has(.reports-page) {
+    page: report-landscape;
+  }
+  /* Rapor tablosu kâğıtta kaydırılamaz: tamamı sayfa genişliğine sığsın; yazı küçülür, hücreler gerekirse alt satıra iner. */
+  .report-table .mantine-TableScrollContainer-scrollContainerInner {
+    min-width: 0;
+  }
+  .report-table .mantine-Table-th,
+  .report-table .mantine-Table-td {
+    padding: 3px 4px;
+    font-size: 8px !important;
+    white-space: normal !important;
+  }
+  .report-table .mantine-Table-td a {
+    font-size: inherit;
+  }
   .intake-print-forecast {
     display: block;
     break-inside: avoid;
@@ -938,4 +956,8 @@ a.mantine-Card-root:hover {
   .intake-print-forecast .carcass text {
     fill: #000;
   }
+}
+
+@page report-landscape {
+  size: A4 landscape;
 }
