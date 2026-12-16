@@ -361,7 +361,12 @@ func (s *Store) TraceBackward(ctx context.Context, lotID string) (*domain.TraceB
 		if err != nil {
 			return nil, err
 		}
+		var invoiceNo, docNo *string
+		if lot.Purchase != nil {
+			invoiceNo, docNo = lot.Purchase.InvoiceNo, &lot.Purchase.DocNo
+		}
 		n := domain.TraceBackwardNode{
+			PurchaseInvoiceNo: invoiceNo, PurchaseDocNo: docNo,
 			LotID: lot.ID, LotNo: lot.LotNo, ItemID: lot.ItemID, ItemName: lot.ItemName, UOM: lot.UOM,
 			SupplierID: lot.SupplierID, SupplierName: lot.SupplierName,
 			ReceivedOrProducedAt: lot.ReceivedOrProducedAt, ExpiryDate: lot.ExpiryDate,
@@ -727,7 +732,8 @@ func (s *Store) ListRecalls(ctx context.Context, p Page) ([]domain.Recall, error
 
 func loadRecallLots(ctx context.Context, q DBTX, recallID string) ([]domain.RecallLot, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT rl.lot_id, l.lot_no, i.name, rl.depth, rl.path, l.status
+		`SELECT rl.lot_id, l.lot_no, i.name, rl.depth, rl.path, l.status, l.uom,
+		        (SELECT COALESCE(SUM(b.qty_on_hand), 0) FROM v_lot_balance b WHERE b.lot_id = rl.lot_id)
 		 FROM recall_lot rl JOIN lot l ON l.id = rl.lot_id JOIN item i ON i.id = l.item_id
 		 WHERE rl.recall_id = ? ORDER BY rl.depth, l.lot_no`, recallID)
 	if err != nil {
@@ -737,7 +743,7 @@ func loadRecallLots(ctx context.Context, q DBTX, recallID string) ([]domain.Reca
 	out := []domain.RecallLot{}
 	for rows.Next() {
 		var l domain.RecallLot
-		if err := rows.Scan(&l.LotID, &l.LotNo, &l.ItemName, &l.Depth, &l.Path, &l.Status); err != nil {
+		if err := rows.Scan(&l.LotID, &l.LotNo, &l.ItemName, &l.Depth, &l.Path, &l.Status, &l.UOM, &l.QtyOnHand); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -778,8 +784,32 @@ func loadRecallCustomers(ctx context.Context, q DBTX, recallID string) ([]domain
 		}
 		out[i].Downstream = entries
 		out[i].DownstreamKnown, out[i].DownstreamNote = downstreamStatus(entries, out[i].RemainingRisk.Decimal)
+		if out[i].ShipmentNos, err = recallShipmentNos(ctx, q, out[i].CustomerID, out[i].LotID); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+// recallShipmentNos musteriye bu lottan cikan irsaliye numaralari (eskiden yeniye).
+func recallShipmentNos(ctx context.Context, q DBTX, customerID, lotID string) ([]string, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT DISTINCT sh.shipment_no, sh.shipped_at FROM shipment sh JOIN shipment_line shl ON shl.shipment_id = sh.id
+		 WHERE sh.customer_id = ? AND shl.lot_id = ? ORDER BY sh.shipped_at, sh.shipment_no`, customerID, lotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var no string
+		var at time.Time
+		if err := rows.Scan(&no, &at); err != nil {
+			return nil, err
+		}
+		out = append(out, no)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) GetRecall(ctx context.Context, id string) (*domain.Recall, error) {

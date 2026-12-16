@@ -863,6 +863,73 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProductionCostReport" } } } }
         "404": { $ref: "#/components/responses/Error" }
         "422": { description: "Siparis henuz teslim alinmadi", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /production-orders/{id}/expenses:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [production]
+      summary: Kalemli giderler (producer + overhead)
+      responses:
+        "200": { description: "{items: ProductionExpense[]}" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [production]
+      summary: Gider ekle
+      description: |
+        Govde {expense_group: producer|overhead, category, description, amount (2 ondalik string)}.
+        producer: draft/materials_sent iken; overhead: closed haric. received iken overhead degisirse
+        overhead_cost/full_cost/full_cost_unit ayni transaction'da yenilenir. Kilitli durumda 409.
+      responses:
+        "201": { description: ProductionExpense }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /production-orders/{id}/expenses/{expense_id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { name: expense_id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [production]
+      summary: Gider guncelle (eski ve yeni grup kurali)
+      responses:
+        "200": { description: ProductionExpense }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [production]
+      summary: Gider sil
+      responses:
+        "204": { description: Silindi }
+        "409": { $ref: "#/components/responses/Error" }
+  /reports/lot-profitability:
+    get:
+      tags: [reports]
+      summary: Parti karliligi (yalniz closed parcalama emirleri)
+      description: "Sorgu parametreleri: from, to (YYYY-MM-DD), animal_type, supplier_id, q. JSON bicimi docs/faz3-eksikler-gorev-dosyasi.md Bolum 3.3."
+      responses:
+        "200": { description: OK }
+        "422": { $ref: "#/components/responses/Error" }
+  /reports/yield-comparison:
+    get:
+      tags: [reports]
+      summary: Verim karsilastirmasi (min/max/ortalama, ortalamadan fark)
+      description: "Sorgu parametreleri: from, to, animal_type, item_id, supplier_id. JSON bicimi docs/faz3-eksikler-gorev-dosyasi.md Bolum 3.3."
+      responses:
+        "200": { description: OK }
+        "422": { $ref: "#/components/responses/Error" }
+  /reports/production-costs:
+    get:
+      tags: [reports]
+      summary: Dis uretim Herstellkosten / Selbstkosten ozeti (received/closed)
+      description: "Sorgu parametreleri: from, to (cikti lotu uretim tarihi), product_item_id, producer_supplier_id, status. JSON bicimi docs/faz3-eksikler-gorev-dosyasi.md Bolum 3.3."
+      responses:
+        "200": { description: OK }
+        "422": { $ref: "#/components/responses/Error" }
+  /reports/inventory-valuation:
+    get:
+      tags: [reports]
+      summary: Stok degerleme round2(qty_on_hand x lot.unit_cost)
+      description: "Sorgu parametreleri: as_of (YYYY-MM-DD, verilmezse guncel), warehouse_id, item_type. JSON bicimi docs/faz3-eksikler-gorev-dosyasi.md Bolum 3.3."
+      responses:
+        "200": { description: OK }
+        "422": { $ref: "#/components/responses/Error" }
   /production-orders/{id}/movements:
     parameters: [{ $ref: "#/components/parameters/Id" }]
     get:

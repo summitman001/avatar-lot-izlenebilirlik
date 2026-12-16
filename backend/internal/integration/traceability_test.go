@@ -635,3 +635,99 @@ func TestRecallContactListCSV(t *testing.T) {
 		t.Fatalf("format verilmeden JSON {items:[...]} beklenirdi: %s", asJSON.Raw)
 	}
 }
+
+// cuttingChain: alis faturali kuzu lotu -> parcalama (kapanis) -> kiyma (cut_part, meat) -> dis uretim ->
+// sucuk -> satis. PDF'teki LAMM -> Z -> KUZU-KIYMA -> P -> SUC zincirinin kucultulmus hali.
+type cuttingChain struct {
+	cf                        cuttingFixture
+	lammLot, kiymaLot, sucLot string
+	cuttingOrder, customerID  string
+}
+
+func (e *env) buildCuttingChain() cuttingChain {
+	e.t.Helper()
+	cf := e.cuttingFixture()
+	body := cf.lotBody("LAMM-2026-0001", "25.000", "11.5000", nil)
+	body["doc_no"], body["invoice_no"] = "AF-LAMM-01", "INV-LAMM-01"
+	lamm := e.must(e.do("POST", "/api/v1/lots", body), 201).str("id")
+
+	order := e.must(e.do("POST", "/api/v1/cutting-orders", map[string]any{
+		"recipe_id": cf.recipeID, "input_lot_id": lamm, "input_weight_kg": "25", "allocation_method": "value",
+		"cut_at": "2026-03-05T10:00:00Z",
+	}), 201).str("id")
+	e.must(e.do("PUT", "/api/v1/cutting-orders/"+order+"/outputs", cf.outputsBody("7.5", "4.5", "2.5", "3.0", "2.0", "2.5", "3.0")), 200)
+	closed := e.must(e.do("POST", "/api/v1/cutting-orders/"+order+"/close", nil), 200)
+	var kiyma string
+	for _, raw := range closed.JSON["outputs"].([]any) {
+		if o := raw.(map[string]any); o["part_item_code"] == "CUT-Kiyma" {
+			kiyma = o["output_lot_id"].(string)
+		}
+	}
+	// Kiyma dis uretime gidebilsin: cut_part + material_category=meat.
+	e.must(e.do("PUT", "/api/v1/items/"+cf.partItemIDs["Kiyma"], map[string]any{
+		"code": "CUT-Kiyma", "name": "Kuzu Kiyma", "item_type": "cut_part", "base_uom": "kg", "material_category": "meat"}), 200)
+
+	product := e.must(e.do("POST", "/api/v1/items", map[string]any{
+		"code": "SUCUK-ZNC", "name": "Zincir Sucuk", "item_type": "finished", "base_uom": "adet"}), 201).str("id")
+	producer := e.must(e.do("POST", "/api/v1/suppliers", map[string]any{
+		"code": "SUP-ZNC-PRD", "name": "Zincir Uretici", "supplier_type": "external_producer"}), 201).str("id")
+	extWh := e.must(e.do("POST", "/api/v1/warehouses", map[string]any{
+		"code": "WH-ZNC-EXT", "name": "Zincir Uretici Deposu", "warehouse_type": "external_producer"}), 201).str("id")
+	prod := e.must(e.do("POST", "/api/v1/production-orders", map[string]any{
+		"product_item_id": product, "producer_supplier_id": producer, "external_warehouse_id": extWh,
+		"planned_qty": "2", "service_unit_price": "1.0000"}), 201).str("id")
+	e.must(e.do("POST", "/api/v1/production-orders/"+prod+"/send-materials", map[string]any{
+		"lines": []map[string]any{{"lot_id": kiyma, "qty": "2.500"}}}), 200)
+	suc := e.must(e.do("POST", "/api/v1/production-orders/"+prod+"/receive", map[string]any{
+		"received_qty": "2", "output_lot_no": "SUC-2026-0001"}), 200).str("output_lot_id")
+
+	cust := e.customer("MKT-ZNC", "Zincir Market")
+	e.must(e.do("POST", "/api/v1/sales-orders", map[string]any{
+		"customer_id": cust, "warehouse_id": cf.warehouse, "sold_at": "2026-03-10T09:00:00Z",
+		"lines": []map[string]any{{"item_id": product, "lot_id": suc, "qty": "1", "unit_price": "24.9000"}},
+	}), 201)
+	return cuttingChain{cf: cf, lammLot: lamm, kiymaLot: kiyma, sucLot: suc, cuttingOrder: order, customerID: cust}
+}
+
+func TestFaz3TraceChainInvoiceStockAndShipments(t *testing.T) {
+	e := newEnv(t)
+	ch := e.buildCuttingChain()
+
+	back := e.must(e.do("GET", "/api/v1/lots/"+ch.sucLot+"/trace-backward", nil), 200)
+	found := map[string]map[string]any{}
+	for _, raw := range back.JSON["nodes"].([]any) {
+		n := raw.(map[string]any)
+		found[n["lot_no"].(string)] = n
+	}
+	lamm := found["LAMM-2026-0001"]
+	if lamm == nil || lamm["purchase_invoice_no"] != "INV-LAMM-01" || lamm["purchase_doc_no"] != "AF-LAMM-01" {
+		t.Fatalf("geri izlemede alis fatura/belge no: %s", back.Raw)
+	}
+	for no, n := range found {
+		if no != "LAMM-2026-0001" && n["purchase_invoice_no"] != nil {
+			t.Fatalf("alis lotu olmayan %s icin fatura no bos olmali: %v", no, n)
+		}
+	}
+
+	rc := e.must(e.do("POST", "/api/v1/recalls", map[string]any{"root_lot_id": ch.lammLot, "reason": "zincir testi"}), 201)
+	det := e.must(e.do("GET", "/api/v1/recalls/"+rc.str("id"), nil), 200)
+	lots := map[string]map[string]any{}
+	for _, raw := range det.JSON["affected_lots"].([]any) {
+		l := raw.(map[string]any)
+		lots[l["lot_id"].(string)] = l
+	}
+	if s := lots[ch.sucLot]; s == nil || s["qty_on_hand"] != "1.000" || s["uom"] != "adet" {
+		t.Fatalf("recall sucuk lotu kalan stok 1 adet olmali: %s", det.Raw)
+	}
+	if k := lots[ch.kiymaLot]; k == nil || k["qty_on_hand"] != "0.000" || k["uom"] != "kg" {
+		t.Fatalf("recall kiyma lotu tamami sevk edildi, 0 kg: %s", det.Raw)
+	}
+	custs := det.JSON["customers"].([]any)
+	if len(custs) != 1 {
+		t.Fatalf("1 musteri beklenirdi: %s", det.Raw)
+	}
+	nos, _ := custs[0].(map[string]any)["shipment_nos"].([]any)
+	if len(nos) != 1 || nos[0] == "" {
+		t.Fatalf("musteri satirinda 1 irsaliye no beklenirdi: %v", custs[0])
+	}
+}

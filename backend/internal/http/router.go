@@ -210,6 +210,16 @@ func NewRouter(d Deps) nethttp.Handler {
 		r.Get("/lots/suggest-no", h.suggestLotNo)
 		r.Patch("/cutting-orders/{id}", h.patchCuttingOrder)
 
+		// Faz III: dis uretim giderleri ve raporlar
+		r.Get("/production-orders/{id}/expenses", h.listProductionExpenses)
+		r.Post("/production-orders/{id}/expenses", h.createProductionExpense)
+		r.Put("/production-orders/{id}/expenses/{expense_id}", h.updateProductionExpense)
+		r.Delete("/production-orders/{id}/expenses/{expense_id}", h.deleteProductionExpense)
+		r.Get("/reports/lot-profitability", h.reportLotProfitability)
+		r.Get("/reports/yield-comparison", h.reportYieldComparison)
+		r.Get("/reports/production-costs", h.reportProductionCosts)
+		r.Get("/reports/inventory-valuation", h.reportInventoryValuation)
+
 		r.Post("/sync/push", h.syncPush)
 		r.Get("/sync/pull", h.syncPull)
 	})

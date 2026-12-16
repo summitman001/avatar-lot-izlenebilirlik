@@ -1112,3 +1112,11 @@ Her çağrıda yeniden hesaplanır, saklanmaz. ML servisi yoksa veya yanıt vere
 - `totals.revenue` ve `profit` (`low/mid/high`) fire hariç parça kg × satış fiyatıdır; alt ve üst sınır birlikte gerçekleşmesi beklenmeyen kötümser/iyimser sınırlardır. `margin_pct_mid = (revenue.mid − total_cost) / revenue.mid × 100`.
 - `supplier_history`: tahminde kullanılan tedarikçi geçmişi sayısı — `cutting` (kapanmış parçalama emirleri), `dressing` (kesilmiş canlı fişler).
 - `model.synthetic = true` iken değerler gerçek veriden öğrenilmemiştir; arayüz bunu belirtir.
+
+## Faz III: dış üretim giderleri, izlenebilirlik alanları ve raporlar
+
+- `GET/POST /production-orders/{id}/expenses`, `PUT/DELETE /production-orders/{id}/expenses/{expense_id}`: gövde `{expense_group, category, description, amount}`. `producer` gideri yalnız `draft`/`materials_sent` iken, `overhead` gideri `closed` hariç değişir; aksi 409.
+- `POST /production-orders/{id}/receive`: opsiyonel `actual_output_weight_kg` (> 0). Sipariş yanıtında `actual_output_weight_kg`, `producer_expense_total`, `overhead_cost`, `full_cost`, `full_cost_unit`.
+- `cost-report` ek alanları: `producer_expense_lines`, `producer_expense_total`, `herstellkosten_*`, `overhead_lines`, `overhead_*`, `selbstkosten_*`, `actual_output_weight_kg`, `drying_loss_kg`, `net_profit_unit`, `net_profit_total`, `net_margin_pct`.
+- `trace-backward` düğümü: `purchase_invoice_no`, `purchase_doc_no`. `GET /recalls/{id}`: `affected_lots[].qty_on_hand`, `uom`; `customers[].shipment_nos`.
+- Raporlar: `/reports/lot-profitability`, `/reports/yield-comparison`, `/reports/production-costs`, `/reports/inventory-valuation` (bkz. `docs/faz3-eksikler-gorev-dosyasi.md` Bölüm 3.3). Tarihler `YYYY-MM-DD`, geçersizse 422.

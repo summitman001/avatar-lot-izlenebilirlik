@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -59,6 +60,11 @@ type ProductionOrder struct {
 	ServiceCost           *Amount                   `json:"service_cost"`
 	TotalCost             *Amount                   `json:"total_cost"`
 	EkpUnit               *Amount                   `json:"ekp_unit"`
+	ActualOutputWeightKg  *Qty                      `json:"actual_output_weight_kg"`
+	ProducerExpenseTotal  *Amount                   `json:"producer_expense_total"`
+	OverheadCost          *Amount                   `json:"overhead_cost"`
+	FullCost              *Amount                   `json:"full_cost"`
+	FullCostUnit          *Amount                   `json:"full_cost_unit"`
 	SalePrice             *Amount                   `json:"sale_price"`
 	ClosedAt              *time.Time                `json:"closed_at"`
 	CreatedAt             time.Time                 `json:"created_at"`
@@ -201,6 +207,8 @@ type ReceiveProductionRequest struct {
 	ServiceInvoiceNo   *string             `json:"service_invoice_no"`
 	ServiceInvoicedQty *Qty                `json:"service_invoiced_qty"` // bos ise received_qty
 	Returns            []ReceiveReturnLine `json:"returns"`
+	// ActualOutputWeightKg tartilan toplam cikti (kg); verilmezse adet x birim agirlik kullanilir.
+	ActualOutputWeightKg *Qty `json:"actual_output_weight_kg"`
 }
 
 func (r *ReceiveProductionRequest) Validate() error {
@@ -217,6 +225,9 @@ func (r *ReceiveProductionRequest) Validate() error {
 	}
 	if r.ServiceInvoicedQty != nil && !r.ServiceInvoicedQty.IsPositive() {
 		return Invalid("service_invoiced_qty sifirdan buyuk olmali")
+	}
+	if r.ActualOutputWeightKg != nil && !r.ActualOutputWeightKg.IsPositive() {
+		return Invalid("actual_output_weight_kg sifirdan buyuk olmali")
 	}
 	seen := map[string]bool{}
 	for i, l := range r.Returns {
@@ -246,6 +257,60 @@ func (r *CloseProductionOrderRequest) Validate() error {
 	trimPtr(&r.ServiceInvoiceNo)
 	if r.ServiceInvoiceNo != nil && len(*r.ServiceInvoiceNo) > 60 {
 		return Invalid("service_invoice_no en fazla 60 karakter olabilir")
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Kalemli giderler (production_expense)
+// ---------------------------------------------------------------------------
+
+// ProductionExpense uretim emrinin bir gider kalemi. producer gideri Herstellkosten'e (stok maliyeti),
+// overhead gideri yalniz Selbstkosten'e (tam maliyet) girer.
+type ProductionExpense struct {
+	ID                string    `json:"id"`
+	ProductionOrderID string    `json:"production_order_id"`
+	ExpenseGroup      string    `json:"expense_group"`
+	Category          string    `json:"category"`
+	Description       string    `json:"description"`
+	Amount            Money     `json:"amount"`
+	CreatedAt         time.Time `json:"created_at"`
+}
+
+// ProductionExpenseRequest POST ve PUT /production-orders/{id}/expenses govdesi.
+type ProductionExpenseRequest struct {
+	ExpenseGroup string `json:"expense_group"`
+	Category     string `json:"category"`
+	Description  string `json:"description"`
+	Amount       Money  `json:"amount"`
+}
+
+func (r *ProductionExpenseRequest) Validate() error {
+	cats, ok := ExpenseCategories[r.ExpenseGroup]
+	if !ok {
+		return Invalid("expense_group gecersiz: %q", r.ExpenseGroup)
+	}
+	if err := oneOf("category", r.Category, cats); err != nil {
+		return err
+	}
+	r.Description = strings.TrimSpace(r.Description)
+	if err := required("description", r.Description, 160); err != nil {
+		return err
+	}
+	if r.Amount.IsNegative() {
+		return Invalid("amount negatif olamaz")
+	}
+	return nil
+}
+
+// CanEditExpense: uretici gideri stok maliyetine girdigi icin teslim almadan sonra kilitlenir;
+// genel gider kapanisa kadar degisebilir.
+func CanEditExpense(status, group string) error {
+	switch {
+	case status == ProductionClosed:
+		return Conflict("kapanmis uretim emrinin giderleri degistirilemez")
+	case group == ExpenseGroupProducer && status == ProductionReceived:
+		return Conflict("mamul teslim alindiktan sonra uretici gideri degistirilemez (stok maliyeti kesinlesti)")
 	}
 	return nil
 }
@@ -352,4 +417,22 @@ type ProductionCostReport struct {
 	MarginPct        *string                   `json:"margin_pct"`
 	Warnings         []string                  `json:"warnings"`
 	Prediction       *ProductionPredictionView `json:"prediction"`
+
+	ProducerExpenseLines []CostReportLine `json:"producer_expense_lines"`
+	ProducerExpenseTotal string           `json:"producer_expense_total"`
+	HerstellkostenTotal  string           `json:"herstellkosten_total"`
+	HerstellkostenUnit   string           `json:"herstellkosten_unit"`
+	HerstellkostenDisp   string           `json:"herstellkosten_display"`
+	OverheadLines        []CostReportLine `json:"overhead_lines"`
+	OverheadTotal        string           `json:"overhead_total"`
+	OverheadUnit         string           `json:"overhead_unit"`
+	OverheadDisplay      string           `json:"overhead_display"`
+	SelbstkostenTotal    string           `json:"selbstkosten_total"`
+	SelbstkostenUnit     string           `json:"selbstkosten_unit"`
+	SelbstkostenDisplay  string           `json:"selbstkosten_display"`
+	ActualOutputWeightKg *string          `json:"actual_output_weight_kg"`
+	DryingLossKg         *string          `json:"drying_loss_kg"`
+	NetProfitUnit        *string          `json:"net_profit_unit"`
+	NetProfitTotal       *string          `json:"net_profit_total"`
+	NetMarginPct         *string          `json:"net_margin_pct"`
 }
