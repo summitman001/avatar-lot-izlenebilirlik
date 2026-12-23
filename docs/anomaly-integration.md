@@ -147,7 +147,7 @@ birden çok kez çağrılabilir).
 - `GET /api/v1/anomaly-alerts/summary` — severity bazında AÇIK uyarı sayısı (web üst çubuk zili ve menü rozeti).
 - `GET /production-orders/{id}` ve `GET /cutting-orders/{id}` yanıtlarına `anomaly_alerts` dizisi
   gömülüdür (`loadAnomalyAlerts`).
-- Web: sol menüde "Uyarılar" sayfası (liste + filtre + okundu işaretleme), üst barda açık kritik
+- Web: sol menüde "Dahası" altında "Uyarılar" sayfası (liste + filtre + okundu işaretleme), üst barda açık kritik
   uyarı rozeti, Dış Üretim/Parçalama detay sayfalarında uyarı kartı.
 
 ## Sınırlılıklar

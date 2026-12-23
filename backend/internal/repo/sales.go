@@ -653,6 +653,14 @@ func (s *Store) SetLotBlocked(ctx context.Context, lotID string, blocked bool, r
 	}
 	var out *domain.Lot
 	err := s.InTx(ctx, func(tx *sql.Tx) error {
+		var current string
+		if err := tx.QueryRowContext(ctx, `SELECT status FROM lot WHERE id = ? FOR UPDATE`, lotID).Scan(&current); err != nil {
+			return mapErr(err)
+		}
+		if blocked && current == "recalled" {
+			// Blokeye donen lot "Ac" ile yeniden satilabilir olurdu.
+			return domain.Conflict("Lot geri çağrılmış; zaten satılamaz")
+		}
 		o, err := setLotStatusInTx(ctx, tx, lotID, status, blockedReason)
 		out = o
 		return err
