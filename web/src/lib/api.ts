@@ -123,6 +123,25 @@ export interface AppSettings {
 // Asistan (docs/chatbot.md): GET /chat/models, POST /chat
 export interface ChatModel { id: string; name: string }
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+export interface ChatLink { label: string; path: string }
+// Onay bekleyen işlem kartı; alanlar backend/internal/assistant/tools.go Action ile aynıdır.
+export interface ChatAction {
+  id: string
+  type: 'waste' | 'block' | 'quarantine' | 'ack_alert'
+  lot_id?: string
+  lot_no?: string
+  item_name?: string
+  qty?: string
+  uom?: string
+  warehouse_id?: string
+  warehouse_name?: string
+  to_warehouse_id?: string
+  reason?: string
+  alert_id?: string
+  alert_type?: string
+  alert_ref?: string
+}
+export interface ChatAnswer { reply: string; links?: ChatLink[]; action?: ChatAction }
 
 export interface LotPurchase {
   receipt_id: string
