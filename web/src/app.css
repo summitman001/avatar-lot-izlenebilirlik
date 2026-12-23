@@ -751,23 +751,134 @@ a:not([class]):hover {
   opacity: 0.6;
 }
 
+/* --- Genel Bakış ızgarası (pages/Dashboard.tsx) ---
+   Tek yüzey, ince çizgilerle bölünmüş 16 hücre: 1, 2 ve 4 sütunda da son satır tam dolar.
+   Üzerine gelince hücre, kenar çubuğundaki seçili satır gibi ters renge döner. */
+.home-wrap {
+  container: home / inline-size;
+}
+
+.home-grid {
+  display: grid;
+  grid-auto-rows: minmax(87px, 1fr);
+  gap: 1px;
+  overflow: clip;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--app-border);
+}
+
+.home-tile {
+  --home-dot: rgb(20 18 16 / 0.11);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: 8px;
+  text-align: center;
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  text-decoration: none;
+  transition: background-color 150ms, color 150ms;
+}
+
+[data-mantine-color-scheme='dark'] .home-tile {
+  --home-dot: rgb(237 232 222 / 0.11);
+}
+
+/* Özet kartlarındaki nokta-matris; sağ üstten sola doğru söner. */
+.home-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle, var(--home-dot) 1px, transparent 1px) 0 0 / 14px 14px;
+  -webkit-mask-image: linear-gradient(to bottom left, #000, transparent 55%);
+  mask-image: linear-gradient(to bottom left, #000, transparent 55%);
+}
+
+.home-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.home-name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.home-arrow {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  color: var(--mantine-color-dimmed);
+  transition: color 150ms;
+}
+
+.home-tile:hover,
+.home-tile:active {
+  --home-dot: rgb(243 239 230 / 0.2);
+  background: var(--side-text);
+  color: var(--side-bg);
+}
+
+[data-mantine-color-scheme='dark'] .home-tile:is(:hover, :active) {
+  --home-dot: rgb(20 18 16 / 0.2);
+}
+
+.home-tile:is(:hover, :active) .home-arrow {
+  color: color-mix(in srgb, var(--side-bg) 78%, var(--side-text));
+}
+
+/* Izgara taşanı kırptığı için halka hücrenin içine çizilir. */
+.home-tile:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+
+@container home (inline-size >= 480px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(136px, 1fr);
+  }
+
+  .home-tile {
+    gap: 12px;
+  }
+
+  .home-icon {
+    width: 64px;
+    height: 64px;
+  }
+
+  .home-name {
+    font-size: 21px;
+  }
+}
+
+/* Dört sütunda ızgara ekranın kalanını doldurur: 160 = üst çubuk 64 + sayfa boşlukları 40 + başlık 56. */
+@container home (inline-size >= 860px) {
+  .home-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-block-size: calc(100dvh - 160px);
+  }
+}
+
+@container home ((480px <= inline-size < 640px) or (860px <= inline-size < 1240px)) {
+  .home-grid {
+    grid-auto-rows: minmax(149px, 1fr);
+  }
+}
+
 /* --- Animasyonlar ---
-   Yalnızca anlamlı olan bir kez oynar: Dashboard'da satış çizgisi soldan sağa çizilir (ana sayı JS ile sayar).
-   Kartlar, tablo satırları ve sayfa blokları hareket etmez; tıklanabilir kart yalnızca kenarlık rengini değiştirir. */
-@keyframes chart-draw {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-.chart-draw {
-  animation: chart-draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
+   Kartlar, tablo satırları ve sayfa blokları hareket etmez; tıklanabilir kart yalnızca renk değiştirir. */
 .mantine-Table-tr {
   transition: background-color 120ms;
 }
@@ -1263,6 +1374,179 @@ tr[hidden] {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* --- Asistan (components/ChatPanel.tsx): sağ altta yuvarlak düğme, tıklanınca aynı köşeden pencereye genişler --- */
+.chat-btn,
+.chat-panel {
+  position: fixed;
+  inset: auto calc(20px + var(--removed-body-scroll-bar-size, 0px)) 20px auto;
+  z-index: 150; /* kabuğun üstünde, pencerelerin (200) altında */
+}
+
+.chat-btn {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--mantine-color-red-7);
+  color: #f3efe6;
+  box-shadow: 0 10px 24px -8px rgb(20 18 16 / 0.45);
+}
+
+.chat-btn:hover {
+  background: var(--mantine-color-red-8);
+}
+
+.chat-btn:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 3px;
+}
+
+/* Sayfa sonundaki düğmeler asistan düğmesinin altında kalmasın. Genel Bakış ekrana tam sığar, ona boşluk eklenmez. */
+.mantine-AppShell-main:not(:has(.home-grid)) {
+  padding-bottom: 92px;
+}
+
+.chat-panel {
+  width: min(380px, calc(100vw - 40px));
+  height: min(560px, calc(100dvh - 96px));
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 20px;
+  background: var(--mantine-color-body);
+  color: inherit;
+  box-shadow: 0 24px 60px -20px rgb(20 18 16 / 0.35);
+  animation: chat-grow 320ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.chat-panel > * {
+  animation: chat-fade 200ms 120ms backwards;
+}
+
+/* Düğmenin dairesinden başlar; sondaki eksi değer gölgenin kesilmemesi içindir. */
+@keyframes chat-grow {
+  from {
+    clip-path: inset(calc(100% - 56px) 0 0 calc(100% - 56px) round 28px);
+    background: var(--mantine-color-red-7);
+  }
+  to {
+    clip-path: inset(-80px round 28px);
+  }
+}
+
+@keyframes chat-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 12px 10px 20px;
+}
+
+.chat-log {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 16px 16px;
+}
+
+.chat-log:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: -2px;
+}
+
+.chat-log p {
+  margin: 0;
+}
+
+.chat-empty {
+  margin: auto !important;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 600;
+}
+
+.chat-msg {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-msg[data-role='user'] {
+  align-self: flex-end;
+  border-end-end-radius: 4px;
+  background: var(--mantine-color-brand-filled);
+  color: var(--mantine-primary-color-contrast);
+}
+
+.chat-msg[data-role='assistant'] {
+  align-self: flex-start;
+  border-end-start-radius: 4px;
+  background: var(--app-bg);
+}
+
+.chat-typing {
+  display: flex;
+  gap: 4px;
+  padding-block: 16px;
+}
+
+.chat-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mantine-color-dimmed);
+  animation: chat-dot 1s infinite alternate;
+}
+
+.chat-typing i:nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.chat-typing i:nth-child(3) {
+  animation-delay: 400ms;
+}
+
+@keyframes chat-dot {
+  to {
+    opacity: .25;
+  }
+}
+
+.chat-error {
+  color: var(--mantine-color-red-text);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel,
+  .chat-panel > *,
+  .chat-typing i {
+    animation: none;
+  }
 }
 
 @media print {

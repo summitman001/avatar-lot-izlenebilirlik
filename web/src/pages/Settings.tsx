@@ -1,8 +1,8 @@
-import { Alert, Button, Card, Group, Loader, NumberInput, Radio, Stack, Title } from '@mantine/core'
+import { Alert, Button, Card, Group, Loader, NumberInput, PasswordInput, Radio, Select, Stack, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PageHeader } from '../components/Page'
-import { apiGet, apiPut, type AppSettings, type CuttingAllocationMethod } from '../lib/api'
+import { apiGet, apiPut, type AppSettings, type ChatModel, type CuttingAllocationMethod, type List } from '../lib/api'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
 
 const METHOD_HELP: Record<CuttingAllocationMethod, string> = {
@@ -18,7 +18,7 @@ export default function Settings() {
       <PageHeader eyebrow="Tüm kullanıcılar için geçerli varsayılanlar" title="Ayarlar" />
       {error && <Alert color="red">{error.message}</Alert>}
       {isLoading && <Loader />}
-      {data && <SettingsForm initial={data} />}
+      {data && <Stack><SettingsForm initial={data} /><AssistantForm initial={data} /></Stack>}
     </>
   )
 }
@@ -70,6 +70,64 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
           <Button variant="filled" loading={save.isPending} disabled={tolerance === ''} onClick={() => save.mutate()}>Kaydet</Button>
         </Group>
       </Stack>
+    </Card>
+  )
+}
+
+// Asistan ayarları (docs/chatbot.md). Kayıtlı anahtar geri gösterilmez; kutu boş bırakılırsa değişmez.
+function AssistantForm({ initial }: { initial: AppSettings }) {
+  const qc = useQueryClient()
+  const [apiKey, setApiKey] = useState('')
+  const [model, setModel] = useState<string | null>(initial.chatbot_model || null)
+  const models = useQuery({
+    queryKey: ['chat-models'], queryFn: () => apiGet<List<ChatModel>>('/chat/models'), staleTime: 10 * 60_000,
+  })
+  const save = useMutation({
+    mutationFn: (body: { chatbot_api_key?: string; chatbot_model?: string }) => apiPut<AppSettings>('/settings', body),
+    onSuccess: (s) => { qc.setQueryData(['settings'], s); setApiKey('') },
+  })
+  const options = (models.data?.items ?? []).map((m) => ({ value: m.id, label: m.name }))
+  // Kayıtlı model listeden kalkmışsa da (ya da liste gelmediyse) seçim boş görünmesin.
+  if (model && !options.some((o) => o.value === model)) options.unshift({ value: model, label: model })
+
+  return (
+    <Card withBorder maw={720}>
+      <form onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate({ chatbot_api_key: apiKey.trim() || undefined, chatbot_model: model ?? '' })
+      }}>
+        <Stack>
+          <Title order={3}>Asistan</Title>
+          <PasswordInput
+            label="OpenRouter API anahtarı"
+            placeholder={initial.chatbot_api_key_set ? 'Kayıtlı' : 'sk-or-…'}
+            autoComplete="off"
+            maw={480}
+            value={apiKey}
+            onChange={(e) => { setApiKey(e.currentTarget.value); save.reset() }}
+          />
+          <Select
+            label="Model"
+            placeholder={models.isLoading ? 'Modeller yükleniyor' : 'Model seçin'}
+            nothingFoundMessage="Model bulunamadı"
+            searchable
+            limit={100}
+            maw={480}
+            data={options}
+            value={model}
+            onChange={(v) => { setModel(v); save.reset() }}
+            error={models.error?.message}
+          />
+          {save.error && <Alert color="red">{save.error.message}</Alert>}
+          {save.isSuccess && <Alert color="green">Ayarlar kaydedildi.</Alert>}
+          <Group justify="flex-end">
+            {initial.chatbot_api_key_set && (
+              <Button color="red" disabled={save.isPending} onClick={() => save.mutate({ chatbot_api_key: '' })}>Anahtarı sil</Button>
+            )}
+            <Button type="submit" variant="filled" loading={save.isPending} disabled={!apiKey.trim() && !model}>Kaydet</Button>
+          </Group>
+        </Stack>
+      </form>
     </Card>
   )
 }

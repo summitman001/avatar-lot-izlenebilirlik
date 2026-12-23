@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/assistant"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/config"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/db"
 	apihttp "github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/http"
@@ -40,7 +41,7 @@ func run() error {
 	store := repo.New(conn).SetMLClient(mlclient.New(cfg.MLURL)).SetUploadsDir(cfg.UploadsDir)
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           apihttp.NewRouter(apihttp.Deps{DB: conn, Store: store, CORSOrigins: cfg.CORSOrigins}),
+		Handler:           apihttp.NewRouter(apihttp.Deps{DB: conn, Store: store, Assistant: assistant.New(cfg.OpenRouter), CORSOrigins: cfg.CORSOrigins}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

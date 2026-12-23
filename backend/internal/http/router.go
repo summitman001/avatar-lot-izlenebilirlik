@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/api"
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/assistant"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/domain"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/repo"
 )
@@ -17,6 +18,7 @@ import (
 type Deps struct {
 	DB          *sql.DB
 	Store       *repo.Store
+	Assistant   *assistant.Client
 	CORSOrigins []string
 }
 
@@ -33,7 +35,7 @@ func NewRouter(d Deps) nethttp.Handler {
 		writeErrorStatus(w, nethttp.StatusMethodNotAllowed, "method_not_allowed", "metot desteklenmiyor")
 	})
 
-	h := &handlers{store: d.Store, db: d.DB}
+	h := &handlers{store: d.Store, db: d.DB, assistant: d.Assistant}
 	r.Get("/health", h.health)
 	r.Get("/openapi.yaml", openapi)
 
@@ -222,6 +224,10 @@ func NewRouter(d Deps) nethttp.Handler {
 		r.Get("/reports/production-costs", h.reportProductionCosts)
 		r.Get("/reports/inventory-valuation", h.reportInventoryValuation)
 
+		// Sohbet asistani (docs/chatbot.md)
+		r.Get("/chat/models", h.chatModels)
+		r.Post("/chat", h.chat)
+
 		r.Post("/sync/push", h.syncPush)
 		r.Get("/sync/pull", h.syncPull)
 	})
@@ -229,8 +235,9 @@ func NewRouter(d Deps) nethttp.Handler {
 }
 
 type handlers struct {
-	store *repo.Store
-	db    *sql.DB
+	store     *repo.Store
+	db        *sql.DB
+	assistant *assistant.Client
 }
 
 func (h *handlers) health(w nethttp.ResponseWriter, r *nethttp.Request) {

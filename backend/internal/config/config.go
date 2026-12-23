@@ -15,6 +15,7 @@ type Config struct {
 	GoldenDir   string   // seed: docs/golden dizini
 	MLURL       string   // ML tahmin servisi (bkz. internal/mlclient); erisilemezse tahmin atlanir
 	UploadsDir  string   // fatura/irsaliye OCR yuklemeleri (bkz. docs/invoice-ocr.md)
+	OpenRouter  string   // sohbet asistaninin model servisi (bkz. docs/chatbot.md)
 }
 
 func env(key, def string) string {
@@ -49,5 +50,6 @@ func Load() Config {
 		GoldenDir:   env("GOLDEN_DIR", "../docs/golden"),
 		MLURL:       env("ML_URL", "http://localhost:8000"),
 		UploadsDir:  env("UPLOADS_DIR", "./uploads"),
+		OpenRouter:  env("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
 	}
 }

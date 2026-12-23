@@ -116,7 +116,13 @@ export interface LotNoSuggestion {
 export interface AppSettings {
   cutting_default_allocation_method: CuttingAllocationMethod
   cutting_weight_tolerance_kg: Decimal
+  chatbot_model: string
+  chatbot_api_key_set: boolean // anahtarın kendisi sunucudan hiç dönmez
 }
+
+// Asistan (docs/chatbot.md): GET /chat/models, POST /chat
+export interface ChatModel { id: string; name: string }
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
 export interface LotPurchase {
   receipt_id: string

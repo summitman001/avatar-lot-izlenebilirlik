@@ -33,7 +33,7 @@ export default function Lots() {
   const [params] = useSearchParams()
   const qc = useQueryClient()
   const [q, setQ] = useState(params.get('q') ?? '')
-  const [status, setStatus] = useState<string | null>(params.get('status')) // Dashboard: ?status=blocked
+  const [status, setStatus] = useState<string | null>(params.get('status'))
   const [onlyMismatch, setOnlyMismatch] = useState(false)
   const [debouncedQ] = useDebouncedValue(q, 300)
   const [blockTarget, setBlockTarget] = useState<Lot | null>(null)
