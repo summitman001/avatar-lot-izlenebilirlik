@@ -144,11 +144,11 @@ birden çok kez çağrılabilir).
   sayfalama) — her kayıtta `ref_no` (ilgili sipariş/belge numarası, SQL `CASE` ile çözülür).
 - `PATCH /api/v1/anomaly-alerts/{id}` — `acknowledged`/`note` günceller; SADECE uyarının kendisini
   etkiler, hiçbir lotu/siparişi değiştirmez.
-- `GET /api/v1/anomaly-alerts/summary` — severity bazında AÇIK uyarı sayısı (web dashboard kartı).
+- `GET /api/v1/anomaly-alerts/summary` — severity bazında AÇIK uyarı sayısı (web üst çubuk zili ve menü rozeti).
 - `GET /production-orders/{id}` ve `GET /cutting-orders/{id}` yanıtlarına `anomaly_alerts` dizisi
   gömülüdür (`loadAnomalyAlerts`).
 - Web: sol menüde "Uyarılar" sayfası (liste + filtre + okundu işaretleme), üst barda açık kritik
-  uyarı rozeti, Dış Üretim/Parçalama detay sayfalarında uyarı kartı, Dashboard'da severity bazlı özet.
+  uyarı rozeti, Dış Üretim/Parçalama detay sayfalarında uyarı kartı.
 
 ## Sınırlılıklar
 

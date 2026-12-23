@@ -204,7 +204,7 @@ detayına yönlendirilirsiniz:
 - **İletişim Listesi (CSV)** butonu market adı, telefon, e-posta, lot, sevk, iade, kalan risk ve durum
   sütunlu bir CSV indirir.
 - Müşteriler tek tek "Onaylandı" yapılmadan **Kapat** `422` ile reddedilir.
-- Dashboard'da "Bloke Lot 2" ve "Aktif Geri Çağırma 1" görünür.
+- Lotlar sayfasında satışa kapalı 2 lot, Geri Çağırma sayfasında 1 açık geri çağırma görünür.
 
 Ekran görüntüsü: [geri-cagirma-rcl-2026-001.jpg](docs/screenshots/geri-cagirma-rcl-2026-001.jpg)
 
@@ -369,7 +369,7 @@ Test adları `backend/internal/integration/` (Go entegrasyon, gerçek MySQL), `b
 | Baseline karşılaştırma ve hata ölçümü | Var | `GET :8000/models`, Tahminler sayfası (MAE/MAPE), `GET /predictions/summary` | `ml/tests/test_evaluate.py`, `TestPredictionsListAndSummary`, [ml/reports/model_comparison.json](ml/reports/model_comparison.json) |
 | Veri azlığı sınırlılıkları | Var | Öğrenme eğrisi, sınırlılıklar bölümü | [ml-report.md](docs/ml-report.md) bölüm 5 ve 7, [ml-data.md](docs/ml-data.md) |
 | İsteğe bağlı: fatura okuma | Var | Fatura Okuma (öneri → düzeltme → onay), `POST /invoice-imports` | `TestInvoiceImportConfirmCreatesReceiptLotAndMovement`, `ml/tests/test_ocr.py`, [invoice-ocr.md](docs/invoice-ocr.md) |
-| İsteğe bağlı: anomali tespiti | Var | Uyarılar, Dashboard, detay kartları, `GET /anomaly-alerts` | `TestProductionAnomalyDetectedWhenMLUp`, `TestNegativeStockRuleIndependentOfML`, `ml/tests/test_anomaly.py`, [anomaly-integration.md](docs/anomaly-integration.md) |
+| İsteğe bağlı: anomali tespiti | Var | Uyarılar, üst çubuktaki zil, detay kartları, `GET /anomaly-alerts` | `TestProductionAnomalyDetectedWhenMLUp`, `TestNegativeStockRuleIndependentOfML`, `ml/tests/test_anomaly.py`, [anomaly-integration.md](docs/anomaly-integration.md) |
 
 ### Teknik gereksinimler
 

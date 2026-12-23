@@ -4,7 +4,7 @@ import { Group, Text, Title, UnstyledButton, type MantineSpacing } from '@mantin
 import { IconChartBar, IconChartLine, type TablerIcon } from '@tabler/icons-react'
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { money, num } from '../lib/format'
+import { num } from '../lib/format'
 
 // Özet kartları filtreden bağımsız, bu limitle çekilen listeden hesaplanır (backend MaxLimit).
 export const SUMMARY_LIMIT = 1000
@@ -31,55 +31,6 @@ export function PageHeader({ eyebrow, title, badges, actions, mb = 'lg' }: {
 export interface StatSegment { label: string; value: number; color: string }
 
 export interface StatPoint { label: string; value: number }
-
-function utcDayFromDate(d: Date, offsetDays = 0): string {
-  const copy = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + offsetDays))
-  return copy.toISOString().slice(0, 10)
-}
-
-// Kayıtlardan son `days` günün günlük serisini üretir (etiket: GG/AA).
-// Tüm kayıtlar pencerenin gerisinde kalmışsa pencere en son kayıt gününe hizalanır.
-export function dailySeries<T>(
-  items: T[] | undefined,
-  getDate: (item: T) => string | null | undefined,
-  days = 30,
-  getWeight?: (item: T) => number,
-): StatPoint[] | undefined {
-  if (!items) return undefined
-  const today = new Date()
-  const todayKey = utcDayFromDate(today, 0)
-  const defaultStart = utcDayFromDate(today, 1 - days)
-
-  const parsed: { day: string; w: number }[] = []
-  let latestDay = ''
-  for (const it of items) {
-    const raw = getDate(it)
-    if (!raw) continue
-    const day = raw.slice(0, 10)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
-    const w = getWeight ? getWeight(it) : 1
-    parsed.push({ day, w: Number.isFinite(w) ? w : 0 })
-    if (day > latestDay) latestDay = day
-  }
-
-  let anchor = today
-  if (parsed.length > 0 && latestDay && latestDay < defaultStart) {
-    anchor = new Date(`${latestDay}T00:00:00Z`)
-  } else if (latestDay > todayKey) {
-    anchor = new Date(`${latestDay}T00:00:00Z`)
-  }
-
-  const dayKeys = Array.from({ length: days }, (_, i) => utcDayFromDate(anchor, i + 1 - days))
-  const byDay = new Map(dayKeys.map((k) => [k, 0]))
-  for (const p of parsed) {
-    if (byDay.has(p.day)) byDay.set(p.day, byDay.get(p.day)! + p.w)
-  }
-
-  return dayKeys.map((k) => ({
-    label: `${k.slice(8, 10)}/${k.slice(5, 7)}`,
-    value: byDay.get(k)!,
-  }))
-}
 
 const SEG_COLOR: Record<string, string> = {
   brand: 'var(--mantine-color-brand-filled)',
@@ -451,8 +402,6 @@ export function FilterChips({ value, onChange, options, allCount, allLabel = 'T�
     </Group>
   )
 }
-
-export const eur = (n: number) => money(n)
 
 export function countBy<T>(items: T[] | undefined, key: (t: T) => string): Record<string, number> {
   const out: Record<string, number> = {}

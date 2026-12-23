@@ -751,23 +751,134 @@ a:not([class]):hover {
   opacity: 0.6;
 }
 
+/* --- Genel Bakış ızgarası (pages/Dashboard.tsx) ---
+   Tek yüzey, ince çizgilerle bölünmüş 16 hücre: 1, 2 ve 4 sütunda da son satır tam dolar.
+   Üzerine gelince hücre, kenar çubuğundaki seçili satır gibi ters renge döner. */
+.home-wrap {
+  container: home / inline-size;
+}
+
+.home-grid {
+  display: grid;
+  grid-auto-rows: minmax(87px, 1fr);
+  gap: 1px;
+  overflow: clip;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--app-border);
+}
+
+.home-tile {
+  --home-dot: rgb(20 18 16 / 0.11);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: 8px;
+  text-align: center;
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  text-decoration: none;
+  transition: background-color 150ms, color 150ms;
+}
+
+[data-mantine-color-scheme='dark'] .home-tile {
+  --home-dot: rgb(237 232 222 / 0.11);
+}
+
+/* Özet kartlarındaki nokta-matris; sağ üstten sola doğru söner. */
+.home-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle, var(--home-dot) 1px, transparent 1px) 0 0 / 14px 14px;
+  -webkit-mask-image: linear-gradient(to bottom left, #000, transparent 55%);
+  mask-image: linear-gradient(to bottom left, #000, transparent 55%);
+}
+
+.home-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.home-name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.home-arrow {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  color: var(--mantine-color-dimmed);
+  transition: color 150ms;
+}
+
+.home-tile:hover,
+.home-tile:active {
+  --home-dot: rgb(243 239 230 / 0.2);
+  background: var(--side-text);
+  color: var(--side-bg);
+}
+
+[data-mantine-color-scheme='dark'] .home-tile:is(:hover, :active) {
+  --home-dot: rgb(20 18 16 / 0.2);
+}
+
+.home-tile:is(:hover, :active) .home-arrow {
+  color: color-mix(in srgb, var(--side-bg) 78%, var(--side-text));
+}
+
+/* Izgara taşanı kırptığı için halka hücrenin içine çizilir. */
+.home-tile:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+
+@container home (inline-size >= 480px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(136px, 1fr);
+  }
+
+  .home-tile {
+    gap: 12px;
+  }
+
+  .home-icon {
+    width: 64px;
+    height: 64px;
+  }
+
+  .home-name {
+    font-size: 21px;
+  }
+}
+
+/* Dört sütunda ızgara ekranın kalanını doldurur: 160 = üst çubuk 64 + sayfa boşlukları 40 + başlık 56. */
+@container home (inline-size >= 860px) {
+  .home-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-block-size: calc(100dvh - 160px);
+  }
+}
+
+@container home ((480px <= inline-size < 640px) or (860px <= inline-size < 1240px)) {
+  .home-grid {
+    grid-auto-rows: minmax(149px, 1fr);
+  }
+}
+
 /* --- Animasyonlar ---
-   Yalnızca anlamlı olan bir kez oynar: Dashboard'da satış çizgisi soldan sağa çizilir (ana sayı JS ile sayar).
-   Kartlar, tablo satırları ve sayfa blokları hareket etmez; tıklanabilir kart yalnızca kenarlık rengini değiştirir. */
-@keyframes chart-draw {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-.chart-draw {
-  animation: chart-draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
+   Kartlar, tablo satırları ve sayfa blokları hareket etmez; tıklanabilir kart yalnızca renk değiştirir. */
 .mantine-Table-tr {
   transition: background-color 120ms;
 }

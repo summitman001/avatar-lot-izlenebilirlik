@@ -41,9 +41,8 @@ import Settings from './pages/Settings'
 import StockMovements from './pages/StockMovements'
 import Traceability from './pages/Traceability'
 
-// Sol menü (ikon rayı).
-const MENU = [
-  { path: '/', label: 'Dashboard', icon: IconLayoutDashboard },
+// Sayfalar: sol menü, sayfa araması ve Genel Bakış ızgarası aynı listeyi kullanır.
+const PAGES = [
   { path: '/urunler', label: 'Ürünler', icon: IconBox },
   { path: '/lotlar', label: 'Lotlar', icon: IconStack2 },
   { path: '/stok-hareketleri', label: 'Stok Hareketleri', icon: IconArrowsExchange },
@@ -61,6 +60,9 @@ const MENU = [
   { path: '/raporlar', label: 'Raporlar', icon: IconReportAnalytics },
   { path: '/ayarlar', label: 'Ayarlar', icon: IconSettings },
 ]
+
+// Sol menü (ikon rayı).
+const MENU = [{ path: '/', label: 'Dashboard', icon: IconLayoutDashboard }, ...PAGES]
 
 function ApiStatus() {
   const { isSuccess, isError, isLoading } = useQuery({
@@ -259,7 +261,7 @@ export default function App() {
         {/* Yol değişince sayfa sıfırdan kurulur; aynı detay sayfasında başka kayda geçilince eski form durumu kalmaz. */}
         <div key={location.pathname}>
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Dashboard pages={PAGES} />} />
             <Route path="/uyarilar" element={<AnomalyAlertsPage />} />
             <Route path="/urunler" element={<Products />} />
             <Route path="/lotlar" element={<Lots />} />

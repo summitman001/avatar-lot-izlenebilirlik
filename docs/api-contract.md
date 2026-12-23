@@ -839,7 +839,7 @@ yeniden eskiye.
 { "critical": 2, "warning": 1, "info": 0, "total": 3 }
 ```
 
-Severity bazında AÇIK (`acknowledged=false`) uyarı sayısı (web dashboard kartı/üst bar rozeti için).
+Severity bazında AÇIK (`acknowledged=false`) uyarı sayısı (web üst çubuk zili ve menü rozeti için).
 
 ### Detay yanıtlarına gömülü uyarılar
 
