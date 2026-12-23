@@ -1,10 +1,10 @@
 import {
-  ActionIcon, AppShell, Group, Indicator, Kbd, Select, Text, Tooltip, UnstyledButton,
+  ActionIcon, AppShell, Group, Indicator, Kbd, Popover, Select, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme, type ComboboxItem, type OptionsFilter,
 } from '@mantine/core'
 import { useHotkeys, useLocalStorage } from '@mantine/hooks'
 import {
-  IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconFileInvoice,
+  IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconChevronRight, IconDotsCircleHorizontal, IconFileInvoice,
   IconLayoutDashboard, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMeat, IconMoon, IconRoute, IconScale, IconSearch, IconShoppingCart, IconStack2,
   IconRecycle, IconReportAnalytics, IconSettings, IconSun, IconTruckDelivery,
 } from '@tabler/icons-react'
@@ -43,27 +43,39 @@ import StockMovements from './pages/StockMovements'
 import Traceability from './pages/Traceability'
 
 // Sayfalar: sol menü, sayfa araması ve Genel Bakış ızgarası aynı listeyi kullanır.
-const PAGES = [
-  { path: '/urunler', label: 'Ürünler', icon: IconBox },
-  { path: '/lotlar', label: 'Lotlar', icon: IconStack2 },
-  { path: '/stok-hareketleri', label: 'Stok Hareketleri', icon: IconArrowsExchange },
-  { path: '/alislar', label: 'Alışlar', icon: IconTruckDelivery },
-  { path: '/hayvan-girisi', label: 'Hayvan Alımı', icon: IconScale },
-  { path: '/fatura-okuma', label: 'Fatura Okuma', icon: IconFileInvoice },
-  { path: '/dis-uretim', label: 'Dış Üretim', icon: IconBuildingFactory2 },
-  { path: '/parcalama', label: 'Parçalama', icon: IconMeat },
-  { path: '/yeniden-isleme', label: 'Yeniden İşleme', icon: IconRecycle },
-  { path: '/satis-sevkiyat', label: 'Satış/Sevkiyat', icon: IconShoppingCart },
-  { path: '/izlenebilirlik', label: 'İzlenebilirlik', icon: IconRoute },
-  { path: '/geri-cagirma', label: 'Geri Çağırma', icon: IconArrowBackUp },
+const SECTIONS = [
+  { title: 'Stok', pages: [
+    { path: '/urunler', label: 'Ürünler', icon: IconBox },
+    { path: '/lotlar', label: 'Lotlar', icon: IconStack2 },
+    { path: '/stok-hareketleri', label: 'Stok Hareketleri', icon: IconArrowsExchange },
+  ] },
+  { title: 'Alış', pages: [
+    { path: '/alislar', label: 'Alışlar', icon: IconTruckDelivery },
+    { path: '/hayvan-girisi', label: 'Hayvan Alımı', icon: IconScale },
+    { path: '/fatura-okuma', label: 'Fatura Okuma', icon: IconFileInvoice },
+  ] },
+  { title: 'Üretim', pages: [
+    { path: '/dis-uretim', label: 'Dış Üretim', icon: IconBuildingFactory2 },
+    { path: '/parcalama', label: 'Parçalama', icon: IconMeat },
+    { path: '/yeniden-isleme', label: 'Yeniden İşleme', icon: IconRecycle },
+  ] },
+  { title: 'Satış ve Takip', pages: [
+    { path: '/satis-sevkiyat', label: 'Satış/Sevkiyat', icon: IconShoppingCart },
+    { path: '/izlenebilirlik', label: 'İzlenebilirlik', icon: IconRoute },
+    { path: '/geri-cagirma', label: 'Geri Çağırma', icon: IconArrowBackUp },
+  ] },
+]
+
+// Menüde "Dahası" altında açılan sayfalar.
+const MORE = [
   { path: '/tahminler', label: 'Tahminler', icon: IconChartLine },
   { path: '/uyarilar', label: 'Uyarılar', icon: IconAlertTriangle },
   { path: '/raporlar', label: 'Raporlar', icon: IconReportAnalytics },
   { path: '/ayarlar', label: 'Ayarlar', icon: IconSettings },
 ]
 
-// Sol menü (ikon rayı).
-const MENU = [{ path: '/', label: 'Dashboard', icon: IconLayoutDashboard }, ...PAGES]
+const HOME = { path: '/', label: 'Dashboard', icon: IconLayoutDashboard }
+const PAGES = [...SECTIONS.flatMap((s) => s.pages), ...MORE]
 
 function ApiStatus() {
   const { isSuccess, isError, isLoading } = useQuery({
@@ -126,7 +138,7 @@ function PageSearch() {
       searchValue={search}
       onSearchChange={setSearch}
       onChange={(path) => { if (path) { navigate(path); setSearch(''); ref.current?.blur() } }}
-      data={MENU.map((m) => ({ value: m.path, label: m.label }))}
+      data={[HOME, ...PAGES].map((m) => ({ value: m.path, label: m.label }))}
       filter={menuFilter}
       nothingFoundMessage="Sayfa bulunamadı"
       placeholder="Sayfa ara"
@@ -165,7 +177,7 @@ function ThemeSwitch({ expanded }: { expanded: boolean }) {
   const { setColorScheme } = useMantineColorScheme()
   const current = useComputedColorScheme('light')
   return (
-    <div className="app-rail app-rail-foot">
+    <>
       {SCHEMES.map(({ value, label, icon: Icon }) => (
         <Tooltip key={value} label={label} position="right" disabled={expanded}>
           <UnstyledButton
@@ -181,38 +193,87 @@ function ThemeSwitch({ expanded }: { expanded: boolean }) {
           </UnstyledButton>
         </Tooltip>
       ))}
-    </div>
+    </>
   )
 }
 
 // Dar halde etiketler `.rail-link` içinde kırpılır; genişleyince görünür (ad, ekran okuyucuya her zaman açık).
+function RailLink({ page: { path, label, icon: Icon }, expanded, count = 0, onClick }: {
+  page: typeof HOME; expanded: boolean; count?: number; onClick?: () => void
+}) {
+  return (
+    <Tooltip label={label} position="right" disabled={expanded}>
+      <RouterLink to={path} end={path === '/'} className="rail-link" onClick={onClick}>
+        <Icon size={20} stroke={1.7} />
+        <span>{label}</span>
+        {count > 0 && <span className="rail-count">{count}</span>}
+      </RouterLink>
+    </Tooltip>
+  )
+}
+
 function NavRail({ expanded }: { expanded: boolean }) {
-  const critical = useAlertSummary().data?.critical ?? 0
   return (
     <nav className="app-rail app-rail-main" aria-label="Ana menü">
-        {MENU.map(({ path, label, icon: Icon }) => (
-          <Tooltip key={path} label={label} position="right" disabled={expanded}>
-            <RouterLink to={path} end={path === '/'} className="rail-link">
-              <Icon size={20} stroke={1.7} />
-              <span>{label}</span>
-              {path === '/uyarilar' && critical > 0 && <span className="rail-count">{critical}</span>}
-            </RouterLink>
-          </Tooltip>
-        ))}
+      <RailLink page={HOME} expanded={expanded} />
+      {SECTIONS.map(({ title, pages }) => (
+        <div key={title} className="rail-group" role="group" aria-label={title}>
+          <span className="rail-title" aria-hidden><span>{title}</span></span>
+          {pages.map((p) => <RailLink key={p.path} page={p} expanded={expanded} />)}
+        </div>
+      ))}
     </nav>
   )
 }
 
-// Kenar çubuğunun tepesi: kırmızı işaret + ad. Dar halde yalnızca işaret görünür (ad çubuk genişliğinde kırpılır).
-function Brand() {
+// Az kullanılan sayfalar: menünün sağına açılan küçük pencere. Kritik uyarı sayısı kapalıyken de düğmede görünür.
+function NavMore({ expanded }: { expanded: boolean }) {
+  const { pathname } = useLocation()
+  const [opened, setOpened] = useState(false)
+  const critical = useAlertSummary().data?.critical ?? 0
   return (
-    <RouterLink to="/" className="app-brand" aria-label="Lot İzlenebilirlik: Dashboard">
-      <span className="app-brand-mark"><IconMeat size={20} stroke={1.8} /></span>
-      <span className="app-brand-text">
-        <span className="app-brand-name">Lot İzlenebilirlik</span>
-        <span className="app-brand-sub">Üretim · Maliyet · İzlenebilirlik</span>
-      </span>
-    </RouterLink>
+    <Popover opened={opened} onChange={setOpened} position="right-end" offset={18} width={208} radius="md" shadow="md" trapFocus returnFocus>
+      <Tooltip label="Dahası" position="right" disabled={expanded || opened}>
+        <Popover.Target>
+          <UnstyledButton
+            className="rail-link"
+            aria-current={MORE.some((p) => p.path === pathname) || undefined}
+            data-open={opened || undefined}
+            onClick={() => setOpened((o) => !o)}
+          >
+            <IconDotsCircleHorizontal size={20} stroke={1.7} />
+            <span>Dahası</span>
+            {critical > 0 && <span className="rail-count">{critical}</span>}
+            <IconChevronRight className="rail-chevron" size={16} stroke={1.7} />
+          </UnstyledButton>
+        </Popover.Target>
+      </Tooltip>
+      <Popover.Dropdown className="rail-more">
+        <nav className="app-rail" aria-label="Dahası">
+          {MORE.map((p) => (
+            <RailLink key={p.path} page={p} expanded count={p.path === '/uyarilar' ? critical : 0} onClick={() => setOpened(false)} />
+          ))}
+        </nav>
+      </Popover.Dropdown>
+    </Popover>
+  )
+}
+
+// Kenar çubuğunun tepesi: işaret + ad, sağ köşede daraltma düğmesi. Dar halde yalnızca düğme kalır.
+function NavHead({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+  const label = expanded ? 'Menüyü daralt' : 'Menüyü genişlet'
+  return (
+    <div className="app-nav-head">
+      <RouterLink to="/" className="app-brand" aria-label="Lot İzlenebilirlik: Dashboard">
+        <span className="app-brand-mark"><IconMeat size={16} stroke={1.8} /></span>
+        Lot İzlenebilirlik
+      </RouterLink>
+      <Tooltip label={label} position="right">
+        <ActionIcon className="app-nav-toggle" size={36} aria-label={label} aria-expanded={expanded} onClick={onToggle}>
+          {expanded ? <IconLayoutSidebarLeftCollapse size={20} /> : <IconLayoutSidebarLeftExpand size={20} />}
+        </ActionIcon>
+      </Tooltip>
+    </div>
   )
 }
 
@@ -227,28 +288,17 @@ export default function App() {
     // breakpoint 0: dar ikon rayı mobilde de açık kalır (hamburger menü yok). 72 = 48 satır + 2×12 iç boşluk.
     <AppShell layout="alt" header={{ height: 64 }} navbar={{ width: navExpanded ? 232 : 72, breakpoint: 0 }} padding="lg" withBorder={false}>
       <AppShell.Navbar className="app-nav" data-collapsed={!navExpanded || undefined}>
-        <Brand />
+        <NavHead expanded={navExpanded} onToggle={() => setNavExpanded((v) => !v)} />
         <NavRail expanded={navExpanded} />
-        <ThemeSwitch expanded={navExpanded} />
+        <div className="app-rail app-rail-foot">
+          <NavMore expanded={navExpanded} />
+          <ThemeSwitch expanded={navExpanded} />
+        </div>
       </AppShell.Navbar>
       <AppShell.Header className="app-header" px="lg">
         {/* Üç sütun: arama, yan sütunların genişliğinden bağımsız olarak tam ortada kalır. */}
         <div className="app-bar">
-          <div>
-            <Tooltip label={navExpanded ? 'Menüyü daralt' : 'Menüyü genişlet'}>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={36}
-                radius="xl"
-                aria-label={navExpanded ? 'Menüyü daralt' : 'Menüyü genişlet'}
-                aria-expanded={navExpanded}
-                onClick={() => setNavExpanded((v) => !v)}
-              >
-                {navExpanded ? <IconLayoutSidebarLeftCollapse size={20} /> : <IconLayoutSidebarLeftExpand size={20} />}
-              </ActionIcon>
-            </Tooltip>
-          </div>
+          <span />
           <div>
             <PageSearch />
           </div>
@@ -265,7 +315,8 @@ export default function App() {
             <Route path="/" element={<Dashboard pages={PAGES} />} />
             <Route path="/uyarilar" element={<AnomalyAlertsPage />} />
             <Route path="/urunler" element={<Products />} />
-            <Route path="/lotlar" element={<Lots />} />
+            {/* key: Lotlar açıkken asistanın süzgeçli bağlantısına basılınca süzgeç uygulansın. */}
+            <Route path="/lotlar" element={<Lots key={location.key} />} />
             <Route path="/lotlar/no/:lotNo" element={<LotDetail />} />
             <Route path="/lotlar/:id" element={<LotDetail />} />
             <Route path="/stok-hareketleri" element={<StockMovements />} />

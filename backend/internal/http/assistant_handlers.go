@@ -35,10 +35,10 @@ func (h *handlers) chat(w nethttp.ResponseWriter, r *nethttp.Request) {
 	rc, deadline := nethttp.NewResponseController(w), time.Now().Add(assistant.ReplyTimeout+5*time.Second)
 	_ = rc.SetReadDeadline(deadline)
 	_ = rc.SetWriteDeadline(deadline)
-	reply, err := h.assistant.Reply(r.Context(), settings.ChatbotAPIKey, settings.ChatbotModel, req.Messages)
+	answer, err := h.assistant.Reply(r.Context(), h.store, settings.ChatbotAPIKey, settings.ChatbotModel, req)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, nethttp.StatusOK, map[string]string{"reply": reply})
+	writeJSON(w, nethttp.StatusOK, answer)
 }

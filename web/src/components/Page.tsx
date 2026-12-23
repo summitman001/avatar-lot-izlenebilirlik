@@ -5,6 +5,7 @@ import { IconChartBar, IconChartLine, type TablerIcon } from '@tabler/icons-reac
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { num } from '../lib/format'
+import PageGuide from './PageGuide'
 
 // Özet kartları filtreden bağımsız, bu limitle çekilen listeden hesaplanır (backend MaxLimit).
 export const SUMMARY_LIMIT = 1000
@@ -18,7 +19,11 @@ export function PageHeader({ eyebrow, title, badges, actions, mb = 'lg' }: {
       <div>
         {eyebrow && <Text size="sm" c="dimmed" mb={2}>{eyebrow}</Text>}
         <Group gap="sm">
-          <Title order={1} fz={30} lh={1.15}>{title}</Title>
+          {/* Düğme başlıktan ayrı satıra düşmesin. */}
+          <Group gap={6} wrap="nowrap">
+            <PageGuide />
+            <Title order={1} fz={30} lh={1.15}>{title}</Title>
+          </Group>
           {badges}
         </Group>
       </div>

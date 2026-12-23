@@ -14,6 +14,7 @@
 
 ## Sayfalar (sol menü)
 
+- Menü dört başlığa ayrılır: Stok, Alış, Üretim, Satış ve Takip. Tahminler, Uyarılar, Raporlar ve Ayarlar menünün altındaki "Dahası" düğmesiyle açılır.
 - Ürünler: ürün listesi, birim, satış fiyatı, raf ömrü.
 - Lotlar: bütün lotlar; Blokla, Transfer, Fire işlemleri. Lot numarasına tıklayınca detay açılır.
 - Stok Hareketleri: her giriş ve çıkış.
@@ -30,6 +31,7 @@
 - Uyarılar: olağan dışı fire, verim, maliyet ve stok.
 - Raporlar: Parti Kârlılığı, Verim Karşılaştırması, Üretim ve Tam Maliyet, Ay Sonu Stok Değerleme. CSV indir ve Yazdır düğmeleri vardır.
 - Ayarlar: varsayılan maliyet dağıtım yöntemi, tartı toleransı, asistan ayarları.
+- Her sayfada başlığın solundaki i düğmesi, o sayfadaki düğme ve sütunların ne işe yaradığını adım adım gösterir.
 - Üstteki arama kutusu (Ctrl K) yalnızca sayfa adı arar. Lot aramak için Lotlar veya İzlenebilirlik kullanılır.
 
 ## İşler nasıl yapılır
@@ -46,6 +48,8 @@
 - Yeniden işleme: Yeniden İşleme > Yeni yeniden işleme > girdi lotları ve çıkan ürün. Maliyet kendiliğinden taşınır.
 - Geri çağırma: İzlenebilirlik'te lotu aç > "Bu lottan geri çağırma başlat" > sebep yaz. Her müşteri "Onaylandı" olmadan kapatılamaz. Kapatmak lotları satışa açmaz.
 - Uyarı kapatma: Uyarılar > "Okundu İşaretle". Uyarılar hiçbir işi durdurmaz.
+- Asistanın hazırladığı kart: fire, bloklama, karantina veya uyarıyı okundu yapma. Karttaki bilgiler kontrol edilip Onayla'ya basılınca kaydedilir; Vazgeç'e basılırsa hiçbir şey olmaz. Onaylanan fire silinemez.
+- Eski asistan konuşmaları: asistan penceresinin üstündeki saat simgesi. Konuşmaya tıklayınca kaldığı yerden devam edilir. Son 30 konuşma, yalnızca o tarayıcıda durur.
 - Ay sonu: açık emirleri kapat, eksi stokları düzelt, imha edilen malı fire yaz, Raporlar > Ay Sonu Stok Değerleme'de "Tarih itibarıyla" kutusuna ayın son gününü yaz.
 
 ## Sık karşılaşılan durumlar
