@@ -12,6 +12,8 @@ import (
 const (
 	settingCuttingMethod    = "cutting_default_allocation_method"
 	settingCuttingTolerance = "cutting_weight_tolerance_kg"
+	settingChatbotModel     = "chatbot_model"
+	settingChatbotAPIKey    = "chatbot_api_key"
 )
 
 // getSettings tabloda olmayan anahtarlar icin domain.DefaultAppSettings degerlerini doner.
@@ -36,6 +38,11 @@ func getSettings(ctx context.Context, q DBTX) (*domain.AppSettings, error) {
 				return nil, err
 			}
 			out.CuttingWeightToleranceKg = domain.NewQty(d)
+		case settingChatbotModel:
+			out.ChatbotModel = value
+		case settingChatbotAPIKey:
+			// shortcut: anahtar tabloda duz metin durur, veritabani veya yedegi paylasilacaksa sifrelenmeli.
+			out.ChatbotAPIKey, out.ChatbotAPIKeySet = value, value != ""
 		}
 	}
 	return &out, rows.Err()
@@ -54,6 +61,12 @@ func (s *Store) UpdateSettings(ctx context.Context, req domain.UpdateAppSettings
 		}
 		if req.CuttingWeightToleranceKg != nil {
 			values[settingCuttingTolerance] = req.CuttingWeightToleranceKg.StringFixed(domain.QtyScale)
+		}
+		if req.ChatbotModel != nil {
+			values[settingChatbotModel] = *req.ChatbotModel
+		}
+		if req.ChatbotAPIKey != nil {
+			values[settingChatbotAPIKey] = *req.ChatbotAPIKey
 		}
 		for key, value := range values {
 			if _, err := tx.ExecContext(ctx,

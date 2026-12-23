@@ -737,6 +737,7 @@ Dokümanlar:
 - [docs/cutting.md](docs/cutting.md): parçalama ve maliyet dağıtımı
 - [docs/ml-report.md](docs/ml-report.md), [docs/ml-data.md](docs/ml-data.md): ML raporu ve sentetik veri
 - [docs/anomaly-integration.md](docs/anomaly-integration.md), [docs/invoice-ocr.md](docs/invoice-ocr.md): isteğe bağlı özellikler
+- [docs/chatbot.md](docs/chatbot.md): sohbet asistanı, kimlik dosyaları
 - [docs/android-integration.md](docs/android-integration.md), [android/README.md](android/README.md): Android
 - [docs/HANDOFF.md](docs/HANDOFF.md): geliştirici devir notu
 

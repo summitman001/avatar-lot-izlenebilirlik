@@ -13,6 +13,7 @@ import { useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink as RouterLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { API_URL, apiGet, type AnomalyAlertSummary } from './lib/api'
+import ChatPanel from './components/ChatPanel'
 import AnimalIntakeDetail from './pages/AnimalIntakeDetail'
 import AnimalIntakes from './pages/AnimalIntakes'
 import AnomalyAlertsPage from './pages/AnomalyAlerts'
@@ -292,6 +293,7 @@ export default function App() {
           </Routes>
         </div>
       </AppShell.Main>
+      <ChatPanel />
     </AppShell>
   )
 }
