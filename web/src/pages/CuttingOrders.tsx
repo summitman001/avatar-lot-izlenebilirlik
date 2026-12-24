@@ -16,6 +16,7 @@ import { qty } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
 import HerdLoader from '../components/HerdLoader'
+import ChopScreen, { withChop } from '../components/ChopScreen'
 
 const STATUS: Record<CuttingOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
@@ -117,20 +118,20 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   const totalKg = sumKg(inputs.map((r) => (r.weight === '' ? 0 : r.weight)))
 
   const create = useMutation({
-    mutationFn: () =>
-      apiPost<CuttingOrder>('/cutting-orders', {
-        order_no: orderNo || undefined,
-        recipe_id: recipeId,
-        inputs: inputs.map((r) => ({ lot_id: r.lotId, input_weight_kg: String(r.weight) })),
-        allocation_method: allocationMethod,
-        cut_at: new Date().toISOString(),
-        cost_basis: costBasis || undefined,
-        resolution_note: resolutionNote || undefined,
-      }),
+    meta: { quiet: true }, // kendi sahnesi var (ChopScreen)
+    mutationFn: () => withChop(apiPost<CuttingOrder>('/cutting-orders', {
+      order_no: orderNo || undefined,
+      recipe_id: recipeId,
+      inputs: inputs.map((r) => ({ lot_id: r.lotId, input_weight_kg: String(r.weight) })),
+      allocation_method: allocationMethod,
+      cut_at: new Date().toISOString(),
+      cost_basis: costBasis || undefined,
+      resolution_note: resolutionNote || undefined,
+    })),
     onSuccess: (order) => {
       qc.invalidateQueries({ queryKey: ['cutting-orders'] })
       onClose()
-      navigate(`/parcalama/${order.id}`)
+      navigate(`/parcalama/${order.id}`, { state: { noHerd: true } }) // sahnenin ardından sürü de çıkmasın
     },
     onError: (e) => setFormError(err(e)),
   })
@@ -140,83 +141,86 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   }))
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni Parçalama Emri" size="lg">
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      <Select
-        label="Reçete"
-        placeholder="Parçalama reçetesi seçin"
-        required
-        data={recipes.data?.items.map((r) => ({ value: r.id, label: `${r.name} (${r.code})` })) ?? []}
-        value={recipeId}
-        onChange={setRecipeId}
-        mb="sm"
-      />
-      <Text size="sm" fw={500}>Giriş lotları</Text>
-      <Text size="xs" c="dimmed" mb={6}>Birden fazla lot birlikte parçalanabilir; maliyet ve izlenebilirlik ağırlıklarına göre paylaştırılır.</Text>
-      <Stack gap="xs" mb="xs">
-        {inputs.map((r, i) => (
-          <Group key={r.key} gap="xs" wrap="nowrap" align="flex-start">
-            <Select
-              flex={1}
-              aria-label={`${i + 1}. giriş lotu`}
-              placeholder="Aktif lot seçin"
-              data={lotOptions.filter((o) => o.value === r.lotId || !inputs.some((x) => x.lotId === o.value))}
-              value={r.lotId}
-              onChange={(v) => updateInput(r.key, { lotId: v })}
-              searchable
-            />
-            <NumberInput w={130} aria-label={`${i + 1}. lotun ağırlığı (kg)`} placeholder="kg" min={0} decimalScale={3} hideControls
-              value={r.weight} onChange={(v) => updateInput(r.key, { weight: v === '' ? '' : Number(v) })}
-              rightSection={<Text size="xs" c="dimmed">kg</Text>} rightSectionPointerEvents="none" />
-            <ActionIcon mt={4} color="red" variant="subtle" aria-label="Lotu çıkar" disabled={inputs.length === 1}
-              onClick={() => setInputs((rs) => rs.filter((x) => x.key !== r.key))}>
-              <IconTrash size={16} />
-            </ActionIcon>
-          </Group>
-        ))}
-      </Stack>
-      <Group justify="space-between" mb="sm">
-        <Button size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => setInputs((rs) => [...rs, emptyInput()])}>
-          Lot ekle
-        </Button>
-        <Text size="sm" fw={600}>Toplam giriş: {qty(totalKg.toFixed(3), 'kg')}</Text>
-      </Group>
-      <Group grow mb="sm" align="flex-start">
-        <TextInput label="Emir No (opsiyonel)" placeholder="CUT-2026-NNN" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} />
+    <>
+      {create.isPending && <ChopScreen />}
+      <Modal opened={opened} onClose={onClose} title="Yeni Parçalama Emri" size="lg">
+        {formError && <Alert color="red" mb="sm">{formError}</Alert>}
         <Select
-          label="Dağıtım Yöntemi"
-          description="Varsayılanı Ayarlar'dan gelir"
-          allowDeselect={false}
-          data={(Object.keys(ALLOCATION_METHOD_LABEL) as CuttingAllocationMethod[]).map((m) => ({ value: m, label: ALLOCATION_METHOD_LABEL[m] }))}
-          value={allocationMethod}
-          onChange={(v) => setPickedMethod(v as CuttingAllocationMethod)}
+          label="Reçete"
+          placeholder="Parçalama reçetesi seçin"
+          required
+          data={recipes.data?.items.map((r) => ({ value: r.id, label: `${r.name} (${r.code})` })) ?? []}
+          value={recipeId}
+          onChange={setRecipeId}
+          mb="sm"
         />
-      </Group>
-      <Text size="xs" c="dimmed" mb={4}>
-        Bir giriş lotunun alış belgesinde tutar uyuşmazlığı varsa (ör. hesaplanan ≠ beyan edilen), hangi
-        esasın kullanılacağını ve nedenini aşağıda belirtin — aksi halde emir kapatılamaz.
-      </Text>
-      <Group grow mb="sm">
-        <Select
-          label="Maliyet Esası (uyuşmazlık varsa zorunlu)"
-          placeholder="Belirtilmedi"
-          clearable
-          data={[{ value: 'computed', label: 'Hesaplanan (kg × birim fiyat)' }, { value: 'declared', label: 'Beyan edilen (belge toplamı)' }]}
-          value={costBasis}
-          onChange={setCostBasis}
-        />
-      </Group>
-      <Textarea label="Not (uyuşmazlık varsa zorunlu)" value={resolutionNote} onChange={(e) => setResolutionNote(e.currentTarget.value)} mb="md" minRows={2} />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled"
-          loading={create.isPending}
-          disabled={!recipeId || !inputsValid}
-          onClick={() => create.mutate()}
-        >
-          Oluştur
-        </Button>
-      </Group>
-    </Modal>
+        <Text size="sm" fw={500}>Giriş lotları</Text>
+        <Text size="xs" c="dimmed" mb={6}>Birden fazla lot birlikte parçalanabilir; maliyet ve izlenebilirlik ağırlıklarına göre paylaştırılır.</Text>
+        <Stack gap="xs" mb="xs">
+          {inputs.map((r, i) => (
+            <Group key={r.key} gap="xs" wrap="nowrap" align="flex-start">
+              <Select
+                flex={1}
+                aria-label={`${i + 1}. giriş lotu`}
+                placeholder="Aktif lot seçin"
+                data={lotOptions.filter((o) => o.value === r.lotId || !inputs.some((x) => x.lotId === o.value))}
+                value={r.lotId}
+                onChange={(v) => updateInput(r.key, { lotId: v })}
+                searchable
+              />
+              <NumberInput w={130} aria-label={`${i + 1}. lotun ağırlığı (kg)`} placeholder="kg" min={0} decimalScale={3} hideControls
+                value={r.weight} onChange={(v) => updateInput(r.key, { weight: v === '' ? '' : Number(v) })}
+                rightSection={<Text size="xs" c="dimmed">kg</Text>} rightSectionPointerEvents="none" />
+              <ActionIcon mt={4} color="red" variant="subtle" aria-label="Lotu çıkar" disabled={inputs.length === 1}
+                onClick={() => setInputs((rs) => rs.filter((x) => x.key !== r.key))}>
+                <IconTrash size={16} />
+              </ActionIcon>
+            </Group>
+          ))}
+        </Stack>
+        <Group justify="space-between" mb="sm">
+          <Button size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => setInputs((rs) => [...rs, emptyInput()])}>
+            Lot ekle
+          </Button>
+          <Text size="sm" fw={600}>Toplam giriş: {qty(totalKg.toFixed(3), 'kg')}</Text>
+        </Group>
+        <Group grow mb="sm" align="flex-start">
+          <TextInput label="Emir No (opsiyonel)" placeholder="CUT-2026-NNN" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} />
+          <Select
+            label="Dağıtım Yöntemi"
+            description="Varsayılanı Ayarlar'dan gelir"
+            allowDeselect={false}
+            data={(Object.keys(ALLOCATION_METHOD_LABEL) as CuttingAllocationMethod[]).map((m) => ({ value: m, label: ALLOCATION_METHOD_LABEL[m] }))}
+            value={allocationMethod}
+            onChange={(v) => setPickedMethod(v as CuttingAllocationMethod)}
+          />
+        </Group>
+        <Text size="xs" c="dimmed" mb={4}>
+          Bir giriş lotunun alış belgesinde tutar uyuşmazlığı varsa (ör. hesaplanan ≠ beyan edilen), hangi
+          esasın kullanılacağını ve nedenini aşağıda belirtin — aksi halde emir kapatılamaz.
+        </Text>
+        <Group grow mb="sm">
+          <Select
+            label="Maliyet Esası (uyuşmazlık varsa zorunlu)"
+            placeholder="Belirtilmedi"
+            clearable
+            data={[{ value: 'computed', label: 'Hesaplanan (kg × birim fiyat)' }, { value: 'declared', label: 'Beyan edilen (belge toplamı)' }]}
+            value={costBasis}
+            onChange={setCostBasis}
+          />
+        </Group>
+        <Textarea label="Not (uyuşmazlık varsa zorunlu)" value={resolutionNote} onChange={(e) => setResolutionNote(e.currentTarget.value)} mb="md" minRows={2} />
+        <Group justify="flex-end">
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled"
+            loading={create.isPending}
+            disabled={!recipeId || !inputsValid}
+            onClick={() => create.mutate()}
+          >
+            Oluştur
+          </Button>
+        </Group>
+      </Modal>
+    </>
   )
 }

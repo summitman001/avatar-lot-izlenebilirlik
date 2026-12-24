@@ -24,6 +24,7 @@ import {
 import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
 import HerdLoader from '../components/HerdLoader'
+import ChopScreen, { withChop } from '../components/ChopScreen'
 
 function errMsg(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -67,10 +68,11 @@ export default function AnimalIntakeDetail() {
   })
 
   const createCuttingOrder = useMutation({
-    mutationFn: () => apiPost<CuttingOrder>(`/animal-intakes/${id}/cutting-order`, {}),
+    meta: { quiet: true }, // kendi sahnesi var (ChopScreen)
+    mutationFn: () => withChop(apiPost<CuttingOrder>(`/animal-intakes/${id}/cutting-order`, {})),
     onSuccess: (order) => {
       invalidate()
-      navigate(`/parcalama/${order.id}`)
+      navigate(`/parcalama/${order.id}`, { state: { noHerd: true } }) // sahnenin ardından sürü de çıkmasın
     },
     onError: (e) => setActionError(errMsg(e)),
   })
@@ -91,6 +93,7 @@ export default function AnimalIntakeDetail() {
 
   return (
     <Stack>
+      {createCuttingOrder.isPending && <ChopScreen />}
       <div className="no-print">
         <PageHeader
           mb="xs"

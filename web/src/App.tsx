@@ -345,7 +345,7 @@ export default function App() {
           </Routes>
         </div>
       </AppShell.Main>
-      <RouteHerd key={location.pathname} />
+      {!location.state?.noHerd && <RouteHerd key={location.pathname} />}
       <BusyHerd />
       <ChatPanel />
     </AppShell>
