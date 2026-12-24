@@ -1,4 +1,4 @@
-import { Alert, Badge, CloseButton, Group, Loader, Select, Text } from '@mantine/core'
+import { Alert, Badge, CloseButton, Group, Select, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { LotLink } from '../components/LotLink'
 import { apiGet, type List, type StockMovement, type Warehouse } from '../lib/api'
 import { qty, unitCost } from '../lib/format'
 import { refTypeLabel } from '../lib/messages'
+import HerdLoader from '../components/HerdLoader'
 
 // Lot hareketleri raporu (Bölüm 6: "en azından … lot hareketleri … raporları gösterilmelidir";
 // Görev 1: "tüm maliyet ve stok hareketleri geçmişe dönük incelenebilir olmalıdır").
@@ -70,7 +71,7 @@ export default function StockMovements() {
           data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []} />
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

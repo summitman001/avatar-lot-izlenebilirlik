@@ -1,4 +1,4 @@
-import { Alert, Anchor, Card, Group, Loader, SimpleGrid, Select, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Card, Group, SimpleGrid, Select, Stack, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
@@ -10,6 +10,7 @@ import {
 import { num, pct } from '../lib/format'
 import { modelLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -118,7 +119,7 @@ export default function Predictions() {
       </>} />
 
       {summary.error && <Alert color="red">{err(summary.error)}</Alert>}
-      {summary.isLoading && <Loader />}
+      {summary.isLoading && <HerdLoader />}
       {summary.data && (
         <SimpleGrid cols={{ base: 1, md: 2 }}>
           <SummaryCard title="Dış Üretim — Teslim Edilen Adet" link="/dis-uretim" entry={summary.data.production} />
@@ -135,7 +136,7 @@ export default function Predictions() {
       </Group>
 
       {list.error && <Alert color="red">{err(list.error)}</Alert>}
-      {list.isLoading && <Loader />}
+      {list.isLoading && <HerdLoader />}
       {list.data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

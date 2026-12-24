@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Loader, Modal, NumberInput, Select, Text, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Modal, NumberInput, Select, Text, TextInput } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -9,6 +9,7 @@ import { qty as fmtQty, money, unitCost } from '../lib/format'
 import { uuidv7 } from '../lib/uuid7'
 import { PageHeader } from '../components/Page'
 import { LotLink } from '../components/LotLink'
+import HerdLoader from '../components/HerdLoader'
 
 // Yeniden işleme (Görev 3: "yeniden işleme … hareketleri lot bazında kaydedilir"). Girdi lotları
 // depodan tüketilir, yeni bir lot üretilir; maliyet aktarılır ve izleme bağlantısı kurulur.
@@ -28,7 +29,7 @@ export default function Reprocess() {
       <PageHeader eyebrow="Lotları tüketip yeni lot üret; maliyet ve izlenebilirlik aktarılır" title="Yeniden İşleme"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni yeniden işleme</Button>} />
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

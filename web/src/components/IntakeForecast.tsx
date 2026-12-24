@@ -1,5 +1,5 @@
 import {
-  Alert, Card, Group, Loader, Paper, SimpleGrid, Stack, Text,
+  Alert, Card, Group, Paper, SimpleGrid, Stack, Text,
 } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { Table } from './Table'
@@ -23,6 +23,7 @@ import { money, num, pct, unitCost } from '../lib/format'
 import { CarcassDiagram } from './CarcassDiagram'
 import { InlineSvg } from './InlineSvg'
 import { StatusText } from './StatusText'
+import HerdLoader from './HerdLoader'
 
 const LAMB_ICON: Partial<Record<IntakePartKey, string>> = {
   but: butIcon, kol: kolIcon, sirt: sirtIcon, kaburga: kaburgaIcon, gerdan: gerdanIcon, kiyma: kiymaIcon, fire: fireIcon,
@@ -49,10 +50,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
   if (isLoading) {
     return (
       <Card withBorder>
-        <Group gap="sm">
-          <Loader size="sm" />
-          <Text size="sm" c="dimmed">Parçalama tahmini hesaplanıyor…</Text>
-        </Group>
+        <HerdLoader compact label="Parçalama tahmini hesaplanıyor" />
       </Card>
     )
   }

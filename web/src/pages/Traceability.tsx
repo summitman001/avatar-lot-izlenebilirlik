@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LOT_STATUS, LotStatusBadge, RecallLink, isLotHeld, splitReason } from '../components/LotStatus'
 import { LotLink } from '../components/LotLink'
 import { PageHeader } from '../components/Page'
+import HerdLoader from '../components/HerdLoader'
 import {
   ApiError, apiGet, apiPost,
   type GenealogyResponse, type List, type Lot,
@@ -232,7 +233,7 @@ function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect:
         <Text size="xs" c="dimmed" mt={4} ml="md">Örnek: ET-2026-001</Text>
       </div>
       {error && <Alert color="red">{err(error)}</Alert>}
-      {isLoading && <Loader size="sm" />}
+      {isLoading && <HerdLoader compact />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
@@ -340,7 +341,7 @@ export default function Traceability() {
           <LotInfoCard lotId={selectedLotId} />
 
           {genealogyQuery.error && <Alert color="red">{genealogyQuery.error.message}</Alert>}
-          {genealogyQuery.isLoading && <Loader />}
+          {genealogyQuery.isLoading && <HerdLoader />}
           {genealogyQuery.data && <GenealogyTree data={genealogyQuery.data} onSelect={select} selectedLotId={selectedLotId} />}
 
           <Tabs defaultValue="forward">
@@ -349,11 +350,11 @@ export default function Traceability() {
               <Tabs.Tab value="backward">Geri İzleme</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="forward" pt="md">
-              {forwardQuery.isLoading && <Loader size="sm" />}
+              {forwardQuery.isLoading && <HerdLoader compact />}
               {forwardQuery.data && <ForwardPanel data={forwardQuery.data} />}
             </Tabs.Panel>
             <Tabs.Panel value="backward" pt="md">
-              {backwardQuery.isLoading && <Loader size="sm" />}
+              {backwardQuery.isLoading && <HerdLoader compact />}
               {backwardQuery.data && <BackwardPanel data={backwardQuery.data} />}
             </Tabs.Panel>
           </Tabs>

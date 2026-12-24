@@ -33,6 +33,7 @@ export default function ChatPanel() {
   const messages = chats.find((c) => c.id === chatId)?.messages ?? []
   // messages yalnızca yanıtlanmış mesajları tutar; hata olursa yazılan metin kutuya geri döner.
   const send = useMutation<ChatAnswer, ApiError, Entry>({
+    meta: { quiet: true }, // sohbetin kendi "yazıyor" göstergesi var
     mutationFn: (question) => apiPost('/chat', { messages: forModel([...messages, question]), page: pathname + search }),
     onSuccess: ({ reply, links, action }, question) => setChats((all) => {
       // Yeni kart gelince bekleyen eski kart kapanır: düzeltilen işlem iki kez kaydedilmesin.

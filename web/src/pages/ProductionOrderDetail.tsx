@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Anchor, Button, Card, Group, Loader, NumberInput, Select, SimpleGrid, Stack,
+  ActionIcon, Alert, Anchor, Button, Card, Group, NumberInput, Select, SimpleGrid, Stack,
   Stepper, Text, TextInput, Timeline, Tooltip,
 } from '@mantine/core'
 import { Table } from '../components/Table'
@@ -18,6 +18,7 @@ import { toCents } from '../lib/cutting'
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { EXPENSE_CATEGORIES, EXPENSE_GROUP_LABEL, expenseCategoryLabel, modelLabel, warningLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 const STEPS: ProductionOrder['status'][] = ['draft', 'materials_sent', 'received', 'closed']
 const STEP_LABEL: Record<ProductionOrder['status'], string> = {
@@ -60,7 +61,7 @@ export default function ProductionOrderDetail() {
     qc.invalidateQueries({ queryKey: ['production-orders'] })
   }
 
-  if (orderQuery.isLoading) return <Loader />
+  if (orderQuery.isLoading) return <HerdLoader />
   if (orderQuery.error) return <Alert color="red">{orderQuery.error.message}</Alert>
   const order = orderQuery.data!
 

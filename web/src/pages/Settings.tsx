@@ -1,9 +1,10 @@
-import { Alert, Button, Card, Group, Loader, NumberInput, PasswordInput, Radio, Select, Stack, Title } from '@mantine/core'
+import { Alert, Button, Card, Group, NumberInput, PasswordInput, Radio, Select, Stack, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PageHeader } from '../components/Page'
 import { apiGet, apiPut, type AppSettings, type ChatModel, type CuttingAllocationMethod, type List } from '../lib/api'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
+import HerdLoader from '../components/HerdLoader'
 
 const METHOD_HELP: Record<CuttingAllocationMethod, string> = {
   quantity: 'Alış maliyeti parçalara ağırlıkları oranında dağıtılır; her parçanın kg maliyeti aynı olur.',
@@ -17,7 +18,7 @@ export default function Settings() {
     <>
       <PageHeader eyebrow="Tüm kullanıcılar için geçerli varsayılanlar" title="Ayarlar" />
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && <Stack><SettingsForm initial={data} /><AssistantForm initial={data} /></Stack>}
     </>
   )

@@ -36,6 +36,7 @@ export default function ChatAction({ action, state, onState }: { action: Action;
   const card = useRef<HTMLDivElement>(null)
   const { title, save } = KINDS[action.type]
   const confirm = useMutation<unknown, ApiError>({
+    meta: { quiet: true },
     mutationFn: () => save(action),
     onSuccess: () => { onState('done'); qc.invalidateQueries() }, // açık sayfa hangisi olursa olsun yeni kaydı göstersin
   })
