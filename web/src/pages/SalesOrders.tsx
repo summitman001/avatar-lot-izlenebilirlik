@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Loader, Modal, NumberInput, Select, Text } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Select, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { ApiError, apiGet, apiPost, type Customer, type Item, type List, type Lot, type SalesOrder, type Warehouse } from '../lib/api'
 import { money, qty } from '../lib/format'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -35,7 +36,7 @@ export default function SalesOrders() {
           options={[{ value: 'violation', label: 'İhlalli', count: violations, color: 'red' }]} />
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

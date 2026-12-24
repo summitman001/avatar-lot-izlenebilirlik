@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Anchor, Badge, Button, Card, Grid, Group, Image, Loader, Modal, NumberInput,
+  ActionIcon, Alert, Anchor, Badge, Button, Card, Grid, Group, Image, Modal, NumberInput,
   Select, Stack, Text, TextInput, Tooltip,
 } from '@mantine/core'
 import { Table } from '../components/Table'
@@ -17,6 +17,7 @@ import {
   type CreatePurchaseReceiptRequest, type Item, type InvoiceImportDetail as InvoiceImportDetailT,
   type List, type MatchCandidate, type OcrField, type Supplier, type Warehouse,
 } from '../lib/api'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -167,7 +168,7 @@ export default function InvoiceImportDetailPage() {
   const updateLine = (key: number, patch: Partial<LineForm>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
-  if (isLoading) return <Loader />
+  if (isLoading) return <HerdLoader />
   if (error) return <Alert color="red">{err(error)}</Alert>
   const r = data!
 

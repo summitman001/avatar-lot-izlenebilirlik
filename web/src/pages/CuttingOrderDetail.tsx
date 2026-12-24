@@ -1,5 +1,5 @@
 import {
-  Alert, Anchor, Badge, Button, Card, Group, List as MantineList, Loader, NumberInput, Progress, Select, SimpleGrid, Stack,
+  Alert, Anchor, Badge, Button, Card, Group, List as MantineList, NumberInput, Progress, Select, SimpleGrid, Stack,
   Switch, Text, Tooltip,
 } from '@mantine/core'
 import { Table } from '../components/Table'
@@ -17,6 +17,7 @@ import { absorbDiff, autoFireKg, lineCents, sumKg, toCents } from '../lib/cuttin
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL, warningLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -54,7 +55,7 @@ export default function CuttingOrderDetail() {
     qc.invalidateQueries({ queryKey: ['cutting-orders'] })
   }
 
-  if (orderQuery.isLoading) return <Loader />
+  if (orderQuery.isLoading) return <HerdLoader />
   if (orderQuery.error) return <Alert color="red">{err(orderQuery.error)}</Alert>
   const order = orderQuery.data!
   const multi = (order.inputs?.length ?? 0) > 1

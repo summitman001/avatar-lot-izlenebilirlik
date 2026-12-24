@@ -1,5 +1,5 @@
 import {
-  Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Modal, NumberInput,
+  Alert, Anchor, Badge, Button, Card, Divider, Group, Modal, NumberInput,
   SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput,
 } from '@mantine/core'
 import { Table } from '../components/Table'
@@ -23,6 +23,7 @@ import {
 } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 function errMsg(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -74,7 +75,7 @@ export default function AnimalIntakeDetail() {
     onError: (e) => setActionError(errMsg(e)),
   })
 
-  if (intakeQuery.isLoading) return <Loader />
+  if (intakeQuery.isLoading) return <HerdLoader />
   if (intakeQuery.error) return <Alert color="red">{errMsg(intakeQuery.error)}</Alert>
   const a = intakeQuery.data!
 

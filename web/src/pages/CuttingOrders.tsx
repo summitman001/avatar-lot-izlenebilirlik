@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Loader, Modal, NumberInput, Select, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Modal, NumberInput, Select, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -15,6 +15,7 @@ import { sumKg } from '../lib/cutting'
 import { qty } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 const STATUS: Record<CuttingOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
@@ -50,7 +51,7 @@ export default function CuttingOrders() {
             { value: s, label: STATUS[s].label, count: byStatus[s] ?? 0, color: STATUS[s].color }))} />
       </Group>
       {error && <Alert color="red">{err(error)}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

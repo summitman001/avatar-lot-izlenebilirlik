@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Loader, Select, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Select, Stack, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -10,6 +10,7 @@ import { LotLink } from '../components/LotLink'
 import { API_URL, ApiError, apiGet, apiPatch, apiPost, type Recall } from '../lib/api'
 import { qty } from '../lib/format'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 const NOWRAP = { whiteSpace: 'nowrap' } as const
 
@@ -46,7 +47,7 @@ export default function RecallDetail() {
     onSuccess: invalidate,
   })
 
-  if (isLoading) return <Loader />
+  if (isLoading) return <HerdLoader />
   if (error) return <Alert color="red">{error.message}</Alert>
   const recall = data!
 

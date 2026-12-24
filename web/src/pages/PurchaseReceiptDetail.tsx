@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Card, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Card, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { LotLink } from '../components/LotLink'
 import { LotReason, LotStatusBadge } from '../components/LotStatus'
 import { ApiError, apiGet, type PurchaseReceiptDetail } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -28,7 +29,7 @@ export default function PurchaseReceiptDetailPage() {
     queryFn: () => apiGet<PurchaseReceiptDetail>(`/purchase-receipts/${id}`),
   })
 
-  if (isLoading) return <Loader />
+  if (isLoading) return <HerdLoader />
   if (error) return <Alert color="red">{err(error)}</Alert>
   const r = data!
 

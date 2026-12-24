@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Loader, Modal, NumberInput, Select, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, NumberInput, Select, TextInput } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
@@ -10,6 +10,7 @@ import { ApiError, apiGet, apiPost, type Item, type List, type ProductionOrder, 
 import { qty, unitCost } from '../lib/format'
 import { warningLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 export const STATUS: Record<ProductionOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
@@ -40,7 +41,7 @@ export default function ProductionOrders() {
             { value: s, label: STATUS[s].label, count: byStatus[s] ?? 0, color: STATUS[s].color }))} />
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Loader } from '@mantine/core'
+import { Alert, Button, Group } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
@@ -14,6 +14,7 @@ import {
 } from '../lib/api'
 import { money, qty } from '../lib/format'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 const INTAKE_LIST_LIMIT = 200
 
@@ -85,7 +86,7 @@ export default function AnimalIntakes() {
         />
       </Group>
       {error && <Alert color="red">{err(error)}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
