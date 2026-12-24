@@ -1,0 +1,222 @@
+/* Parçalama sahnesi (ChopScreen.tsx). Zaman çizelgesi --chop'un yüzdeleriyle: vuruşlar %16, %38, %60. */
+.chop {
+  --chop: 1.6s;
+  position: fixed;
+  inset: 0;
+  z-index: 1000; /* açık pencerenin de üstünde */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--app-bg);
+}
+
+.chop-scene {
+  width: min(520px, 100%);
+  height: auto;
+  overflow: visible;
+  animation: chop-shake var(--chop) linear both;
+}
+
+.chop-label {
+  margin: 8px 0 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--app-ink);
+}
+
+.chop-label i {
+  font-style: normal;
+  animation: chop-dot 0.9s infinite;
+}
+
+.chop-label i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.chop-label i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.chop-piece {
+  animation: var(--chop) ease-out both;
+}
+
+.chop-piece-0 {
+  animation-name: chop-piece-0;
+}
+
+.chop-piece-1 {
+  animation-name: chop-piece-1;
+}
+
+.chop-piece-2 {
+  animation-name: chop-piece-2;
+}
+
+.chop-piece-3 {
+  animation-name: chop-piece-3;
+}
+
+.chop-cleaver {
+  animation: chop-cleaver var(--chop) ease-in both;
+}
+
+.chop-spark {
+  opacity: 0;
+  animation: chop-spark var(--chop) linear;
+}
+
+@keyframes chop-cleaver {
+  0% {
+    transform: translate(210px, 70px) rotate(-28deg);
+  }
+  16% {
+    transform: translate(210px, 134px) rotate(0deg);
+  }
+  27% {
+    transform: translate(160px, 62px) rotate(-28deg);
+  }
+  38% {
+    transform: translate(160px, 134px) rotate(0deg);
+  }
+  49% {
+    transform: translate(110px, 62px) rotate(-28deg);
+  }
+  60% {
+    transform: translate(110px, 134px) rotate(0deg);
+  }
+  80%,
+  100% {
+    transform: translate(120px, 48px) rotate(-28deg);
+  }
+}
+
+@keyframes chop-piece-0 {
+  0%,
+  60% {
+    transform: translate(0, 0);
+  }
+  70%,
+  100% {
+    transform: translate(-24px, 0);
+  }
+  80% {
+    transform: translate(-27px, -14px);
+  }
+}
+
+@keyframes chop-piece-1 {
+  0%,
+  60% {
+    transform: translate(0, 0);
+  }
+  70%,
+  100% {
+    transform: translate(-8px, 0);
+  }
+  85% {
+    transform: translate(-9px, -10px);
+  }
+}
+
+@keyframes chop-piece-2 {
+  0%,
+  38% {
+    transform: translate(0, 0);
+  }
+  45%,
+  60% {
+    transform: translate(9px, 0);
+  }
+  70%,
+  100% {
+    transform: translate(8px, 0);
+  }
+  85% {
+    transform: translate(9px, -10px);
+  }
+}
+
+@keyframes chop-piece-3 {
+  0%,
+  16% {
+    transform: translate(0, 0);
+  }
+  23%,
+  38% {
+    transform: translate(10px, 0);
+  }
+  45%,
+  60% {
+    transform: translate(19px, 0);
+  }
+  70%,
+  100% {
+    transform: translate(24px, 0);
+  }
+  80% {
+    transform: translate(27px, -14px);
+  }
+}
+
+/* Her kıvılcımın gecikmesi bileşende verilir; ilk vuruş %16'da. */
+@keyframes chop-spark {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  17%,
+  23% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes chop-shake {
+  0%,
+  15%,
+  21%,
+  37%,
+  43%,
+  59%,
+  65%,
+  100% {
+    transform: translateY(0);
+  }
+  17%,
+  39%,
+  61% {
+    transform: translateY(5px);
+  }
+}
+
+@keyframes chop-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Hareket azaltılmışsa: satırsız, parçalar ayrılmış durağan resim. */
+@media (prefers-reduced-motion: reduce) {
+  .chop-scene,
+  .chop-label i {
+    animation: none;
+  }
+  .chop-piece {
+    animation-duration: 1ms;
+  }
+  .chop-cleaver {
+    display: none;
+  }
+}
