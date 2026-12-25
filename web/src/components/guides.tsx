@@ -680,7 +680,7 @@ export const GUIDES: { path: string; name: string; steps: Step[] }[] = [
         title: 'Bakın ve kapatın',
         art: <Press text="Yüksek fire" sub="Parçalama, CUT-2026-014" buttons={['Okundu İşaretle']} />,
         lines: [
-          ['Kaynak', 'Numaraya basınca uyarının çıktığı kayıt açılır.'],
+          ['Kaynak', 'Satıra basınca uyarının çıktığı kayıt açılır.'],
           ['Okundu İşaretle', 'İnceledikten sonra basın. İsterseniz not ekleyin.'],
           ['Durum', 'Sağ üstteki kutudan yalnızca açık uyarıları seçebilirsiniz.'],
         ],

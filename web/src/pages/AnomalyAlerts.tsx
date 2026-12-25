@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Group, Loader, Select, Stack, Text, Textarea } fr
 import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { SEVERITY_COLOR, SEVERITY_LABEL, SeverityBadge } from '../components/AnomalyAlerts'
 import { FilterChips, PageHeader } from '../components/Page'
 import { ApiError, apiGet, apiPatch, type AnomalyAlert, type AnomalySeverity, type List, type SalesOrder } from '../lib/api'
@@ -33,6 +33,7 @@ const REF_LINK: Record<string, (refID: string) => string> = {
 
 export default function AnomalyAlerts() {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [severity, setSeverity] = useState<string | null>(null)
   const [refType, setRefType] = useState<string | null>(null)
   const [acknowledged, setAcknowledged] = useState<string | null>('false')
@@ -103,12 +104,12 @@ export default function AnomalyAlerts() {
             {data.items.map((a) => {
               const link = refLink(a)
               return (
-                <Table.Tr key={a.id}>
+                <Table.Tr key={a.id} onClick={link ? () => navigate(link) : undefined} style={{ cursor: link && 'pointer' }}>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><SeverityBadge severity={a.severity} /></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><Badge variant="outline" color="gray" tt="none">{alertTypeLabel(a.alert_type)}</Badge></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {REF_TYPE_LABEL[a.ref_type] ?? a.ref_type}
-                    {link && a.ref_no ? <> — <Link to={link}>{a.ref_no}</Link></> : a.ref_no ? <> — {a.ref_no}</> : null}
+                    {link && a.ref_no ? <> — <Link to={link} onClick={(e) => e.stopPropagation()}>{a.ref_no}</Link></> : a.ref_no ? <> — {a.ref_no}</> : null}
                   </Table.Td>
                   <Table.Td maw={300}><Text size="sm">{humanizeMessage(a.message)}</Text>{a.note && <Text size="xs" c="dimmed">Not: {a.note}</Text>}</Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><Text size="xs">{new Date(a.created_at).toLocaleString('tr-TR')}</Text></Table.Td>
@@ -117,7 +118,7 @@ export default function AnomalyAlerts() {
                   </Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {!a.acknowledged && (
-                      <Button size="compact-sm" variant="subtle" leftSection={<IconCheck size={14} />} onClick={() => { setNoteTarget(a); setNote('') }}>Okundu İşaretle</Button>
+                      <Button size="compact-sm" variant="subtle" leftSection={<IconCheck size={14} />} onClick={(e) => { e.stopPropagation(); setNoteTarget(a); setNote('') }}>Okundu İşaretle</Button>
                     )}
                   </Table.Td>
                 </Table.Tr>
