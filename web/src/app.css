@@ -988,6 +988,42 @@ a.mantine-Card-root:hover {
   display: block;
 }
 
+/* Parçalama tahmini: tek çerçevede şema solda, tutarlar sağda çizgiyle ayrılmış liste; darda liste şemanın altında. */
+.forecast-card {
+  container: forecast / inline-size;
+}
+
+.forecast-layout {
+  display: grid;
+  gap: var(--mantine-spacing-md) var(--mantine-spacing-xl);
+  margin-block-end: var(--mantine-spacing-md);
+}
+
+.forecast-totals {
+  display: grid;
+  grid-auto-rows: 1fr;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.forecast-totals > * {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: var(--mantine-spacing-xs);
+}
+
+.forecast-totals > * + * {
+  border-block-start: 1px solid var(--mantine-color-default-border);
+}
+
+/* 920px = 612px şema + 240px liste + aralık ve çerçeve boşluğu; yan yana dizilince şema daha fazla küçülmez. */
+@container forecast (inline-size >= 920px) {
+  .forecast-layout {
+    grid-template-columns: minmax(612px, 3fr) minmax(240px, 2fr);
+  }
+}
+
 /* Kasap şeması (CarcassDiagram): dolu siluet, parçalar kart renginde kesim çizgileriyle ayrılır. */
 .carcass-panel {
   container-type: inline-size;
@@ -996,7 +1032,7 @@ a.mantine-Card-root:hover {
 .carcass {
   display: block;
   width: 100%;
-  max-width: 720px;
+  max-width: 612px;
   margin: 0 auto;
 }
 

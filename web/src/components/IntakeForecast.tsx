@@ -1,5 +1,5 @@
 import {
-  Alert, Card, Group, Loader, Paper, SimpleGrid, Stack, Text,
+  Alert, Card, Group, Loader, Paper, Stack, Text,
 } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { Table } from './Table'
@@ -81,7 +81,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
   const footnoteWarnings = f.warnings.filter((w) => w.startsWith(SYNTHETIC_PREFIX))
 
   return (
-    <Card withBorder>
+    <Card withBorder className="forecast-card">
       <Group justify="space-between" align="flex-start" mb="sm" gap="sm" wrap="wrap">
         <div>
           <Text fw={600} size="lg">Parçalama Tahmini</Text>
@@ -114,53 +114,8 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
         </Alert>
       ))}
 
-      <SimpleGrid cols={{ base: 2, md: 5 }} spacing="sm" mb="md">
-        <Paper withBorder p="sm" radius="md">
-          <Text size="xs" c="dimmed">Toplam maliyet</Text>
-          <Text fz={20} fw={700}>{money(f.totals.total_cost)}</Text>
-        </Paper>
-        <Paper withBorder p="sm" radius="md">
-          <Text size="xs" c="dimmed">Karkas kg maliyeti</Text>
-          {isLivePreSlaughter ? (
-            <>
-              <Text fz={16} fw={700}>
-                {unitCost(f.totals.effective_cost_per_kg.low)} – {unitCost(f.totals.effective_cost_per_kg.high)}
-              </Text>
-              <Text size="xs" c="dimmed">Orta: {unitCost(f.totals.effective_cost_per_kg.mid)}/kg</Text>
-            </>
-          ) : (
-            <>
-              <Text fz={20} fw={700}>{unitCost(f.totals.effective_cost_per_kg.mid)}</Text>
-              {f.inputs.carcass_state === 'hot' && f.inputs.carcass_weight_kg && f.inputs.carcass_weight_cold_kg && (
-                <Text size="xs" c="dimmed">
-                  {num(f.inputs.carcass_weight_kg)} kg sıcak → {num(f.inputs.carcass_weight_cold_kg, 1, 3)} kg soğuk (-%2 soğuma firesi)
-                </Text>
-              )}
-            </>
-          )}
-        </Paper>
-        <Paper withBorder p="sm" radius="md">
-          <Text size="xs" c="dimmed">Beklenen ciro</Text>
-          <Text fz={20} fw={700}>{money(f.totals.revenue.mid)}</Text>
-          <Text size="xs" c="dimmed">
-            En kötü {money(f.totals.revenue.low)} – en iyi {money(f.totals.revenue.high)}
-          </Text>
-        </Paper>
-        <Paper withBorder p="sm" radius="md">
-          <Text size="xs" c="dimmed">Beklenen brüt kâr</Text>
-          <Text fz={20} fw={700} c={profitMid >= 0 ? undefined : 'red'}>{money(f.totals.profit.mid)}</Text>
-          <Text size="xs" c="dimmed">
-            En kötü {money(f.totals.profit.low)} – en iyi {money(f.totals.profit.high)}
-          </Text>
-        </Paper>
-        <Paper withBorder p="sm" radius="md">
-          <Text size="xs" c="dimmed">Marj</Text>
-          <Text fz={20} fw={700}>{pct(f.totals.margin_pct_mid)}</Text>
-        </Paper>
-      </SimpleGrid>
-
-      <Stack gap="md">
-        <Paper withBorder p="md" radius="md" className="carcass-panel">
+      <Paper withBorder p="md" radius="md" className="forecast-layout">
+        <div className="carcass-panel">
           <div>
             <Text fz={26} fw={800} lh={1.1}>{speciesText(intake.species, intake.carcass_kind)}</Text>
             <Text size="sm" c="dimmed">
@@ -187,8 +142,55 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
               )
             })}
           </Group>
-        </Paper>
+        </div>
 
+        <div className="forecast-totals">
+          <div>
+            <Text size="sm" c="dimmed">Toplam maliyet</Text>
+            <Text fz={26} fw={700}>{money(f.totals.total_cost)}</Text>
+          </div>
+          <div>
+            <Text size="sm" c="dimmed">Karkas kg maliyeti</Text>
+            {isLivePreSlaughter ? (
+              <>
+                <Text fz={20} fw={700}>
+                  {unitCost(f.totals.effective_cost_per_kg.low)} – {unitCost(f.totals.effective_cost_per_kg.high)}
+                </Text>
+                <Text size="sm" c="dimmed">Orta: {unitCost(f.totals.effective_cost_per_kg.mid)}/kg</Text>
+              </>
+            ) : (
+              <>
+                <Text fz={26} fw={700}>{unitCost(f.totals.effective_cost_per_kg.mid)}</Text>
+                {f.inputs.carcass_state === 'hot' && f.inputs.carcass_weight_kg && f.inputs.carcass_weight_cold_kg && (
+                  <Text size="sm" c="dimmed">
+                    {num(f.inputs.carcass_weight_kg)} kg sıcak → {num(f.inputs.carcass_weight_cold_kg, 1, 3)} kg soğuk (-%2 soğuma firesi)
+                  </Text>
+                )}
+              </>
+            )}
+          </div>
+          <div>
+            <Text size="sm" c="dimmed">Beklenen ciro</Text>
+            <Text fz={26} fw={700}>{money(f.totals.revenue.mid)}</Text>
+            <Text size="sm" c="dimmed">
+              En kötü {money(f.totals.revenue.low)} – en iyi {money(f.totals.revenue.high)}
+            </Text>
+          </div>
+          <div>
+            <Text size="sm" c="dimmed">Beklenen brüt kâr</Text>
+            <Text fz={26} fw={700} c={profitMid >= 0 ? undefined : 'red'}>{money(f.totals.profit.mid)}</Text>
+            <Text size="sm" c="dimmed">
+              En kötü {money(f.totals.profit.low)} – en iyi {money(f.totals.profit.high)}
+            </Text>
+          </div>
+          <div>
+            <Text size="sm" c="dimmed">Marj</Text>
+            <Text fz={26} fw={700}>{pct(f.totals.margin_pct_mid)}</Text>
+          </div>
+        </div>
+      </Paper>
+
+      <Stack gap="md">
         <Table.ScrollContainer minWidth={560}>
           <Table striped highlightOnHover withTableBorder>
             <Table.Thead>
