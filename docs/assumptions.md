@@ -64,6 +64,7 @@ Girdi: giriş ağırlığı (kg), birim maliyet (€/kg, opsiyonel), alış belg
 - **Fire (`is_waste`):** maliyet taşımaz (`0.00`); maliyeti satılabilir parçalara biner.
 - **Yan ürün (`is_by_product`):** kendi satış değeri kadar maliyet taşır (kg × referans fiyat, 2 ondalık). Bu tutar toplam maliyetten düşülür, kalan havuz ana parçalara dağıtılır (net gerçekleşebilir değer yaklaşımı). Yan ürün değeri toplam maliyeti aşarsa `ValueError`.
 - **Yöntemler:** `quantity`: havuz ana parçalara kg oranında; `value`: kg × referans fiyat oranında.
+- **Satış değeri ve kâr:** fire hariç kg × satış fiyatı (`sale_price`, 2 ondalık); satış fiyatı bilinmiyorsa referans fiyat. Dağıtımı etkilemez (`KZ-2026-008`).
 - **Dağıtım yuvarlaması** (`oracle/rounding.py`): her satır tam hassasiyetle hesaplanır ve 2 ondalığa yuvarlanır; kalan kuruş farkı en büyük tutarlı satıra eklenir (eşitlikte girdi sırasındaki ilk satır). Toplam dağıtılan tutar toplam maliyete kuruşu kuruşuna eşittir (hypothesis ile test edilir).
 - Parça birim maliyeti: son dağıtılan tutar / parça kg (4 ondalık); fire için `0.0000`.
 - Parça sırası girdi sırasıdır. Uyarı sırası sabittir: `PURCHASE_TOTAL_MISMATCH`, `MISMATCH_RESOLUTION_MISSING`, `WEIGHT_IMBALANCE`.

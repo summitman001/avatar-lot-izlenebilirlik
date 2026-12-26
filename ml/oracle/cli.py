@@ -211,6 +211,16 @@ def cutting_cases() -> list[dict[str, Any]]:
                 _cutting_input(by_product_parts, method, declared=None),
             )
         )
+    sale_price_parts = copy.deepcopy(by_product_parts)
+    sale_price_parts[0]["sale_price"] = "13.80"  # But
+    sale_price_parts[6]["sale_price"] = "7.00"  # Ciğer (yan urun)
+    specs.append(
+        (
+            "KZ-2026-008-VAL",
+            "KZ-2026-004-VAL, but ve cigerin satis fiyati referans fiyattan farkli: dagitim ayni, satis degeri ve kar degisir",
+            _cutting_input(sale_price_parts, "value", declared=None),
+        )
+    )
     tie_parts = [_part("A", "3.0", "10.00"), _part("B", "3.0", "10.00"), _part("C", "3.0", "10.00"),
                  _part("Fire", "1.0", "0.00", waste=True)]
     specs.append(

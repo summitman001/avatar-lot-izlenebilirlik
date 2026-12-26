@@ -43,7 +43,8 @@ func ValidAllocationMethod(m string) bool {
 type Part struct {
 	Name           string
 	Kg             decimal.Decimal
-	ReferencePrice decimal.Decimal // EUR/kg
+	ReferencePrice decimal.Decimal  // EUR/kg, maliyet dagitimi icin
+	SalePrice      *decimal.Decimal // EUR/kg, yalniz satis degeri ve karda; nil => ReferencePrice
 	IsWaste        bool
 	IsByProduct    bool
 	ManualUnitCost *decimal.Decimal // EUR/kg, yalniz manual yonteminde; nil => 0
@@ -230,9 +231,13 @@ func (r *CuttingResult) setMetrics(inputKg, totalCost decimal.Decimal, parts []P
 	for _, p := range parts {
 		if p.IsWaste {
 			fire = fire.Add(p.Kg)
-		} else {
-			saleValue = saleValue.Add(LineTotal(p.Kg, p.ReferencePrice))
+			continue
 		}
+		price := p.ReferencePrice
+		if p.SalePrice != nil {
+			price = *p.SalePrice
+		}
+		saleValue = saleValue.Add(LineTotal(p.Kg, price))
 	}
 	profit := Round2(saleValue.Sub(totalCost))
 	fire = Round3(fire)
@@ -357,7 +362,8 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 		if p.IsWaste && p.IsByProduct {
 			return zero, Invalid("parca hem fire hem yan urun olamaz: %s", p.Name)
 		}
-		if p.Kg.IsNegative() || p.ReferencePrice.IsNegative() || (p.ManualUnitCost != nil && p.ManualUnitCost.IsNegative()) {
+		if p.Kg.IsNegative() || p.ReferencePrice.IsNegative() || (p.ManualUnitCost != nil && p.ManualUnitCost.IsNegative()) ||
+			(p.SalePrice != nil && p.SalePrice.IsNegative()) {
 			return zero, Invalid("negatif deger: %s", p.Name)
 		}
 	}

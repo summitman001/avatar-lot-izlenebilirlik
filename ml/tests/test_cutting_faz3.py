@@ -34,6 +34,14 @@ def test_pdf_parti_metrikleri():
     assert e["allocation_diff"] is None
 
 
+def test_satis_fiyati_yalniz_kari_degistirir():
+    base, e = _case("KZ-2026-004-VAL")["expected"], _case("KZ-2026-008-VAL")["expected"]
+    assert e["parts"] == base["parts"] and e["by_product_value"] == base["by_product_value"] == "6.00"
+    assert (base["total_sale_value"], base["gross_profit"]) == ("308.50", "21.00")
+    # 7 x 13.80 + 67.50 + 45 + 36 + 20 + 22 + 1 x 7.00
+    assert (e["total_sale_value"], e["gross_profit"]) == ("294.10", "6.60")
+
+
 def test_pdf_agirliga_gore():
     e = _case("PDF-CUT-002")["expected"]
     assert e["effective_sellable_unit_cost"] == "11.9792"

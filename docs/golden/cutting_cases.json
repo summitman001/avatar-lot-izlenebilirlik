@@ -1402,6 +1402,172 @@
     }
   },
   {
+    "case_id": "KZ-2026-008-VAL",
+    "description": "KZ-2026-004-VAL, but ve cigerin satis fiyati referans fiyattan farkli: dagitim ayni, satis degeri ve kar degisir",
+    "input": {
+      "input_weight_kg": "25",
+      "unit_cost_per_kg": "11.50",
+      "declared_total_cost": null,
+      "cost_basis": "computed",
+      "resolution_note": null,
+      "method": "value",
+      "parts": [
+        {
+          "name": "But",
+          "kg": "7.0",
+          "reference_price": "16.00",
+          "is_waste": false,
+          "is_by_product": false,
+          "sale_price": "13.80"
+        },
+        {
+          "name": "Kol",
+          "kg": "4.5",
+          "reference_price": "15.00",
+          "is_waste": false,
+          "is_by_product": false
+        },
+        {
+          "name": "Sırt",
+          "kg": "2.5",
+          "reference_price": "18.00",
+          "is_waste": false,
+          "is_by_product": false
+        },
+        {
+          "name": "Kaburga",
+          "kg": "3.0",
+          "reference_price": "12.00",
+          "is_waste": false,
+          "is_by_product": false
+        },
+        {
+          "name": "Gerdan",
+          "kg": "2.0",
+          "reference_price": "10.00",
+          "is_waste": false,
+          "is_by_product": false
+        },
+        {
+          "name": "Kıyma",
+          "kg": "2.0",
+          "reference_price": "11.00",
+          "is_waste": false,
+          "is_by_product": false
+        },
+        {
+          "name": "Ciğer",
+          "kg": "1.0",
+          "reference_price": "6.00",
+          "is_waste": false,
+          "is_by_product": true,
+          "sale_price": "7.00"
+        },
+        {
+          "name": "Fire",
+          "kg": "3.0",
+          "reference_price": "0.00",
+          "is_waste": true,
+          "is_by_product": false
+        }
+      ]
+    },
+    "expected": {
+      "method": "value",
+      "cost_basis": "computed",
+      "cost_basis_used": "computed",
+      "resolution_note": null,
+      "input_weight_kg": "25.000",
+      "computed_total_cost": "287.50",
+      "declared_total_cost": null,
+      "total_input_cost": "287.50",
+      "parts_weight_kg": "25.000",
+      "balance_diff_kg": "0.000",
+      "closable": true,
+      "sellable_kg": "21.000",
+      "by_product_value": "6.00",
+      "allocation_pool": "281.50",
+      "parts": [
+        {
+          "name": "But",
+          "role": "main",
+          "kg": "7.000",
+          "yield_pct": "28.00",
+          "allocated_cost": "104.23",
+          "unit_cost": "14.8900"
+        },
+        {
+          "name": "Kol",
+          "role": "main",
+          "kg": "4.500",
+          "yield_pct": "18.00",
+          "allocated_cost": "62.81",
+          "unit_cost": "13.9578"
+        },
+        {
+          "name": "Sırt",
+          "role": "main",
+          "kg": "2.500",
+          "yield_pct": "10.00",
+          "allocated_cost": "41.88",
+          "unit_cost": "16.7520"
+        },
+        {
+          "name": "Kaburga",
+          "role": "main",
+          "kg": "3.000",
+          "yield_pct": "12.00",
+          "allocated_cost": "33.50",
+          "unit_cost": "11.1667"
+        },
+        {
+          "name": "Gerdan",
+          "role": "main",
+          "kg": "2.000",
+          "yield_pct": "8.00",
+          "allocated_cost": "18.61",
+          "unit_cost": "9.3050"
+        },
+        {
+          "name": "Kıyma",
+          "role": "main",
+          "kg": "2.000",
+          "yield_pct": "8.00",
+          "allocated_cost": "20.47",
+          "unit_cost": "10.2350"
+        },
+        {
+          "name": "Ciğer",
+          "role": "by_product",
+          "kg": "1.000",
+          "yield_pct": "4.00",
+          "allocated_cost": "6.00",
+          "unit_cost": "6.0000"
+        },
+        {
+          "name": "Fire",
+          "role": "waste",
+          "kg": "3.000",
+          "yield_pct": "12.00",
+          "allocated_cost": "0.00",
+          "unit_cost": "0.0000"
+        }
+      ],
+      "total_allocated": "287.50",
+      "alternative_basis": null,
+      "warnings": [],
+      "total_sale_value": "294.10",
+      "gross_profit": "6.60",
+      "markup_pct": "2.30",
+      "margin_pct": "2.24",
+      "yield_pct": "84.00",
+      "fire_kg": "3.000",
+      "fire_pct": "12.00",
+      "effective_sellable_unit_cost": "13.6905",
+      "allocation_diff": null
+    }
+  },
+  {
     "case_id": "KZ-2026-005-QTY",
     "description": "Kurus farki: 100.00 / 3 esit parca = 33.33 x 3 = 99.99, 0.01 fark ilk (esit) satira eklenir",
     "input": {

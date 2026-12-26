@@ -3,7 +3,7 @@
 Uygulama: `backend/internal/domain/cutting.go` (saf hesap, `AllocateCutting`/`ResolveCostBasis`),
 `backend/internal/domain/cutting_order.go` (varlıklar/istek govdeleri), `backend/internal/repo/cutting.go`
 (SQL/transaction + ML entegrasyonu), uç noktalar `backend/internal/http/cutting_handlers.go`. Doğruluk
-referansı `docs/golden/cutting_cases.json` (17 senaryo; PDF kuzu ve Excel tosun dahil) ve `docs/golden/cutting_case.json` (varsayılan
+referansı `docs/golden/cutting_cases.json` (18 senaryo; PDF kuzu ve Excel tosun dahil) ve `docs/golden/cutting_case.json` (varsayılan
 reçete); `backend/internal/domain/golden_test.go` (`TestGoldenCutting`) bunları doğrudan çağırarak,
 `backend/internal/integration/cutting_test.go` (`TestCuttingGoldenScenarios`) ise **gerçek HTTP uç
 noktalarıyla** (reçete + alış lotu + `POST /cutting-orders` + `PUT .../outputs`) doğrular.
@@ -115,10 +115,15 @@ Her iki tutarsızlık da dokümanın verdiği örnek senaryodan (bütün kuzu, 2
 
 ## 7. Parti sonucu
 
-Her `allocation.*` önizlemesi şunları da taşır: `total_sale_value` (fire hariç `kg × referans fiyat`),
+Her `allocation.*` önizlemesi şunları da taşır: `total_sale_value` (fire hariç `kg × satış fiyatı`),
 `gross_profit`, `markup_pct` (kâr / alış), `margin_pct` (kâr / satış), `yield_pct` (ana parça kg /
 giriş kg), `fire_kg`, `fire_pct`, `effective_sellable_unit_cost` (alış / ana parça kg) ve yalnız
 `manual` için `allocation_diff`.
+
+Satış fiyatı sırayla ürünün `default_sale_price`'ı, ayrıntılı dana parçasında grup ürününün (`DANA-BUT`)
+`default_sale_price`'ı, o da yoksa reçetedeki referans fiyattır. Saklanmaz: ürünün satış fiyatı değişince kapanmış
+emirlerin ve kârlılık raporunun kârı da değişir. Maliyet dağıtımı (`value`, yan ürün) her zaman referans fiyatı kullanır,
+satış fiyatından etkilenmez.
 
 ## 8. Kuzu dışındaki türler ve lot numaraları
 
@@ -126,8 +131,7 @@ giriş kg), `fire_kg`, `fire_pct`, `effective_sellable_unit_cost` (alış / ana 
   (`beef_bone_in`). İşletmenin gerçek parça listesi `REC-TOSUN-KEMIKSIZ-DETAY` ve
   `REC-TOSUN-KEMIKLI-DETAY` reçetelerindedir (Excel "Parçalama Hesap", 25.11.2026); hayvan girişi türün en
   yeni reçetesini, yani bunları kullanır. Reçetedeki referans fiyat tablonun **kalkülasyon** fiyatıdır,
-  satış fiyatı değildir; bu reçetelerle kapanan emirde `total_sale_value` ve `gross_profit` da o fiyatla çıkar.
-  Hayvan girişi tahmini önce ürünün, sonra grup ürününün (`DANA-BUT`) satış fiyatını kullanır.
+  satış fiyatı değildir; kâr ve tahmin için kullanılan satış fiyatı bölüm 7'dedir.
 - Dana parçasının `cut_type` alanı (`dana_but`, `dana_dos`...) hangi tahmin grubuna sayılacağını belirler;
   boşsa ürün kodu kullanılır (`DANA-BONFILE` → `bonfile`). Gruplama varsayımı `docs/ml-report.md` bölüm 10.1'dedir.
 - Çıktı lot öneki ürün kodundan türetilir: ilk bölümün ilk üç harfi + kalanı (`KUZU-BUT` → `KUZ-BUT`,

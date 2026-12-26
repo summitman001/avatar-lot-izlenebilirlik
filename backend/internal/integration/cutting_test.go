@@ -34,6 +34,7 @@ type cuttingGoldenPart struct {
 	IsWaste        bool    `json:"is_waste"`
 	IsByProduct    bool    `json:"is_by_product"`
 	ManualUnitCost *string `json:"manual_unit_cost"`
+	SalePrice      *string `json:"sale_price"`
 }
 
 type cuttingGoldenInput struct {
@@ -130,7 +131,7 @@ func TestCuttingGoldenScenarios(t *testing.T) {
 			for i, p := range c.Input.Parts {
 				code := fmt.Sprintf("CUTPART-%d-%d", ci, i)
 				item := e.must(e.do("POST", "/api/v1/items", map[string]any{
-					"code": code, "name": p.Name, "item_type": "cut_part", "base_uom": "kg"}), 201)
+					"code": code, "name": p.Name, "item_type": "cut_part", "base_uom": "kg", "default_sale_price": p.SalePrice}), 201)
 				partItemIDs[i] = item.str("id")
 				lines[i] = map[string]any{
 					"part_item_id": partItemIDs[i], "expected_ratio": ratios[i],

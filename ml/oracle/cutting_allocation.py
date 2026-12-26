@@ -16,6 +16,8 @@ Kurallar:
   kadar maliyet tasir. allocation_diff = toplam maliyet - girilen kalkulasyon toplami. Fark alis maliyetinin
   binde 2'sini asmiyorsa ana parcalara tutarlariyla orantili dagitilir (gercek kalkulasyon tablolari kucuk bir
   farkla biter); asiyorsa ALLOCATION_TOTAL_MISMATCH ve closable=false
+- satis degeri kg * satis fiyatidir (sale_price; bilinmiyorsa referans fiyat). Maliyet dagitimi her zaman
+  referans fiyati kullanir
 - parti metrikleri: satis degeri, brut kar, alisa gore kar orani, marj, verim, fire ve efektif kg maliyeti
 """
 from __future__ import annotations
@@ -46,6 +48,7 @@ class Part:
     is_waste: bool = False
     is_by_product: bool = False
     manual_unit_cost: Decimal | None = None  # EUR/kg, yalniz manual yonteminde kullanilir
+    sale_price: Decimal | None = None  # EUR/kg, yalniz satis degeri ve karda; None => reference_price
 
     @property
     def role(self) -> str:
@@ -109,7 +112,10 @@ def _manual_costs(total_cost: Decimal, parts: list[Part]) -> tuple[list[Decimal]
 
 
 def _metrics(input_weight_kg: Decimal, total_cost: Decimal, parts: list[Part], sellable_kg: Decimal) -> dict[str, Any]:
-    sale_value = sum((money(p.kg * p.reference_price) for p in parts if not p.is_waste), Decimal("0.00"))
+    sale_value = sum(
+        (money(p.kg * (p.reference_price if p.sale_price is None else p.sale_price)) for p in parts if not p.is_waste),
+        Decimal("0.00"),
+    )
     profit = money(sale_value - total_cost)
     fire_kg = qty3(sum((p.kg for p in parts if p.is_waste), Decimal(0)))
     return {
@@ -145,7 +151,7 @@ def allocate_cutting(
     for p in parts:
         if p.is_waste and p.is_by_product:
             raise ValueError(f"parca hem fire hem yan urun olamaz: {p.name}")
-        if p.kg < 0 or p.reference_price < 0 or (p.manual_unit_cost is not None and p.manual_unit_cost < 0):
+        if any(v is not None and v < 0 for v in (p.kg, p.reference_price, p.manual_unit_cost, p.sale_price)):
             raise ValueError(f"negatif deger: {p.name}")
 
     computed_total = money(input_weight_kg * unit_cost_per_kg) if unit_cost_per_kg is not None else None
@@ -244,6 +250,7 @@ def allocate(inp: dict[str, Any]) -> dict[str, Any]:
             is_waste=bool(raw.get("is_waste", False)),
             is_by_product=bool(raw.get("is_by_product", False)),
             manual_unit_cost=D(raw["manual_unit_cost"]) if raw.get("manual_unit_cost") is not None else None,
+            sale_price=D(raw["sale_price"]) if raw.get("sale_price") is not None else None,
         )
         for raw in inp["parts"]
     ]

@@ -908,6 +908,11 @@ func TestRealBeefCuttingClosesAndTeachesForecast(t *testing.T) {
 	if manual["total_input_cost"] != "41534.70" || manual["allocation_diff"] != "34.46" {
 		t.Fatalf("gercek tablo toplamlari beklenmedik: %v / %v", manual["total_input_cost"], manual["allocation_diff"])
 	}
+	// Kar satis fiyatiyla: ayrintili parca grup urununun fiyatini (but 9, dos 8...) alir, Trimming 90/10 kendi
+	// 8 EUR'sunu; kemik grubundaki "Mit Knochen"in satis fiyati yok, recetedeki 0,30 EUR sayilir.
+	if manual["total_sale_value"] != "34285.26" || manual["gross_profit"] != "-7249.44" {
+		t.Fatalf("parti sonucu satis fiyatiyla hesaplanmali: %v / %v", manual["total_sale_value"], manual["gross_profit"])
+	}
 	total := decimal.Zero
 	for _, raw := range closed.JSON["outputs"].([]any) {
 		total = total.Add(decimal.RequireFromString(raw.(map[string]any)["allocated_cost"].(string)))

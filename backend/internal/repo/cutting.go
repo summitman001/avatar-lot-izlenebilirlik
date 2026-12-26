@@ -64,10 +64,15 @@ func scanCuttingRecipe(row interface{ Scan(...any) error }) (*domain.CuttingReci
 	return &r, nil
 }
 
+// loadCuttingRecipeLines recete satirlarini okur. sale_price sirayla: urunun satis fiyati, ayrintili dana
+// parcasinda grup urununun (dana_but -> DANA-BUT) satis fiyati, recetedeki referans fiyat (ayrintili dana
+// recetelerinde kalkulasyon fiyatidir). Tahmin, emir ve karlilik raporu bu fiyati ortak kullanir.
 func loadCuttingRecipeLines(ctx context.Context, q DBTX, recipeID string) ([]domain.CuttingRecipeLine, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT crl.part_item_id, it.code, it.name, crl.expected_ratio, crl.reference_sale_price, crl.is_by_product, crl.is_waste
+		`SELECT crl.part_item_id, it.code, it.name, crl.expected_ratio, crl.reference_sale_price, crl.is_by_product, crl.is_waste,
+		        it.cut_type, COALESCE(it.default_sale_price, g.default_sale_price, crl.reference_sale_price)
 		 FROM cutting_recipe_line crl JOIN item it ON it.id = crl.part_item_id
+		 LEFT JOIN item g ON it.cut_type LIKE 'dana\_%' AND g.code = UPPER(REPLACE(it.cut_type, '_', '-'))
 		 WHERE crl.recipe_id = ? ORDER BY crl.created_at, crl.id`, recipeID) // id (UUIDv7): ayni milisaniyedeki satirlar
 	if err != nil {
 		return nil, err
@@ -77,7 +82,7 @@ func loadCuttingRecipeLines(ctx context.Context, q DBTX, recipeID string) ([]dom
 	for rows.Next() {
 		var l domain.CuttingRecipeLine
 		if err := rows.Scan(&l.PartItemID, &l.PartItemCode, &l.PartItemName, &l.ExpectedRatio,
-			&l.ReferenceSalePrice, &l.IsByProduct, &l.IsWaste); err != nil {
+			&l.ReferenceSalePrice, &l.IsByProduct, &l.IsWaste, &l.CutType, &l.SalePrice); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -377,7 +382,7 @@ func buildCuttingPreview(o *domain.CuttingOrder, recipeLines []domain.CuttingRec
 				anyManualCost = true
 			}
 		}
-		parts[i] = domain.Part{Name: rl.PartItemName, Kg: kg, ReferencePrice: rl.ReferenceSalePrice.Decimal,
+		parts[i] = domain.Part{Name: rl.PartItemName, Kg: kg, ReferencePrice: rl.ReferenceSalePrice.Decimal, SalePrice: &rl.SalePrice.Decimal,
 			IsWaste: rl.IsWaste, IsByProduct: rl.IsByProduct, ManualUnitCost: manual}
 	}
 
