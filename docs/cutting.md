@@ -29,9 +29,11 @@ noktalarıyla** (reçete + alış lotu + `POST /cutting-orders` + `PUT .../outpu
   taşır (2 ondalık; girilmemiş birim maliyet 0 sayılır). Değerler `PUT .../outputs` satırlarındaki
   `manual_unit_cost` ile verilir; gönderilmeyen satırın değeri silinir. Girilen değer yanıtta
   `outputs[].manual_unit_cost` olarak döner (girilmemişse `null`); istemci ağırlık düzeltirken bunu geri
-  göndermelidir. `allocation_diff =
-  total_input_cost − dağıtılan`; sıfır değilse `ALLOCATION_TOTAL_MISMATCH` uyarısı çıkar ve emir
-  kapanmaz. `allocation.manual` yalnız yöntem `manual` iken ya da en az bir birim maliyet girilmişken
+  göndermelidir. `allocation_diff = total_input_cost − girilen kalkülasyon toplamı`. Fark alış
+  maliyetinin **binde 2'sini** aşmıyorsa ana parçalara tutarlarıyla orantılı dağıtılır ve emir kapanır:
+  gerçek kalkülasyon tabloları küçük bir farkla biter (`XLS-CUT-003`: 31.719,39 € alışta −1,40 €;
+  `XLS-CUT-004`: 41.534,70 € alışta 34,46 €). Sınır aşılırsa `ALLOCATION_TOTAL_MISMATCH` uyarısı çıkar
+  ve emir kapanmaz. `allocation.manual` yalnız yöntem `manual` iken ya da en az bir birim maliyet girilmişken
   döner. Örnek: kemikli tosun 1.200 kg × 7,15 = 8.580 €, bonfile 19,60 €/kg girilince fark kapanır
   (`XLS-CUT-002`).
 
@@ -108,7 +110,8 @@ Her iki tutarsızlık da dokümanın verdiği örnek senaryodan (bütün kuzu, 2
 - Her çıktı lotu **her** giriş lotuna `lot_link` ile bağlanır; `qty_from_parent` çıktı ağırlığının giriş
   ağırlıkları oranında dağıtılmış payıdır. Geri çağırma hangi giriş lotundan açılırsa açılsın
   çıktılara ulaşır.
-- Çoklu girişli emirler tedarikçi öğrenmesine (hayvan girişi tahmini) dahil edilmez.
+- Çoklu girişli emir, tüm lotları aynı tedarikçidense tedarikçi öğrenmesine (hayvan girişi tahmini)
+  girer; lotlar farklı tedarikçidense girmez.
 
 ## 7. Parti sonucu
 
@@ -120,7 +123,12 @@ giriş kg), `fire_kg`, `fire_pct`, `effective_sellable_unit_cost` (alış / ana 
 ## 8. Kuzu dışındaki türler ve lot numaraları
 
 - Seed iki tosun reçetesiyle gelir: `REC-TOSUN-KEMIKSIZ` (`beef_boneless`), `REC-TOSUN-KEMIKLI`
-  (`beef_bone_in`).
+  (`beef_bone_in`). İşletmenin gerçek parça listesi `REC-TOSUN-KEMIKSIZ-DETAY` ve
+  `REC-TOSUN-KEMIKLI-DETAY` reçetelerindedir (Excel "Parçalama Hesap", 25.11.2026); hayvan girişi türün en
+  yeni reçetesini, yani bunları kullanır. Reçetedeki referans fiyat tablonun **kalkülasyon** fiyatıdır,
+  satış fiyatı değildir.
+- Dana parçasının `cut_type` alanı (`dana_but`, `dana_dos`...) hangi tahmin grubuna sayılacağını belirler;
+  boşsa ürün kodu kullanılır (`DANA-BONFILE` → `bonfile`). Gruplama varsayımı `docs/ml-report.md` bölüm 10.1'dedir.
 - Çıktı lot öneki ürün kodundan türetilir: ilk bölümün ilk üç harfi + kalanı (`KUZU-BUT` → `KUZ-BUT`,
   `DANA-BONFILE` → `DAN-BONFILE`).
 - Mal kabul lot numarası önerisi ayrıdır: `GET /lots/suggest-no?item_id=` ürünün `lot_prefix` alanını

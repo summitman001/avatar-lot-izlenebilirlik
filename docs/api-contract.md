@@ -70,7 +70,7 @@ Her biri için: `GET /{koleksiyon}`, `POST /{koleksiyon}`, `GET /{koleksiyon}/{i
 | `/customers` | `q`, `customer_type` | `code`, `name`, `customer_type` |
 | `/warehouses` | `warehouse_type` | `code`, `name`, `warehouse_type` |
 
-Enum'lar: `item_type` ∈ `raw|finished|cut_part|by_product|waste`, `cut_type` ∈ `but|kol|sirt|kaburga|gerdan|kiyma|fire|sucuk|other` (opsiyonel; stok simgesi ve kasap şeması bölgesi), `base_uom` ∈ `kg|adet`, `supplier_type` ∈ `material|external_producer|livestock`, `customer_type` ∈ `market|wholesale|end_customer`, `warehouse_type` ∈ `internal|external_producer|quarantine|vehicle`.
+Enum'lar: `item_type` ∈ `raw|finished|cut_part|by_product|waste`, `cut_type` ∈ `but|kol|sirt|kaburga|gerdan|kiyma|fire|sucuk|other` (opsiyonel; stok simgesi ve kasap şeması bölgesi) ya da `dana_bonfile|dana_antrikot|dana_roastbeef|dana_but|dana_dos|dana_kaburga|dana_onkol|dana_boyun|dana_kiymalik|dana_kemik_fire` (dana parçasının tahmin grubu), `base_uom` ∈ `kg|adet`, `supplier_type` ∈ `material|external_producer|livestock`, `customer_type` ∈ `market|wholesale|end_customer`, `warehouse_type` ∈ `internal|external_producer|quarantine|vehicle`.
 
 `POST /items` isteği (`is_active` verilmezse `true`):
 

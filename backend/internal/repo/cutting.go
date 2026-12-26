@@ -68,7 +68,7 @@ func loadCuttingRecipeLines(ctx context.Context, q DBTX, recipeID string) ([]dom
 	rows, err := q.QueryContext(ctx,
 		`SELECT crl.part_item_id, it.code, it.name, crl.expected_ratio, crl.reference_sale_price, crl.is_by_product, crl.is_waste
 		 FROM cutting_recipe_line crl JOIN item it ON it.id = crl.part_item_id
-		 WHERE crl.recipe_id = ? ORDER BY crl.created_at`, recipeID)
+		 WHERE crl.recipe_id = ? ORDER BY crl.created_at, crl.id`, recipeID) // id (UUIDv7): ayni milisaniyedeki satirlar
 	if err != nil {
 		return nil, err
 	}
