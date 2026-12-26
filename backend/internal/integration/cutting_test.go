@@ -34,6 +34,7 @@ type cuttingGoldenPart struct {
 	IsWaste        bool    `json:"is_waste"`
 	IsByProduct    bool    `json:"is_by_product"`
 	ManualUnitCost *string `json:"manual_unit_cost"`
+	SalePrice      *string `json:"sale_price"`
 }
 
 type cuttingGoldenInput struct {
@@ -118,6 +119,9 @@ func TestCuttingGoldenScenarios(t *testing.T) {
 
 	for ci, c := range loadCuttingGolden(t) {
 		c := c
+		if c.Input.UnitCostPerKg == nil {
+			continue // iki fiyatli iki lot: TestRealBeefCuttingClosesAndTeachesForecast
+		}
 		t.Run(c.CaseID, func(t *testing.T) {
 			n := len(c.Input.Parts)
 			ratios := equalRatios(n)
@@ -127,7 +131,7 @@ func TestCuttingGoldenScenarios(t *testing.T) {
 			for i, p := range c.Input.Parts {
 				code := fmt.Sprintf("CUTPART-%d-%d", ci, i)
 				item := e.must(e.do("POST", "/api/v1/items", map[string]any{
-					"code": code, "name": p.Name, "item_type": "cut_part", "base_uom": "kg"}), 201)
+					"code": code, "name": p.Name, "item_type": "cut_part", "base_uom": "kg", "default_sale_price": p.SalePrice}), 201)
 				partItemIDs[i] = item.str("id")
 				lines[i] = map[string]any{
 					"part_item_id": partItemIDs[i], "expected_ratio": ratios[i],
@@ -500,6 +504,7 @@ func TestCuttingFaz3GoldenEndToEnd(t *testing.T) {
 		"PDF-CUT-002": {6, "253.00", "96.00", "11.9792"},
 		"XLS-CUT-001": {9, "8500.00", "100.00", "8.5000"},
 		"XLS-CUT-002": {9, "8580.00", "83.33", "8.5800"},
+		"XLS-CUT-003": {23, "31719.39", "99.79", "8.1769"},
 	}
 	ran := 0
 	for _, c := range loadCuttingGolden(t) {

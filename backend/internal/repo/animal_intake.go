@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -449,8 +450,9 @@ func (s *Store) CreateCuttingOrderFromIntake(ctx context.Context, id string) (*d
 // Tahmin
 // ---------------------------------------------------------------------------
 
-// supplierCuttingHistory tedarikcinin kapanmis parcalama emirleri (Bolum 4.6): girdi karkasi ve parca
-// basina fiili kg. Beklenen parcalardan biri eksik olan emir atlanir.
+// supplierCuttingHistory tedarikcinin kapanmis parcalama emirleri (Bolum 4.6): girdi karkasi ve tahmin
+// grubu basina fiili kg. Beklenen gruplardan biri eksik olan emir atlanir. Coklu girisli emir, tum
+// lotlari ayni tedarikcidense sayilir (ayni alis farkli siniflarda, ayri fiyatli lotlarla gelebilir).
 func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species string, carcassKind *string) ([]mlclient.IntakeCuttingHistory, error) {
 	animalType := domain.RecipeAnimalType(species, carcassKind)
 	rows, err := q.QueryContext(ctx,
@@ -459,7 +461,8 @@ func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species str
 		 JOIN lot l ON l.id = co.input_lot_id
 		 JOIN cutting_recipe r ON r.id = co.recipe_id
 		 WHERE co.status = 'closed' AND l.supplier_id = ? AND r.animal_type = ?
-		   AND (SELECT COUNT(*) FROM cutting_input ci WHERE ci.cutting_order_id = co.id) <= 1
+		   AND NOT EXISTS (SELECT 1 FROM cutting_input ci JOIN lot il ON il.id = ci.lot_id
+		                   WHERE ci.cutting_order_id = co.id AND NOT (il.supplier_id <=> l.supplier_id))
 		 ORDER BY co.cut_at DESC, co.order_no DESC LIMIT ?`, supplierID, animalType, intakeHistoryLimit)
 	if err != nil {
 		return nil, err
@@ -485,7 +488,7 @@ func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species str
 	isBonelessBeef := species == domain.SpeciesBeef && deref(carcassKind) == domain.CarcassKindBoneless
 	out := []mlclient.IntakeCuttingHistory{}
 	for _, o := range orders { // satirlar ayri sorgu: liste rows'u kapandiktan SONRA
-		parts, err := cuttingOutputsByPart(ctx, q, o.id)
+		parts, err := cuttingOutputsByPart(ctx, q, o.id, species)
 		if err != nil {
 			return nil, err
 		}
@@ -508,9 +511,22 @@ func supplierCuttingHistory(ctx context.Context, q DBTX, supplierID, species str
 	return out, nil
 }
 
-func cuttingOutputsByPart(ctx context.Context, q DBTX, orderID string) (map[string]string, error) {
+// cutGroup parcanin tahmin grubu: urunun kesim tipi bu turun bir grubuysa o, degilse urun kodundan
+// (DANA-OBERSCHALE + dana_but -> "but", DANA-BONFILE -> "bonfile").
+func cutGroup(species, itemCode string, cutType *string) string {
+	group, ok := deref(cutType), true
+	if species == domain.SpeciesBeef {
+		group, ok = strings.CutPrefix(group, domain.BeefCutPrefix)
+	}
+	if ok && slices.Contains(domain.IntakePartsFor(species), group) {
+		return group
+	}
+	return partMLKey(itemCode)
+}
+
+func cuttingOutputsByPart(ctx context.Context, q DBTX, orderID, species string) (map[string]string, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT it.code, o.actual_weight_kg FROM cutting_output o JOIN item it ON it.id = o.part_item_id
+		`SELECT it.code, it.cut_type, o.actual_weight_kg FROM cutting_output o JOIN item it ON it.id = o.part_item_id
 		 WHERE o.cutting_order_id = ?`, orderID)
 	if err != nil {
 		return nil, err
@@ -519,11 +535,12 @@ func cuttingOutputsByPart(ctx context.Context, q DBTX, orderID string) (map[stri
 	sums := map[string]decimal.Decimal{}
 	for rows.Next() {
 		var code string
+		var cutType *string
 		var kg domain.Qty
-		if err := rows.Scan(&code, &kg); err != nil {
+		if err := rows.Scan(&code, &cutType, &kg); err != nil {
 			return nil, err
 		}
-		key := partMLKey(code)
+		key := cutGroup(species, code, cutType)
 		sums[key] = sums[key].Add(kg.Decimal)
 	}
 	out := make(map[string]string, len(sums))
@@ -558,8 +575,8 @@ func supplierDressingHistory(ctx context.Context, q DBTX, supplierID, species, e
 	return out, rows.Err()
 }
 
-// forecastPartInfo recete satirindan parcanin urunu ve satis fiyati: urunun varsayilan satis fiyati,
-// yoksa recetedeki referans fiyat; fire her zaman 0.
+// forecastPartInfo tahmin grubunun urunu ve satis fiyati. Fiyat, gruba giren recete satirlarindaki satis
+// fiyatinin beklenen orana gore ortalamasidir; fire her zaman 0.
 type forecastPartInfo struct {
 	itemID, code, name string
 	price              decimal.Decimal
@@ -575,38 +592,48 @@ func recipePartInfo(ctx context.Context, q DBTX, species string, carcassKind *st
 		return nil, err
 	}
 	out := map[string]forecastPartInfo{}
-	for _, l := range lines {
-		key := partMLKey(l.PartItemCode)
-		info := forecastPartInfo{itemID: l.PartItemID, code: l.PartItemCode, name: l.PartItemName, price: l.ReferenceSalePrice.Decimal}
-		var def *domain.Amount
-		if err := q.QueryRowContext(ctx, `SELECT default_sale_price FROM item WHERE id = ?`, l.PartItemID).Scan(&def); err != nil {
-			return nil, err
-		}
-		if def != nil {
-			info.price = def.Decimal
-		}
-		if domain.IsWastePart(key) || l.IsWaste {
-			info.price = decimal.Zero
+	// addGroup grubu kendi urunuyle (prefix + anahtar) acar; urun tanimli degilse verilen parca gosterilir.
+	addGroup := func(key, prefix string, info forecastPartInfo) error {
+		err := q.QueryRowContext(ctx, `SELECT id, code, name FROM item WHERE code = ?`,
+			prefix+"-"+strings.ToUpper(strings.ReplaceAll(key, "_", "-"))).Scan(&info.itemID, &info.code, &info.name)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
 		}
 		out[key] = info
+		return nil
+	}
+	ratios, values := map[string]decimal.Decimal{}, map[string]decimal.Decimal{}
+	for _, l := range lines {
+		key := cutGroup(species, l.PartItemCode, l.CutType)
+		if _, seen := out[key]; !seen {
+			prefix, _, _ := strings.Cut(l.PartItemCode, "-")
+			if err := addGroup(key, prefix, forecastPartInfo{itemID: l.PartItemID, code: l.PartItemCode, name: l.PartItemName}); err != nil {
+				return nil, err
+			}
+		}
+		price := l.SalePrice.Decimal
+		if domain.IsWastePart(key) || l.IsWaste {
+			price = decimal.Zero
+		}
+		ratios[key] = ratios[key].Add(l.ExpectedRatio.Decimal)
+		values[key] = values[key].Add(l.ExpectedRatio.Decimal.Mul(price))
 	}
 	if species == domain.SpeciesBeef && deref(carcassKind) == domain.CarcassKindBoneless {
 		if _, ok := out["kemik_fire"]; !ok {
-			var info forecastPartInfo
-			err := q.QueryRowContext(ctx, `SELECT id, code, name FROM item WHERE code = 'DANA-KEMIK-FIRE'`).
-				Scan(&info.itemID, &info.code, &info.name)
-			if errors.Is(err, sql.ErrNoRows) {
-				info = forecastPartInfo{code: "DANA-KEMIK-FIRE", name: "Dana Kemik / Fire", price: decimal.Zero}
-			} else if err != nil {
+			if err := addGroup("kemik_fire", "DANA", forecastPartInfo{code: "DANA-KEMIK-FIRE", name: "Dana Kemik / Fire"}); err != nil {
 				return nil, err
 			}
-			out["kemik_fire"] = info
 		}
 	}
 	for _, p := range domain.IntakePartsFor(species) {
-		if _, ok := out[p]; !ok {
+		info, ok := out[p]
+		if !ok {
 			return nil, domain.Invalid("%s recetesinde %s parcasi yok", domain.RecipeAnimalType(species, carcassKind), p)
 		}
+		if ratios[p].IsPositive() {
+			info.price = values[p].DivRound(ratios[p], domain.AmountScale)
+		}
+		out[p] = info
 	}
 	return out, nil
 }

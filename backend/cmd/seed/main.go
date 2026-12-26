@@ -66,6 +66,9 @@ func run(ctx context.Context) error {
 	if err := s.faz3(ctx); err != nil {
 		return err
 	}
+	if err := s.realBeef(ctx); err != nil {
+		return err
+	}
 	if err := s.purchases(ctx); err != nil {
 		return err
 	}
@@ -372,6 +375,99 @@ var faz3ItemFields = []struct{ code, lotPrefix, materialCategory string }{
 	{code: "KUZU-KABURGA", materialCategory: "meat"},
 	{code: "KUZU-GERDAN", materialCategory: "meat"},
 	{code: "KUZU-KIYMA", materialCategory: "meat"},
+}
+
+// realBeefParts isletmenin gercek parcalama hesabi (Excel "Parcalama Hesap", 25.11.2026). Oranlar gercek
+// agirliklardan (kemiksiz 3887.18 kg, kemikli 5233 kg), fiyatlar tablonun kalkulasyon fiyatidir (EUR/kg).
+// Bos oran: parca o kesimde yok. Tabloda 0 kg olan iki parca, girilebilsin diye en kucuk oranla durur.
+// name bos ise urun faz3'te zaten tanimlidir. cutType parcanin tahmin grubudur.
+var realBeefParts = []struct {
+	code, name, cutType                                    string
+	shelfLife                                              int
+	bonelessRatio, bonelessPrice, boneInRatio, boneInPrice string
+}{
+	{"DANA-BONFILE", "", "", 0, "0.0146", "21.0000", "0.0151", "23.0000"},
+	{"DANA-ANTRIKOT", "", "", 0, "0.0298", "12.0000", "0.0329", "13.0000"},
+	{"DANA-ROASTBEEF", "", "", 0, "0.0339", "11.0000", "0.0284", "12.0000"},
+	{"DANA-FALSCHES-ROASTBEEF", "Dana Falsches Roastbeef", "dana_roastbeef", 7, "", "", "0.0041", "12.0000"},
+	{"DANA-OBERSCHALE", "Dana Oberschale", "dana_but", 7, "0.0596", "10.0000", "0.0506", "11.0000"},
+	{"DANA-UNTERSCHALE", "Dana Unterschale", "dana_but", 7, "0.0555", "10.0000", "0.0406", "11.0000"},
+	{"DANA-SEMERROLLE", "Dana Semerrolle", "dana_but", 7, "0.0227", "10.0000", "0.0171", "11.0000"},
+	{"DANA-KUGEL", "Dana Kugel", "dana_but", 7, "0.0448", "10.0000", "0.0356", "11.0000"},
+	{"DANA-HUEFTE", "Dana Hüfte", "dana_but", 7, "0.0411", "10.0000", "0.0310", "11.0000"},
+	{"DANA-TAFELSPITZ", "Dana Tafelspitz", "dana_but", 7, "0.0001", "10.0000", "", ""},
+	{"DANA-BUERGERMEISTER", "Dana Bürgermeisterstück", "dana_but", 7, "0.0001", "10.0000", "", ""},
+	{"DANA-DOS", "", "", 0, "0.0441", "8.0000", "0.0339", "9.0000"},
+	{"DANA-LAPPEN", "Dana Lappen (kemiksiz)", "dana_dos", 7, "0.0952", "7.0000", "0.0963", "9.0000"},
+	{"DANA-LAPPEN-BAVET", "Dana Lappen (Bavet)", "dana_dos", 7, "0.0283", "7.0000", "0.0581", "9.0000"},
+	{"DANA-HOCHRIPPE", "Dana Hochrippe", "dana_kaburga", 7, "0.0569", "8.0000", "0.0326", "9.5000"},
+	{"DANA-HOCHRIPPE-FUNDACJA", "Dana Hochrippe Fundacja", "dana_kaburga", 7, "", "", "0.0099", "9.5000"},
+	{"DANA-SCHAUFELSTUECK", "Dana Schaufelstück", "dana_onkol", 7, "0.0213", "8.0000", "0.0172", "9.5000"},
+	{"DANA-DICKERBUG", "Dana Dickerbug", "dana_onkol", 7, "0.0587", "8.0000", "0.0416", "9.8000"},
+	{"DANA-DICKERBUG-PAD", "Dana Dickerbug PAD", "dana_onkol", 7, "0.0180", "9.0000", "", ""},
+	{"DANA-FALSCHES-FILET", "Dana Falsches Filet", "dana_onkol", 7, "0.0171", "8.0000", "0.0088", "9.5000"},
+	{"DANA-BOYUN", "", "", 0, "0.0921", "8.0000", "0.0563", "9.0000"},
+	{"DANA-WADEN", "Dana Wadenfleisch", "dana_kiymalik", 7, "0.0472", "8.0000", "", ""},
+	{"DANA-WADEN-KNOCHEN", "Dana Wadenfleisch (kemikli)", "dana_kiymalik", 7, "0.0191", "6.5000", "", ""},
+	{"DANA-TRIMMING-90", "Dana Trimming 90/10", "dana_kiymalik", 3, "0.0194", "7.0000", "0.0754", "8.0000"},
+	{"DANA-TRIMMING-70", "Dana Trimming 70/30", "dana_kiymalik", 3, "0.0986", "5.4000", "0.0749", "7.0000"},
+	{"DANA-TRIMMING-50", "Dana Trimming 50/50", "dana_kiymalik", 3, "0.0710", "4.9300", "0.0741", "6.0000"},
+	{"DANA-FETT", "Dana Yağ (Fett)", "dana_kiymalik", 3, "0.0087", "2.0000", "", ""},
+	{"DANA-MIT-KNOCHEN", "Dana Kemikli Parça (mit Knochen)", "dana_kemik_fire", 3, "", "", "0.0311", "0.3000"},
+	{"DANA-SEHNE", "Dana Sinir (Sehne)", "dana_kemik_fire", 0, "0.0021", "0.0000", "", ""},
+	{"DANA-KEMIK-FIRE", "", "", 0, "", "", "0.1344", "0.0000"},
+}
+
+// realBeef gercek parca listesini ve iki receteyi ekler. Eski dokuz parcali receteler, onlarla acilmis emirler
+// bozulmasin diye durur; hayvan girisi turun en yeni recetesini, yani bunlari kullanir.
+func (s *seeder) realBeef(ctx context.Context) error {
+	boneless := domain.CuttingRecipe{Code: "REC-TOSUN-KEMIKSIZ-DETAY", Name: "Tosun parçalama, ayrıntılı (kemiksiz)", AnimalType: "beef_boneless"}
+	boneIn := domain.CuttingRecipe{Code: "REC-TOSUN-KEMIKLI-DETAY", Name: "Tosun parçalama, ayrıntılı (kemikli)", AnimalType: "beef_bone_in"}
+	for _, p := range realBeefParts {
+		waste := p.code == "DANA-SEHNE" || p.code == "DANA-KEMIK-FIRE"
+		id, err := s.lookup(ctx, "item", p.code)
+		if err != nil {
+			return err
+		}
+		if id == "" {
+			v := domain.Item{Code: p.code, Name: p.name, ItemType: "cut_part", CutType: str(p.cutType), BaseUOM: "kg",
+				MaterialCategory: str("meat"), LotPrefix: str("DANA"), IsActive: true, LotTracked: true, ShelfLifeDays: &p.shelfLife}
+			if waste {
+				v.ItemType, v.MaterialCategory, v.LotPrefix, v.ShelfLifeDays = "waste", nil, nil, nil
+			}
+			out, err := s.store.CreateItem(ctx, v)
+			if err != nil {
+				return err
+			}
+			id = out.ID
+			s.record("item", p.code, id, false)
+		}
+		if p.bonelessRatio != "" {
+			boneless.Lines = append(boneless.Lines, domain.CuttingRecipeLine{PartItemID: id, ExpectedRatio: amt(p.bonelessRatio), ReferenceSalePrice: amt(p.bonelessPrice), IsWaste: waste})
+		}
+		if p.boneInRatio != "" {
+			boneIn.Lines = append(boneIn.Lines, domain.CuttingRecipeLine{PartItemID: id, ExpectedRatio: amt(p.boneInRatio), ReferenceSalePrice: amt(p.boneInPrice), IsWaste: waste})
+		}
+	}
+	for _, r := range []domain.CuttingRecipe{boneless, boneIn} {
+		existing, err := s.lookup(ctx, "cutting_recipe", r.Code)
+		if err != nil {
+			return err
+		}
+		if existing != "" {
+			s.record("cutting_recipe", r.Code, existing, true)
+			continue
+		}
+		if err := r.Validate(); err != nil {
+			return fmt.Errorf("%s gecersiz: %w", r.Code, err)
+		}
+		out, err := s.store.CreateCuttingRecipe(ctx, r)
+		if err != nil {
+			return err
+		}
+		s.record("cutting_recipe", r.Code, out.ID, false)
+	}
+	return nil
 }
 
 // faz3 kuzu gulaslik, dana/tosun urunleri ve iki tosun recetesini ekler; mevcut urunlerin yeni

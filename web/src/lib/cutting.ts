@@ -17,6 +17,9 @@ export function absorbDiff(kg: number, unitCost: number, diffCents: number): num
   return halfUpDiv((lineCents(kg, unitCost) + diffCents) * 100_000, grams(kg)) / 10_000
 }
 
+/** Kalkülasyon farkı sunucunun parçalara kendiliğinden dağıttığı sınırda mı (alışın binde 2'si, domain/cutting.go) */
+export const isSmallDiff = (diffCents: number, totalCents: number) => Math.abs(diffCents) <= totalCents * 0.002
+
 /** Otomatik fire = toplam giriş − diğer parçalar (kg, 3 ondalık; eksi ise parçalar girişi aşıyor) */
 export const autoFireKg = (inputKg: number, partsKg: number[]) =>
   (grams(inputKg) - partsKg.reduce((s, k) => s + grams(k), 0)) / 1000

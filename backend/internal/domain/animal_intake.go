@@ -50,7 +50,10 @@ var (
 	fatClasses    = set("lean", "medium", "fat")
 
 	// CutTypes urun kesim tipi kumesi (item.cut_type); parca anahtarlari ML'inkilerle ayni.
-	CutTypes = set("but", "kol", "sirt", "kaburga", "gerdan", "kiyma", "fire", "sucuk", "other")
+	// dana_* dana parcasinin tahmin grubudur (onek, kuzu stok haritasina karismasini onler).
+	CutTypes = set("but", "kol", "sirt", "kaburga", "gerdan", "kiyma", "fire", "sucuk", "other",
+		"dana_bonfile", "dana_antrikot", "dana_roastbeef", "dana_but", "dana_dos", "dana_kaburga",
+		"dana_onkol", "dana_boyun", "dana_kiymalik", "dana_kemik_fire")
 
 	// CarcassRegions kasap semasinda bolgesi olan parcalar (kiyma ve fire bolge degildir).
 	CarcassRegions = set("gerdan", "kol", "sirt", "kaburga", "but")
@@ -81,6 +84,9 @@ func IntakePartsFor(species string) []string {
 	}
 	return IntakeParts
 }
+
+// BeefCutPrefix dana tahmin gruplarinin item.cut_type oneki.
+const BeefCutPrefix = "dana_"
 
 // CarcassRegionsFor ture gore kasap semasinda bolgesi olan parcalari doner.
 func CarcassRegionsFor(species string) map[string]bool {

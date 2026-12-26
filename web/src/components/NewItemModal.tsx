@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Select, Stack, Switch, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { CUT_TYPE_OPTIONS } from '../lib/animalIntake'
@@ -18,7 +18,7 @@ const CATEGORY_OPTIONS = [
   { value: 'other', label: 'Diğer' },
 ]
 
-// Yeni ürün her formdan açılabilir; Products sayfasından mevcut ürünün kesim tipi de düzenlenir.
+// Yeni ürün her formdan açılabilir; Products sayfasından mevcut ürünün kesim tipi ve satış fiyatı da düzenlenir.
 // Hammadde kategorisi dış üretime sevk edilebilmek için gerekir; hammadde, parça ve yan üründe sorulur (Faz 3).
 const HAS_CATEGORY: Item['item_type'][] = ['raw', 'cut_part', 'by_product']
 export function NewItemModal({ opened, onClose, onCreated, initialName, item }: {
@@ -48,6 +48,7 @@ function ItemForm({ opened, item, initialName, onSaved }: {
   const [cutType, setCutType] = useState<CutType | null>(item?.cut_type ?? null)
   const [baseUom, setBaseUom] = useState<Item['base_uom']>(item?.base_uom ?? 'kg')
   const [category, setCategory] = useState<string | null>(item ? item.material_category ?? null : 'meat')
+  const [salePrice, setSalePrice] = useState<string | number>(item?.default_sale_price ?? '')
   const [lotPrefix, setLotPrefix] = useState(item?.lot_prefix ?? '')
   const [lotTracked, setLotTracked] = useState(item?.lot_tracked ?? true)
 
@@ -59,6 +60,7 @@ function ItemForm({ opened, item, initialName, onSaved }: {
     setCutType(item?.cut_type ?? null)
     setBaseUom(item?.base_uom ?? 'kg')
     setCategory(item ? item.material_category ?? null : 'meat')
+    setSalePrice(item?.default_sale_price ?? '')
     setLotPrefix(item?.lot_prefix ?? '')
     setLotTracked(item?.lot_tracked ?? true)
   }, [opened, item, initialName])
@@ -75,7 +77,7 @@ function ItemForm({ opened, item, initialName, onSaved }: {
         lot_prefix: lotPrefix.trim() || null,
         lot_tracked: lotTracked,
         unit_weight_kg: item?.unit_weight_kg ?? null,
-        default_sale_price: item?.default_sale_price ?? null,
+        default_sale_price: salePrice === '' ? null : Number(salePrice).toFixed(4),
         shelf_life_days: item?.shelf_life_days ?? null,
         is_active: item?.is_active ?? true,
       }
@@ -97,7 +99,7 @@ function ItemForm({ opened, item, initialName, onSaved }: {
       <Select label="Tür" allowDeselect={false} data={TYPE_OPTIONS} value={itemType} onChange={(v) => v && setItemType(v as Item['item_type'])} />
       <Select
         label="Kesim tipi"
-        description="Stok simgesi ve kasap şeması bölgesi (isteğe bağlı)"
+        description="Stok simgesi, kasap şeması bölgesi ve dana parçasının tahmin grubu (isteğe bağlı)"
         placeholder="Seçilmedi"
         clearable
         data={CUT_TYPE_OPTIONS}
@@ -107,6 +109,11 @@ function ItemForm({ opened, item, initialName, onSaved }: {
       <Select label="Birim" description="Alış ve stok miktarları bu birimle girilir" allowDeselect={false}
         data={[{ value: 'kg', label: 'kg' }, { value: 'adet', label: 'adet' }]} value={baseUom}
         onChange={(v) => v && setBaseUom(v as Item['base_uom'])} />
+      {itemType !== 'waste' && (
+        <NumberInput label="Satış fiyatı" description="Satışta önerilir, hayvan alımı tahmininde ciroya girer (isteğe bağlı)"
+          min={0} allowNegative={false} decimalScale={4} hideControls value={salePrice} onChange={setSalePrice}
+          rightSection={<Text size="xs" c="dimmed">€/{baseUom}</Text>} rightSectionWidth={52} rightSectionPointerEvents="none" />
+      )}
       {HAS_CATEGORY.includes(itemType) && (
         <Select label="Hammadde kategorisi" description="Seçilmezse dış üretime hammadde olarak gönderilemez"
           placeholder="Yok" clearable data={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
