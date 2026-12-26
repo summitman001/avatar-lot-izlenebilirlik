@@ -62,6 +62,13 @@ BASE_MEAT_SHARE = {
     "boyun": 0.0792,      # Hals
     "kiymalik": 0.2670,   # Trimming, Wadenfleisch, Fett
 }
+# Iki gercek kesimin ayri ayri paylari (ete orani). Aralarindaki fark tahmin araligina eklenir.
+REAL_MEAT_SHARES = {
+    "boneless": {"bonfile": 0.0146, "antrikot": 0.0298, "roastbeef": 0.0340, "but": 0.2242, "dos": 0.1679,
+                 "kaburga": 0.0570, "onkol": 0.1154, "boyun": 0.0923, "kiymalik": 0.2648},
+    "bone_in": {"bonfile": 0.0181, "antrikot": 0.0394, "roastbeef": 0.0390, "but": 0.2095, "dos": 0.2257,
+                "kaburga": 0.0510, "onkol": 0.0810, "boyun": 0.0675, "kiymalik": 0.2689},
+}
 MEAT_EFFECT = {
     "fat_class": {
         "lean": {"but": 0.012, "onkol": 0.004, "antrikot": 0.003, "dos": -0.007, "kiymalik": -0.012},

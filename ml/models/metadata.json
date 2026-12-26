@@ -64,7 +64,7 @@
     "name": "intake_beef_ridge",
     "version": "1.1.0",
     "n_train": 400,
-    "trained_at": "2026-12-26T16:29:19+00:00",
+    "trained_at": "2026-12-26T17:58:35+00:00",
     "path": "intake_cutting_beef__intake_beef_ridge.joblib",
     "residual_quantiles": {
       "bonfile": 0.001253,
@@ -77,6 +77,17 @@
       "boyun": 0.00296,
       "kiymalik": 0.006514,
       "kemik_fire": 0.012822
+    },
+    "real_cut_spread": {
+      "bonfile": 0.001502,
+      "antrikot": 0.004256,
+      "roastbeef": 0.00217,
+      "but": 0.00651,
+      "dos": 0.025539,
+      "kaburga": 0.002671,
+      "onkol": 0.01519,
+      "boyun": 0.010933,
+      "kiymalik": 0.001836
     }
   },
   "intake_cutting_beef__intake_beef_boneless_ridge": {
@@ -84,7 +95,7 @@
     "name": "intake_beef_boneless_ridge",
     "version": "1.1.0",
     "n_train": 400,
-    "trained_at": "2026-12-26T16:29:19+00:00",
+    "trained_at": "2026-12-26T17:58:35+00:00",
     "path": "intake_cutting_beef__intake_beef_boneless_ridge.joblib",
     "residual_quantiles": {
       "bonfile": 0.001482,
@@ -96,6 +107,17 @@
       "onkol": 0.00424,
       "boyun": 0.003775,
       "kiymalik": 0.008644
+    },
+    "real_cut_spread": {
+      "bonfile": 0.0018,
+      "antrikot": 0.0051,
+      "roastbeef": 0.0026,
+      "but": 0.0078,
+      "dos": 0.0306,
+      "kaburga": 0.0032,
+      "onkol": 0.0182,
+      "boyun": 0.0131,
+      "kiymalik": 0.0022
     }
   },
   "dressing_beef__dressing_beef_ridge": {
@@ -103,7 +125,7 @@
     "name": "dressing_beef_ridge",
     "version": "1.0.0",
     "n_train": 400,
-    "trained_at": "2026-12-26T16:29:19+00:00",
+    "trained_at": "2026-12-26T17:58:36+00:00",
     "path": "dressing_beef__dressing_beef_ridge.joblib",
     "residual_quantiles": {
       "dressing_ratio": 0.023405

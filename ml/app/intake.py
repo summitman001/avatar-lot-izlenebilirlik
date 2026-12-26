@@ -130,9 +130,13 @@ def _combinations(
 class RatioPredictor:
     """Bir oran modelini "Bilmiyorum" destegi, tedarikci gecmisi ve aralikla sarar."""
 
-    def __init__(self, model, quantiles: dict[str, float], sums_to_one: bool) -> None:
+    def __init__(
+        self, model, quantiles: dict[str, float], sums_to_one: bool, spread: dict[str, float] | None = None
+    ) -> None:
         self.model = model
         self.quantiles = np.array([quantiles[name] for name in model.targets])
+        # Gercek kesimler arasi sapma (yalniz dana parcalari); sentetik hatanin gormedigi pay.
+        self.spread = np.array([(spread or {}).get(name, 0.0) for name in model.targets])
         self.sums_to_one = sums_to_one
 
     def _ratios(self, weights: list[float], rows: list[dict[str, str]]) -> np.ndarray:
@@ -143,17 +147,19 @@ class RatioPredictor:
     def _learn(self, history: list[tuple[float, np.ndarray]]) -> tuple[np.ndarray, np.ndarray]:
         """Gecmisten orta duzeltmesi ve aralik yari genisligi."""
         n = len(history)
+        # Orta, tedarikcinin gecmisinden n/(n+k) kadar ogrenilir; kesimler arasi sapmanin kalani aralikta durur.
+        wide = self.quantiles + self.spread * LEARNING_K / (n + LEARNING_K)
         if n == 0:
-            return np.zeros_like(self.quantiles), self.quantiles
+            return np.zeros_like(self.quantiles), wide
         # Gecmis kayitlarinda gozlem alani yoktur: hepsi "Bilmiyorum" kabul edilir.
         rows, weights = _combinations({}, self.model.frequencies)
         predicted = np.einsum("c,nck->nk", weights, self._ratios([w for w, _ in history], rows))
         residuals = np.array([actual for _, actual in history]) - predicted
         shift = residuals.mean(axis=0) * n / (n + LEARNING_K)
         if n < OWN_ERROR_MIN_HISTORY:
-            return shift, self.quantiles
+            return shift, wide
         own = np.array([finite_sample_quantile(np.abs(column), INTAKE_COVERAGE) for column in (residuals - shift).T])
-        return shift, np.minimum(self.quantiles, np.maximum(0.5 * self.quantiles, own))
+        return shift, np.minimum(wide, np.maximum(0.5 * self.quantiles, own))
 
     def predict(
         self, weight: float, observations: dict[str, str | None], history: list[tuple[float, np.ndarray]]
@@ -220,7 +226,7 @@ class IntakePredictor:
             entry = metadata.get(f"{info.task}__{info.name}")
             if model is None or entry is None:
                 raise RuntimeError(f"egitilmis model yok: {info.task}/{info.name} (python -m train.train_intake)")
-            return RatioPredictor(model, entry["residual_quantiles"], sums_to_one)
+            return RatioPredictor(model, entry["residual_quantiles"], sums_to_one, entry.get("real_cut_spread"))
 
         return cls(
             predictor(IntakeCuttingRidge.info, True),

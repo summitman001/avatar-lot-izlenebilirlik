@@ -474,12 +474,16 @@ Egitimde kullanilmayan hayvanlar (ayni uretec, seed `20261217`), ortalamadan sap
 
 | Gecmis (n) | Kemikli: parca kapsamasi | Kemik payi yanliligi | Kemiksiz: parca kapsamasi | But yanliligi | Randiman kapsamasi | Randiman yanliligi |
 |---|---|---|---|---|---|---|
-| 0 | 0,742 | 0,0080 | 0,754 | 0,0082 | 0,731 | 0,0103 |
-| 5 | 0,791 | 0,0032 | 0,796 | 0,0039 | 0,771 | 0,0049 |
-| 10 | 0,795 | 0,0025 | 0,796 | 0,0028 | 0,765 | 0,0035 |
-| 20 | 0,812 | 0,0019 | 0,813 | 0,0018 | 0,798 | 0,0024 |
+| 0 | 0,949 | 0,0080 | 0,974 | 0,0082 | 0,731 | 0,0103 |
+| 5 | 0,949 | 0,0032 | 0,967 | 0,0039 | 0,771 | 0,0049 |
+| 10 | 0,898 | 0,0025 | 0,903 | 0,0028 | 0,765 | 0,0035 |
+| 20 | 0,896 | 0,0019 | 0,902 | 0,0018 | 0,798 | 0,0024 |
 
-Kuzudaki gibi, gecmis tahminin ortasini duzeltir, araligi belirgin daraltmaz.
+Parca araligi iki paydan olusur: hayvanlar arasi hata (`q`, 10.2) ve gercek kesimler arasi sapma
+(`metadata.json` `real_cut_spread`: her et parcasinda iki gercek kesimin model tabanindan en buyuk sapmasi, ornegin
+kemikli `dos` 0,0255, `onkol` 0,0152). Ikinci pay tedarikcinin n kapali kesimiyle `5/(n+5)` oraninda azalir; 10
+kesimden sonra tedarikcinin kendi hatasi kullanilir. Ortalama aralik genisligi kemiklide 0,0236 -> 0,0166 (n=5) ->
+0,0128 (n=10) -> 0,0119 (n=20). Kapsama 0,80'in ustunde cikar, cunku sentetik test hayvanlarinda kesimler arasi sapma yoktur.
 
 Kemikli tahminde kemik payi sifir olan (kemiksiz) gecmis kayitlari atlanir; kemiksiz tahminde kemikli
 kayitlar et parcalarina oranlanarak kullanilir. `supplier_history_used.cutting` kullanilan kayit sayisidir.
@@ -491,5 +495,6 @@ kayitlar et parcalarina oranlanarak kullanilir. `supplier_history_used.cutting` 
    kullanilir. Secilen yas sinifi icin tipik araligin disindaki agirliklarda `warnings` alanina
    engelleyici olmayan bir uyari eklenir (ornek: `adult` icin 280 kg alti karkas).
 2. **Oranlar yalniz iki toplu kesimden gelir.** Hayvan basina olcum yoktur; iki kesim bile gruplarda 5-6 puana
-   kadar ayrisir (`dos`), bu yuzden gosterilen %80 araligi gercekte dardir. Gercek kesimler birikince hata ve
-   kapsama yeniden olculmelidir.
+   kadar ayrisir (`dos`). Bu sapma araliga eklenir (10.3), ama yalniz iki kesimden olculdugu icin %80 kapsama gercek
+   veride dogrulanmis degildir. Kemik payi tek kesimde bilindigi icin onun araligi yalniz sentetik hatadan gelir.
+   Gercek kesimler birikince hata ve kapsama yeniden olculmelidir.

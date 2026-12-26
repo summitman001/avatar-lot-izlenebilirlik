@@ -16,6 +16,7 @@ from app.models.intake_ridge import OBSERVATION_VALUES
 from data import generate_intake_beef as gen
 from train import intake_learning
 from train.intake_cv import cross_validate
+from train.train_intake import real_cut_spread
 
 MEAT = ["bonfile", "antrikot", "roastbeef", "but", "dos", "kaburga", "onkol", "boyun", "kiymalik"]
 PARTS = [*MEAT, "kemik_fire"]
@@ -98,6 +99,24 @@ def test_estimate_matches_the_real_cutting_sheet(client):
     for part, share in real.items():
         assert abs(parts[part] / total - Decimal(share)) <= Decimal("0.05"), part
     assert sum(parts.values()) == total
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_range_covers_both_real_cuts_and_narrows_with_history(client, kind):
+    request = carcass_request("400.000", kind)
+    meat = Decimal("400") * (Decimal("1") - Decimal(str(gen.BASE_BONE)) if kind == "bone_in" else 1)
+    before = by_part(predict(client, request))
+    for shares in gen.REAL_MEAT_SHARES.values():
+        for part, share in shares.items():
+            assert Decimal(before[part]["low"]) <= meat * Decimal(str(share)) <= Decimal(before[part]["high"]), part
+
+    def width(parts: dict) -> Decimal:
+        return sum(Decimal(parts[p]["high"]) - Decimal(parts[p]["low"]) for p in MEAT)
+
+    history = [history_record("400.000", bone=kind == "bone_in")]
+    five = by_part(predict(client, {**request, "supplier_cutting_history": history * 5}))
+    ten = by_part(predict(client, {**request, "supplier_cutting_history": history * 10}))
+    assert width(before) > width(five) > width(ten)
 
 
 def test_age_weight_soft_warning(client):
@@ -296,6 +315,7 @@ def test_committed_model_and_quantiles_match_training(trained):
     meta = model_store.load_metadata()[f"{info.task}__{info.name}"]
     assert (meta["version"], meta["n_train"], meta["path"]) == (info.version, 400, f"{info.task}__{info.name}.joblib")
     assert meta["residual_quantiles"] == pytest.approx(cv.residual_quantiles, abs=1e-6)
+    assert meta.get("real_cut_spread", {}) == real_cut_spread(model_cls)
 
 
 @pytest.mark.parametrize("task", ["bone_in", "boneless", "dressing"])
