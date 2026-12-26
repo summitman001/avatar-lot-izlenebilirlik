@@ -88,6 +88,16 @@ export const CUT_TYPE_LABEL: Record<CutType, string> = {
   fire: 'Fire',
   sucuk: 'Sucuk',
   other: 'Diğer',
+  dana_bonfile: 'Dana bonfile',
+  dana_antrikot: 'Dana antrikot',
+  dana_roastbeef: 'Dana roastbeef',
+  dana_but: 'Dana but',
+  dana_dos: 'Dana döş',
+  dana_kaburga: 'Dana kaburga',
+  dana_onkol: 'Dana ön kol',
+  dana_boyun: 'Dana boyun',
+  dana_kiymalik: 'Dana kıymalık',
+  dana_kemik_fire: 'Dana kemik / fire',
 }
 
 export const CUT_TYPE_OPTIONS: { value: CutType; label: string }[] = (

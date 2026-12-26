@@ -118,6 +118,9 @@ func TestCuttingGoldenScenarios(t *testing.T) {
 
 	for ci, c := range loadCuttingGolden(t) {
 		c := c
+		if c.Input.UnitCostPerKg == nil {
+			continue // iki fiyatli iki lot: TestRealBeefCuttingClosesAndTeachesForecast
+		}
 		t.Run(c.CaseID, func(t *testing.T) {
 			n := len(c.Input.Parts)
 			ratios := equalRatios(n)
@@ -500,6 +503,7 @@ func TestCuttingFaz3GoldenEndToEnd(t *testing.T) {
 		"PDF-CUT-002": {6, "253.00", "96.00", "11.9792"},
 		"XLS-CUT-001": {9, "8500.00", "100.00", "8.5000"},
 		"XLS-CUT-002": {9, "8580.00", "83.33", "8.5800"},
+		"XLS-CUT-003": {23, "31719.39", "99.79", "8.1769"},
 	}
 	ran := 0
 	for _, c := range loadCuttingGolden(t) {

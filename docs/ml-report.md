@@ -405,10 +405,24 @@ python -m train.train_intake --species beef  # modeller, 10.2'deki tablo
 
 ### 10.1 Veri ureteci varsayimlari
 
-`ml/data/generate_intake_beef.py`, 400 hayvan, seed `20261216`. Parca temel oranlari gercekci
-EU/AHDB dana karkas anatomisi verimlerini yansitir (`kemik_fire` ~%21,5, net et ~%78,5;
-`But > On Kol > Kiymalik > Kaburga > Boyun > Dos > Antrikot > Roastbeef > Bonfile`). Dagilimlar ve
-etkiler olcum degil, varsayimdir.
+`ml/data/generate_intake_beef.py`, 400 hayvan, seed `20261216`. Parca temel oranlari isletmenin gercek
+parcalama hesabindan gelir (25.11.2026: 3887,18 kg kemiksiz, 5233 kg kemikli kesim). Hayvanlar arasi
+dagilimlar ve cinsiyet/yas/yag/tedarikci etkileri olcum degil, varsayimdir.
+
+Gercek parcalarin tahmin gruplarina dagilimi (varsayim; urunun `cut_type` alanindan degistirilir) ve kesimlerdeki pay:
+
+| Grup | Gercek parcalar | Kemiksiz, ete orani | Kemikli, ete orani | Kemikli, karkasa orani |
+|---|---|---|---|---|
+| bonfile | Filet | 0,0146 | 0,0181 | 0,0151 |
+| antrikot | Antrikot (Ribeye) | 0,0298 | 0,0394 | 0,0329 |
+| roastbeef | Roastbeef, Falsches Roastbeef | 0,0340 | 0,0390 | 0,0325 |
+| but | Oberschale, Unterschale, Semerrolle, Kugel, Hüfte, Tafelspitz, Bürgermeisterstück | 0,2242 | 0,2095 | 0,1749 |
+| dos | Brust, Lappen | 0,1679 | 0,2257 | 0,1883 |
+| kaburga | Hochrippe | 0,0570 | 0,0510 | 0,0425 |
+| onkol | Schaufelstück, Dickerbug, Falsches Filet | 0,1154 | 0,0810 | 0,0676 |
+| boyun | Hals | 0,0923 | 0,0675 | 0,0563 |
+| kiymalik | Trimming, Wadenfleisch, Fett | 0,2648 | 0,2689 | 0,2244 |
+| kemik_fire | kemik/kayip, "mit Knochen", Sehne | - | - | 0,1654 |
 
 | Degisken | Dagilim |
 |---|---|
@@ -420,12 +434,11 @@ etkiler olcum degil, varsayimdir.
 | Canli agirlik, yearling | N(600, 90), 400-800 kg |
 | Canli agirlik, adult | N(860, 140), 600-1200 kg |
 | Randiman | 0,55 + etkiler + N(0, 0,017) |
-| Kemik + fire payi (kemikli) | 0,215 + etkiler + N(0, 0,008) |
+| Kemik + fire payi (kemikli) | 0,1654 + etkiler + N(0, 0,008) |
 
-Temel net et paylari (toplam 1,0000; kemikli karkasta 0,785 ile carpilir): `bonfile` 0,0204 (~%1,60),
-`antrikot` 0,0484 (~%3,80), `roastbeef` 0,0433 (~%3,40), `but` 0,2866 (~%22,50), `dos` 0,0791
-(~%6,21), `kaburga` 0,0955 (~%7,50), `onkol` 0,1783 (~%14,00), `boyun` 0,0828 (~%6,50), `kiymalik`
-0,1656 (~%13,00). Gurultu (`MEAT_SIGMA`) parca buyukluguyle orantilidir (0,0012-0,0045).
+Temel net et paylari iki kesimin et agirliklari toplanarak bulunur (toplam 1,0000; kemikli karkasta 0,8346
+ile carpilir): `bonfile` 0,0164, `antrikot` 0,0349, `roastbeef` 0,0366, `but` 0,2164, `dos` 0,1985,
+`kaburga` 0,0538, `onkol` 0,0972, `boyun` 0,0792, `kiymalik` 0,2670. Gurultu (`MEAT_SIGMA`) parca buyukluguyle orantilidir (0,0012-0,0045).
 
 ### 10.2 Modeller
 
@@ -438,15 +451,15 @@ Temel net et paylari (toplam 1,0000; kemikli karkasta 0,785 ile carpilir): `bonf
 
 | Hedef (oran) | MAE, kemikli | q | Kapsama | MAE, kemiksiz | q | Kapsama |
 |---|---|---|---|---|---|---|
-| bonfile | 0,0007 | 0,0012 | 0,800 | 0,0009 | 0,0015 | 0,802 |
-| antrikot | 0,0014 | 0,0022 | 0,802 | 0,0018 | 0,0029 | 0,797 |
-| roastbeef | 0,0013 | 0,0020 | 0,797 | 0,0016 | 0,0026 | 0,795 |
-| but | 0,0060 | 0,0094 | 0,810 | 0,0058 | 0,0091 | 0,802 |
-| dos | 0,0018 | 0,0029 | 0,800 | 0,0022 | 0,0034 | 0,795 |
-| kaburga | 0,0018 | 0,0031 | 0,797 | 0,0021 | 0,0035 | 0,800 |
-| onkol | 0,0025 | 0,0040 | 0,800 | 0,0026 | 0,0042 | 0,802 |
-| boyun | 0,0018 | 0,0028 | 0,802 | 0,0022 | 0,0038 | 0,810 |
-| kiymalik | 0,0039 | 0,0064 | 0,802 | 0,0056 | 0,0086 | 0,802 |
+| bonfile | 0,0008 | 0,0013 | 0,800 | 0,0009 | 0,0015 | 0,807 |
+| antrikot | 0,0015 | 0,0023 | 0,802 | 0,0018 | 0,0029 | 0,807 |
+| roastbeef | 0,0013 | 0,0021 | 0,802 | 0,0016 | 0,0026 | 0,797 |
+| but | 0,0059 | 0,0090 | 0,800 | 0,0058 | 0,0089 | 0,802 |
+| dos | 0,0024 | 0,0039 | 0,802 | 0,0022 | 0,0036 | 0,795 |
+| kaburga | 0,0018 | 0,0030 | 0,805 | 0,0021 | 0,0036 | 0,805 |
+| onkol | 0,0023 | 0,0038 | 0,792 | 0,0026 | 0,0042 | 0,805 |
+| boyun | 0,0019 | 0,0030 | 0,800 | 0,0022 | 0,0038 | 0,812 |
+| kiymalik | 0,0040 | 0,0065 | 0,797 | 0,0055 | 0,0086 | 0,807 |
 | kemik_fire | 0,0078 | 0,0128 | 0,800 | - | - | - |
 
 Randiman: MAE 0,0152 (sabit ortalama 0,0211), q 0,0234, kapsama 0,807.
@@ -461,10 +474,10 @@ Egitimde kullanilmayan hayvanlar (ayni uretec, seed `20261217`), ortalamadan sap
 
 | Gecmis (n) | Kemikli: parca kapsamasi | Kemik payi yanliligi | Kemiksiz: parca kapsamasi | But yanliligi | Randiman kapsamasi | Randiman yanliligi |
 |---|---|---|---|---|---|---|
-| 0 | 0,742 | 0,0080 | 0,756 | 0,0082 | 0,731 | 0,0103 |
-| 5 | 0,790 | 0,0032 | 0,793 | 0,0039 | 0,771 | 0,0049 |
-| 10 | 0,798 | 0,0025 | 0,795 | 0,0028 | 0,765 | 0,0035 |
-| 20 | 0,814 | 0,0019 | 0,814 | 0,0018 | 0,798 | 0,0024 |
+| 0 | 0,742 | 0,0080 | 0,754 | 0,0082 | 0,731 | 0,0103 |
+| 5 | 0,791 | 0,0032 | 0,796 | 0,0039 | 0,771 | 0,0049 |
+| 10 | 0,795 | 0,0025 | 0,796 | 0,0028 | 0,765 | 0,0035 |
+| 20 | 0,812 | 0,0019 | 0,813 | 0,0018 | 0,798 | 0,0024 |
 
 Kuzudaki gibi, gecmis tahminin ortasini duzeltir, araligi belirgin daraltmaz.
 
@@ -477,5 +490,6 @@ kayitlar et parcalarina oranlanarak kullanilir. `supplier_history_used.cutting` 
    agirlikla egitildi. API 2000 kg karkasa kadar kabul eder; aralik disinda en yakin sinirdaki oranlar
    kullanilir. Secilen yas sinifi icin tipik araligin disindaki agirliklarda `warnings` alanina
    engelleyici olmayan bir uyari eklenir (ornek: `adult` icin 280 kg alti karkas).
-2. **Oranlar gercek kesimlerden olculmedi.** Gercek dana kesimleri birikince hata ve kapsama yeniden
-   olculmelidir.
+2. **Oranlar yalniz iki toplu kesimden gelir.** Hayvan basina olcum yoktur; iki kesim bile gruplarda 5-6 puana
+   kadar ayrisir (`dos`), bu yuzden gosterilen %80 araligi gercekte dardir. Gercek kesimler birikince hata ve
+   kapsama yeniden olculmelidir.

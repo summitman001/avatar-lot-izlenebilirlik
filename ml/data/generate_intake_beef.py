@@ -1,9 +1,9 @@
 """Sentetik dana hayvan girisi verisi: python -m data.generate_intake_beef [--out DIR]
 
 400 dana; tedarikci, cinsiyet, yas sinifi, yaglilik, canli agirlik, randiman ve parca oranlari.
-Temel parca oranlari gercekci EU/AHDB dana karkas anatomisi verimlerini yansitir (kemikli karkas
-toplami = %100, kemik/fire ~%21,5, net et ~%78,5; But > On Kol > Kiymalik > Kaburga > Boyun >
-Dos > Antrikot > Roastbeef > Bonfile). Dagilimlar ve etkiler varsayimdir, olcum degildir.
+Temel parca oranlari isletmenin gercek parcalama hesabindan gelir (25.11.2026: 3887,18 kg kemiksiz ve
+5233 kg kemikli kesim, toplam 8246,42 kg et; docs/ml-report.md 10.1). Hayvanlar arasi dagilimlar ve
+cinsiyet/yas/yag/tedarikci etkileri varsayimdir, olcum degildir.
 BU VERI SENTETIKTIR.
 
 Parca kg degerleri KEMIKLI kesimi anlatir (kemik_fire dahil, parcalar toplami = karkas birebir).
@@ -49,18 +49,18 @@ DRESSING_EFFECT = {
 }
 DRESSING_SIGMA = 0.017
 
-# Etin parcalara dagilimi (toplam 1). EU/AHDB anatomik oranlari (1 - 0.215 = 0.785 ile carpilinca
-# kemikli karkas paylari elde edilir). Yazilmayan parca icin etki 0; her etki satirinin toplami 0.
+# Etin parcalara dagilimi (toplam 1): iki gercek kesimin et agirliklari toplanarak bulundu.
+# Yazilmayan parca icin etki 0; her etki satirinin toplami 0.
 BASE_MEAT_SHARE = {
-    "bonfile": 0.0204,    # ~1.60% karkas
-    "antrikot": 0.0484,   # ~3.80% karkas
-    "roastbeef": 0.0433,  # ~3.40% karkas
-    "but": 0.2866,        # ~22.50% karkas (en büyük parça)
-    "dos": 0.0791,        # ~6.21% karkas
-    "kaburga": 0.0955,    # ~7.50% karkas
-    "onkol": 0.1783,      # ~14.00% karkas (2. büyük parça)
-    "boyun": 0.0828,      # ~6.50% karkas
-    "kiymalik": 0.1656,   # ~13.00% karkas
+    "bonfile": 0.0164,    # Filet
+    "antrikot": 0.0349,   # Antrikot (Ribeye)
+    "roastbeef": 0.0366,  # Roastbeef, Falsches Roastbeef
+    "but": 0.2164,        # Oberschale, Unterschale, Semerrolle, Kugel, Hüfte
+    "dos": 0.1985,        # Brust, Lappen
+    "kaburga": 0.0538,    # Hochrippe
+    "onkol": 0.0972,      # Schaufelstück, Dickerbug, Falsches Filet
+    "boyun": 0.0792,      # Hals
+    "kiymalik": 0.2670,   # Trimming, Wadenfleisch, Fett
 }
 MEAT_EFFECT = {
     "fat_class": {
@@ -98,7 +98,7 @@ MEAT_SIGMA = {
 }
 MIN_SHARE = 0.005
 
-BASE_BONE = 0.215
+BASE_BONE = 0.1654  # kemikli kesim: 703,14 kg kemik/kayip + 162,60 kg "mit Knochen" / 5233 kg
 BONE_EFFECT = {
     "fat_class": {"lean": -0.008, "medium": 0.0, "fat": 0.014},
     "age_class": {"young": 0.015, "yearling": 0.0, "adult": -0.008},

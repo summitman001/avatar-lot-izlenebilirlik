@@ -2453,5 +2453,843 @@
       "effective_sellable_unit_cost": "8.5800",
       "allocation_diff": "0.00"
     }
+  },
+  {
+    "case_id": "XLS-CUT-003",
+    "description": "Gercek kemiksiz parcalama: 3887.18 kg x 8.16 EUR/kg, kalkulasyon farki -1.40 EUR dagitilir",
+    "input": {
+      "input_weight_kg": "3887.180",
+      "unit_cost_per_kg": "8.1600",
+      "declared_total_cost": null,
+      "cost_basis": null,
+      "resolution_note": null,
+      "method": "manual",
+      "parts": [
+        {
+          "name": "Filet",
+          "kg": "56.560",
+          "reference_price": "21.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "21.0000"
+        },
+        {
+          "name": "Antrikot (Ribeye)",
+          "kg": "115.720",
+          "reference_price": "12.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "12.0000"
+        },
+        {
+          "name": "Roastbeef",
+          "kg": "131.960",
+          "reference_price": "11.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "11.0000"
+        },
+        {
+          "name": "Oberschale",
+          "kg": "231.780",
+          "reference_price": "10.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "10.0000"
+        },
+        {
+          "name": "Unterschale",
+          "kg": "215.760",
+          "reference_price": "10.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "10.0000"
+        },
+        {
+          "name": "Semerrolle",
+          "kg": "88.220",
+          "reference_price": "10.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "10.0000"
+        },
+        {
+          "name": "Kugel",
+          "kg": "174.300",
+          "reference_price": "10.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "10.0000"
+        },
+        {
+          "name": "Hüfte",
+          "kg": "159.640",
+          "reference_price": "10.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "10.0000"
+        },
+        {
+          "name": "Brust",
+          "kg": "171.480",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Hals",
+          "kg": "358.000",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Hochrippe",
+          "kg": "221.120",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Schaufelstück",
+          "kg": "82.920",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Dickerbug",
+          "kg": "228.260",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Dickerbug PAD",
+          "kg": "70.040",
+          "reference_price": "9.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.0000"
+        },
+        {
+          "name": "Falsches Filet",
+          "kg": "66.500",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Lappen ohne Knochen",
+          "kg": "369.920",
+          "reference_price": "7.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "7.0000"
+        },
+        {
+          "name": "Lappen mit Bavet",
+          "kg": "109.960",
+          "reference_price": "7.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "7.0000"
+        },
+        {
+          "name": "Wadenfleisch",
+          "kg": "183.520",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Wadenfleisch mit Knochen",
+          "kg": "74.100",
+          "reference_price": "6.5000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "6.5000"
+        },
+        {
+          "name": "Trimming 90/10",
+          "kg": "75.300",
+          "reference_price": "7.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "7.0000"
+        },
+        {
+          "name": "Trimming 70/30",
+          "kg": "384.200",
+          "reference_price": "5.4000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "5.4000"
+        },
+        {
+          "name": "Trimming 50/50",
+          "kg": "276.000",
+          "reference_price": "4.9300",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "4.9300"
+        },
+        {
+          "name": "Fett",
+          "kg": "33.900",
+          "reference_price": "2.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "2.0000"
+        },
+        {
+          "name": "Sehne",
+          "kg": "8.020",
+          "reference_price": "0.0000",
+          "is_waste": true,
+          "is_by_product": false
+        }
+      ]
+    },
+    "expected": {
+      "method": "manual",
+      "cost_basis": null,
+      "cost_basis_used": "computed",
+      "resolution_note": null,
+      "input_weight_kg": "3887.180",
+      "computed_total_cost": "31719.39",
+      "declared_total_cost": null,
+      "total_input_cost": "31719.39",
+      "parts_weight_kg": "3887.180",
+      "balance_diff_kg": "0.000",
+      "closable": true,
+      "sellable_kg": "3879.160",
+      "by_product_value": "0.00",
+      "allocation_pool": "31719.39",
+      "parts": [
+        {
+          "name": "Filet",
+          "role": "main",
+          "kg": "56.560",
+          "yield_pct": "1.46",
+          "allocated_cost": "1187.71",
+          "unit_cost": "20.9991"
+        },
+        {
+          "name": "Antrikot (Ribeye)",
+          "role": "main",
+          "kg": "115.720",
+          "yield_pct": "2.98",
+          "allocated_cost": "1388.58",
+          "unit_cost": "11.9995"
+        },
+        {
+          "name": "Roastbeef",
+          "role": "main",
+          "kg": "131.960",
+          "yield_pct": "3.39",
+          "allocated_cost": "1451.50",
+          "unit_cost": "10.9995"
+        },
+        {
+          "name": "Oberschale",
+          "role": "main",
+          "kg": "231.780",
+          "yield_pct": "5.96",
+          "allocated_cost": "2317.70",
+          "unit_cost": "9.9996"
+        },
+        {
+          "name": "Unterschale",
+          "role": "main",
+          "kg": "215.760",
+          "yield_pct": "5.55",
+          "allocated_cost": "2157.50",
+          "unit_cost": "9.9995"
+        },
+        {
+          "name": "Semerrolle",
+          "role": "main",
+          "kg": "88.220",
+          "yield_pct": "2.27",
+          "allocated_cost": "882.16",
+          "unit_cost": "9.9995"
+        },
+        {
+          "name": "Kugel",
+          "role": "main",
+          "kg": "174.300",
+          "yield_pct": "4.48",
+          "allocated_cost": "1742.92",
+          "unit_cost": "9.9995"
+        },
+        {
+          "name": "Hüfte",
+          "role": "main",
+          "kg": "159.640",
+          "yield_pct": "4.11",
+          "allocated_cost": "1596.33",
+          "unit_cost": "9.9996"
+        },
+        {
+          "name": "Brust",
+          "role": "main",
+          "kg": "171.480",
+          "yield_pct": "4.41",
+          "allocated_cost": "1371.78",
+          "unit_cost": "7.9997"
+        },
+        {
+          "name": "Hals",
+          "role": "main",
+          "kg": "358.000",
+          "yield_pct": "9.21",
+          "allocated_cost": "2863.85",
+          "unit_cost": "7.9996"
+        },
+        {
+          "name": "Hochrippe",
+          "role": "main",
+          "kg": "221.120",
+          "yield_pct": "5.69",
+          "allocated_cost": "1768.88",
+          "unit_cost": "7.9996"
+        },
+        {
+          "name": "Schaufelstück",
+          "role": "main",
+          "kg": "82.920",
+          "yield_pct": "2.13",
+          "allocated_cost": "663.33",
+          "unit_cost": "7.9996"
+        },
+        {
+          "name": "Dickerbug",
+          "role": "main",
+          "kg": "228.260",
+          "yield_pct": "5.87",
+          "allocated_cost": "1826.00",
+          "unit_cost": "7.9996"
+        },
+        {
+          "name": "Dickerbug PAD",
+          "role": "main",
+          "kg": "70.040",
+          "yield_pct": "1.80",
+          "allocated_cost": "630.33",
+          "unit_cost": "8.9996"
+        },
+        {
+          "name": "Falsches Filet",
+          "role": "main",
+          "kg": "66.500",
+          "yield_pct": "1.71",
+          "allocated_cost": "531.98",
+          "unit_cost": "7.9997"
+        },
+        {
+          "name": "Lappen ohne Knochen",
+          "role": "main",
+          "kg": "369.920",
+          "yield_pct": "9.52",
+          "allocated_cost": "2589.33",
+          "unit_cost": "6.9997"
+        },
+        {
+          "name": "Lappen mit Bavet",
+          "role": "main",
+          "kg": "109.960",
+          "yield_pct": "2.83",
+          "allocated_cost": "769.69",
+          "unit_cost": "6.9997"
+        },
+        {
+          "name": "Wadenfleisch",
+          "role": "main",
+          "kg": "183.520",
+          "yield_pct": "4.72",
+          "allocated_cost": "1468.10",
+          "unit_cost": "7.9997"
+        },
+        {
+          "name": "Wadenfleisch mit Knochen",
+          "role": "main",
+          "kg": "74.100",
+          "yield_pct": "1.91",
+          "allocated_cost": "481.63",
+          "unit_cost": "6.4997"
+        },
+        {
+          "name": "Trimming 90/10",
+          "role": "main",
+          "kg": "75.300",
+          "yield_pct": "1.94",
+          "allocated_cost": "527.08",
+          "unit_cost": "6.9997"
+        },
+        {
+          "name": "Trimming 70/30",
+          "role": "main",
+          "kg": "384.200",
+          "yield_pct": "9.88",
+          "allocated_cost": "2074.59",
+          "unit_cost": "5.3998"
+        },
+        {
+          "name": "Trimming 50/50",
+          "role": "main",
+          "kg": "276.000",
+          "yield_pct": "7.10",
+          "allocated_cost": "1360.62",
+          "unit_cost": "4.9298"
+        },
+        {
+          "name": "Fett",
+          "role": "main",
+          "kg": "33.900",
+          "yield_pct": "0.87",
+          "allocated_cost": "67.80",
+          "unit_cost": "2.0000"
+        },
+        {
+          "name": "Sehne",
+          "role": "waste",
+          "kg": "8.020",
+          "yield_pct": "0.21",
+          "allocated_cost": "0.00",
+          "unit_cost": "0.0000"
+        }
+      ],
+      "total_allocated": "31719.39",
+      "alternative_basis": null,
+      "warnings": [],
+      "total_sale_value": "31720.79",
+      "gross_profit": "1.40",
+      "markup_pct": "0.00",
+      "margin_pct": "0.00",
+      "yield_pct": "99.79",
+      "fire_kg": "8.020",
+      "fire_pct": "0.21",
+      "effective_sellable_unit_cost": "8.1769",
+      "allocation_diff": "-1.40"
+    }
+  },
+  {
+    "case_id": "XLS-CUT-004",
+    "description": "Gercek kemikli parcalama: 970 kg x 8.10 + 4263 kg x 7.90 EUR/kg, fark 34.46 EUR dagitilir",
+    "input": {
+      "input_weight_kg": "5233.000",
+      "unit_cost_per_kg": null,
+      "declared_total_cost": "41534.70",
+      "cost_basis": null,
+      "resolution_note": null,
+      "method": "manual",
+      "parts": [
+        {
+          "name": "Filet",
+          "kg": "78.960",
+          "reference_price": "23.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "23.0000"
+        },
+        {
+          "name": "Antrikot (Ribeye)",
+          "kg": "172.000",
+          "reference_price": "13.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "13.0000"
+        },
+        {
+          "name": "Hochrippe",
+          "kg": "170.720",
+          "reference_price": "9.5000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.5000"
+        },
+        {
+          "name": "Hochrippe Fundacja",
+          "kg": "51.920",
+          "reference_price": "9.5000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.5000"
+        },
+        {
+          "name": "Oberschale",
+          "kg": "264.920",
+          "reference_price": "11.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "11.0000"
+        },
+        {
+          "name": "Unterschale",
+          "kg": "212.440",
+          "reference_price": "11.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "11.0000"
+        },
+        {
+          "name": "Kugel",
+          "kg": "186.160",
+          "reference_price": "11.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "11.0000"
+        },
+        {
+          "name": "Hüfte",
+          "kg": "162.060",
+          "reference_price": "11.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "11.0000"
+        },
+        {
+          "name": "Semerrolle",
+          "kg": "89.500",
+          "reference_price": "11.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "11.0000"
+        },
+        {
+          "name": "Brust",
+          "kg": "177.660",
+          "reference_price": "9.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.0000"
+        },
+        {
+          "name": "Lappen ohne Knochen",
+          "kg": "503.960",
+          "reference_price": "9.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.0000"
+        },
+        {
+          "name": "Lappen mit Bavet",
+          "kg": "303.920",
+          "reference_price": "9.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.0000"
+        },
+        {
+          "name": "Trimming 90/10",
+          "kg": "394.560",
+          "reference_price": "8.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "8.0000"
+        },
+        {
+          "name": "Trimming 70/30",
+          "kg": "391.700",
+          "reference_price": "7.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "7.0000"
+        },
+        {
+          "name": "Hals",
+          "kg": "294.860",
+          "reference_price": "9.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.0000"
+        },
+        {
+          "name": "Roastbeef",
+          "kg": "148.800",
+          "reference_price": "12.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "12.0000"
+        },
+        {
+          "name": "Falsches Roastbeef",
+          "kg": "21.360",
+          "reference_price": "12.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "12.0000"
+        },
+        {
+          "name": "Schaufelstück",
+          "kg": "89.800",
+          "reference_price": "9.5000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.5000"
+        },
+        {
+          "name": "Falsches Filet",
+          "kg": "46.160",
+          "reference_price": "9.5000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.5000"
+        },
+        {
+          "name": "Dickerbug",
+          "kg": "217.920",
+          "reference_price": "9.8000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "9.8000"
+        },
+        {
+          "name": "Mit Knochen",
+          "kg": "162.600",
+          "reference_price": "0.3000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "0.3000"
+        },
+        {
+          "name": "Trimming 50/50",
+          "kg": "387.880",
+          "reference_price": "6.0000",
+          "is_waste": false,
+          "is_by_product": false,
+          "manual_unit_cost": "6.0000"
+        },
+        {
+          "name": "Kemik / Fire",
+          "kg": "703.140",
+          "reference_price": "0.0000",
+          "is_waste": true,
+          "is_by_product": false
+        }
+      ]
+    },
+    "expected": {
+      "method": "manual",
+      "cost_basis": null,
+      "cost_basis_used": "declared",
+      "resolution_note": null,
+      "input_weight_kg": "5233.000",
+      "computed_total_cost": null,
+      "declared_total_cost": "41534.70",
+      "total_input_cost": "41534.70",
+      "parts_weight_kg": "5233.000",
+      "balance_diff_kg": "0.000",
+      "closable": true,
+      "sellable_kg": "4529.860",
+      "by_product_value": "0.00",
+      "allocation_pool": "41534.70",
+      "parts": [
+        {
+          "name": "Filet",
+          "role": "main",
+          "kg": "78.960",
+          "yield_pct": "1.51",
+          "allocated_cost": "1817.59",
+          "unit_cost": "23.0191"
+        },
+        {
+          "name": "Antrikot (Ribeye)",
+          "role": "main",
+          "kg": "172.000",
+          "yield_pct": "3.29",
+          "allocated_cost": "2237.86",
+          "unit_cost": "13.0108"
+        },
+        {
+          "name": "Hochrippe",
+          "role": "main",
+          "kg": "170.720",
+          "yield_pct": "3.26",
+          "allocated_cost": "1623.19",
+          "unit_cost": "9.5079"
+        },
+        {
+          "name": "Hochrippe Fundacja",
+          "role": "main",
+          "kg": "51.920",
+          "yield_pct": "0.99",
+          "allocated_cost": "493.65",
+          "unit_cost": "9.5079"
+        },
+        {
+          "name": "Oberschale",
+          "role": "main",
+          "kg": "264.920",
+          "yield_pct": "5.06",
+          "allocated_cost": "2916.54",
+          "unit_cost": "11.0091"
+        },
+        {
+          "name": "Unterschale",
+          "role": "main",
+          "kg": "212.440",
+          "yield_pct": "4.06",
+          "allocated_cost": "2338.78",
+          "unit_cost": "11.0091"
+        },
+        {
+          "name": "Kugel",
+          "role": "main",
+          "kg": "186.160",
+          "yield_pct": "3.56",
+          "allocated_cost": "2049.46",
+          "unit_cost": "11.0091"
+        },
+        {
+          "name": "Hüfte",
+          "role": "main",
+          "kg": "162.060",
+          "yield_pct": "3.10",
+          "allocated_cost": "1784.14",
+          "unit_cost": "11.0091"
+        },
+        {
+          "name": "Semerrolle",
+          "role": "main",
+          "kg": "89.500",
+          "yield_pct": "1.71",
+          "allocated_cost": "985.32",
+          "unit_cost": "11.0092"
+        },
+        {
+          "name": "Brust",
+          "role": "main",
+          "kg": "177.660",
+          "yield_pct": "3.39",
+          "allocated_cost": "1600.27",
+          "unit_cost": "9.0075"
+        },
+        {
+          "name": "Lappen ohne Knochen",
+          "role": "main",
+          "kg": "503.960",
+          "yield_pct": "9.63",
+          "allocated_cost": "4539.41",
+          "unit_cost": "9.0075"
+        },
+        {
+          "name": "Lappen mit Bavet",
+          "role": "main",
+          "kg": "303.920",
+          "yield_pct": "5.81",
+          "allocated_cost": "2737.55",
+          "unit_cost": "9.0075"
+        },
+        {
+          "name": "Trimming 90/10",
+          "role": "main",
+          "kg": "394.560",
+          "yield_pct": "7.54",
+          "allocated_cost": "3159.10",
+          "unit_cost": "8.0066"
+        },
+        {
+          "name": "Trimming 70/30",
+          "role": "main",
+          "kg": "391.700",
+          "yield_pct": "7.49",
+          "allocated_cost": "2744.18",
+          "unit_cost": "7.0058"
+        },
+        {
+          "name": "Hals",
+          "role": "main",
+          "kg": "294.860",
+          "yield_pct": "5.63",
+          "allocated_cost": "2655.94",
+          "unit_cost": "9.0075"
+        },
+        {
+          "name": "Roastbeef",
+          "role": "main",
+          "kg": "148.800",
+          "yield_pct": "2.84",
+          "allocated_cost": "1787.08",
+          "unit_cost": "12.0099"
+        },
+        {
+          "name": "Falsches Roastbeef",
+          "role": "main",
+          "kg": "21.360",
+          "yield_pct": "0.41",
+          "allocated_cost": "256.53",
+          "unit_cost": "12.0098"
+        },
+        {
+          "name": "Schaufelstück",
+          "role": "main",
+          "kg": "89.800",
+          "yield_pct": "1.72",
+          "allocated_cost": "853.81",
+          "unit_cost": "9.5079"
+        },
+        {
+          "name": "Falsches Filet",
+          "role": "main",
+          "kg": "46.160",
+          "yield_pct": "0.88",
+          "allocated_cost": "438.88",
+          "unit_cost": "9.5078"
+        },
+        {
+          "name": "Dickerbug",
+          "role": "main",
+          "kg": "217.920",
+          "yield_pct": "4.16",
+          "allocated_cost": "2137.39",
+          "unit_cost": "9.8081"
+        },
+        {
+          "name": "Mit Knochen",
+          "role": "main",
+          "kg": "162.600",
+          "yield_pct": "3.11",
+          "allocated_cost": "48.82",
+          "unit_cost": "0.3002"
+        },
+        {
+          "name": "Trimming 50/50",
+          "role": "main",
+          "kg": "387.880",
+          "yield_pct": "7.41",
+          "allocated_cost": "2329.21",
+          "unit_cost": "6.0050"
+        },
+        {
+          "name": "Kemik / Fire",
+          "role": "waste",
+          "kg": "703.140",
+          "yield_pct": "13.44",
+          "allocated_cost": "0.00",
+          "unit_cost": "0.0000"
+        }
+      ],
+      "total_allocated": "41534.70",
+      "alternative_basis": null,
+      "warnings": [],
+      "total_sale_value": "41500.24",
+      "gross_profit": "-34.46",
+      "markup_pct": "-0.08",
+      "margin_pct": "-0.08",
+      "yield_pct": "86.56",
+      "fire_kg": "703.140",
+      "fire_pct": "13.44",
+      "effective_sellable_unit_cost": "9.1691",
+      "allocation_diff": "34.46"
+    }
   }
 ]

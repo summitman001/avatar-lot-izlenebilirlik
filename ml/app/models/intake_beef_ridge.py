@@ -17,7 +17,7 @@ from .intake_ridge import DressingRidge, _floats, _IntakeRidge
 
 
 class IntakeCuttingBeefRidge(_IntakeRidge):
-    info = ModelInfo(INTAKE_CUTTING_BEEF, "intake_beef_ridge", "1.0.0", False)
+    info = ModelInfo(INTAKE_CUTTING_BEEF, "intake_beef_ridge", "1.1.0", False)
     weight_column = "carcass_kg"
     targets = tuple(BEEF_PARTS)
 
@@ -27,7 +27,7 @@ class IntakeCuttingBeefRidge(_IntakeRidge):
 
 
 class IntakeCuttingBeefBonelessRidge(_IntakeRidge):
-    info = ModelInfo(INTAKE_CUTTING_BEEF, "intake_beef_boneless_ridge", "1.0.0", False)
+    info = ModelInfo(INTAKE_CUTTING_BEEF, "intake_beef_boneless_ridge", "1.1.0", False)
     weight_column = "carcass_kg"
     targets = tuple(BEEF_MEAT_PARTS)
 

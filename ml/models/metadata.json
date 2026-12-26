@@ -62,40 +62,40 @@
   "intake_cutting_beef__intake_beef_ridge": {
     "task": "intake_cutting_beef",
     "name": "intake_beef_ridge",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "n_train": 400,
-    "trained_at": "2026-12-16T14:54:24+00:00",
+    "trained_at": "2026-12-26T16:29:19+00:00",
     "path": "intake_cutting_beef__intake_beef_ridge.joblib",
     "residual_quantiles": {
-      "bonfile": 0.001174,
-      "antrikot": 0.002217,
-      "roastbeef": 0.001957,
-      "but": 0.009353,
-      "dos": 0.002864,
-      "kaburga": 0.00308,
-      "onkol": 0.004,
-      "boyun": 0.002812,
-      "kiymalik": 0.006368,
-      "kemik_fire": 0.01282
+      "bonfile": 0.001253,
+      "antrikot": 0.002325,
+      "roastbeef": 0.002085,
+      "but": 0.008954,
+      "dos": 0.003892,
+      "kaburga": 0.002995,
+      "onkol": 0.003807,
+      "boyun": 0.00296,
+      "kiymalik": 0.006514,
+      "kemik_fire": 0.012822
     }
   },
   "intake_cutting_beef__intake_beef_boneless_ridge": {
     "task": "intake_cutting_beef",
     "name": "intake_beef_boneless_ridge",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "n_train": 400,
-    "trained_at": "2026-12-16T14:54:24+00:00",
+    "trained_at": "2026-12-26T16:29:19+00:00",
     "path": "intake_cutting_beef__intake_beef_boneless_ridge.joblib",
     "residual_quantiles": {
-      "bonfile": 0.001479,
-      "antrikot": 0.00287,
-      "roastbeef": 0.002554,
-      "but": 0.009123,
-      "dos": 0.003402,
-      "kaburga": 0.003518,
-      "onkol": 0.004145,
-      "boyun": 0.00377,
-      "kiymalik": 0.008607
+      "bonfile": 0.001482,
+      "antrikot": 0.002858,
+      "roastbeef": 0.002572,
+      "but": 0.008863,
+      "dos": 0.00362,
+      "kaburga": 0.003592,
+      "onkol": 0.00424,
+      "boyun": 0.003775,
+      "kiymalik": 0.008644
     }
   },
   "dressing_beef__dressing_beef_ridge": {
@@ -103,7 +103,7 @@
     "name": "dressing_beef_ridge",
     "version": "1.0.0",
     "n_train": 400,
-    "trained_at": "2026-12-16T14:54:24+00:00",
+    "trained_at": "2026-12-26T16:29:19+00:00",
     "path": "dressing_beef__dressing_beef_ridge.joblib",
     "residual_quantiles": {
       "dressing_ratio": 0.023405

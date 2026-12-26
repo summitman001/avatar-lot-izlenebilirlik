@@ -845,3 +845,109 @@ func TestAnimalIntakeBeefBoneInBonelessAndManualLot(t *testing.T) {
 		t.Fatalf("0 koyun fisi beklenirdi: %s", lambList.Raw)
 	}
 }
+
+// Isletmenin gercek kemikli parcalamasi (golden XLS-CUT-004): iki fiyatli iki lot, 22 parca, elle kalkulasyon.
+// Emir 34,46 EUR farkla kapanir, maliyet lotlara tam dagilir ve ayrintili parcalar tahmin gruplarinda
+// toplanarak ayni tedarikcinin sonraki tahminine gecmis olarak girer.
+func TestRealBeefCuttingClosesAndTeachesForecast(t *testing.T) {
+	defer reset(t) // geride kalan manual emir, sonraki kosunun 000014 geri alma adimini durdurur
+	e, lastReq := newEnvIntakeML(t)
+	fx := e.fixture()
+	bf := e.beefIntakeFixture()
+
+	var golden cuttingGoldenCase
+	for _, c := range loadCuttingGolden(t) {
+		if c.CaseID == "XLS-CUT-004" {
+			golden = c
+		}
+	}
+	groups := map[string]string{
+		"Filet": "bonfile", "Antrikot (Ribeye)": "antrikot", "Roastbeef": "roastbeef", "Falsches Roastbeef": "roastbeef",
+		"Oberschale": "but", "Unterschale": "but", "Semerrolle": "but", "Kugel": "but", "Hüfte": "but",
+		"Brust": "dos", "Lappen ohne Knochen": "dos", "Lappen mit Bavet": "dos", "Hochrippe": "kaburga", "Hochrippe Fundacja": "kaburga",
+		"Schaufelstück": "onkol", "Dickerbug": "onkol", "Falsches Filet": "onkol", "Hals": "boyun",
+		"Trimming 90/10": "kiymalik", "Trimming 70/30": "kiymalik", "Trimming 50/50": "kiymalik",
+		"Mit Knochen": "kemik_fire", "Kemik / Fire": "kemik_fire",
+	}
+	ratios := equalRatios(len(golden.Input.Parts))
+	var lines, outputs []map[string]any
+	for i, p := range golden.Input.Parts {
+		item := e.must(e.do("POST", "/api/v1/items", map[string]any{
+			"code": fmt.Sprintf("DANA-GERCEK-%02d", i), "name": p.Name, "item_type": "cut_part", "base_uom": "kg",
+			"cut_type": "dana_" + groups[p.Name]}), 201).str("id")
+		lines = append(lines, map[string]any{"part_item_id": item, "expected_ratio": ratios[i],
+			"reference_sale_price": p.ReferencePrice, "is_waste": p.IsWaste})
+		out := map[string]any{"part_item_id": item, "actual_weight_kg": p.Kg}
+		if p.ManualUnitCost != nil {
+			out["manual_unit_cost"] = *p.ManualUnitCost
+		}
+		outputs = append(outputs, out)
+	}
+	recipe := e.must(e.do("POST", "/api/v1/cutting-recipes", map[string]any{
+		"code": "REC-TOSUN-KEMIKLI-DETAY", "name": "Ayrıntılı", "animal_type": "beef_bone_in", "lines": lines}), 201).str("id")
+
+	lot := func(no, kg, price, supplier string) string {
+		body := fx.lotBody(no, kg, price, nil)
+		body["item_id"], body["supplier_id"] = bf.boneInItemID, supplier
+		return e.must(e.do("POST", "/api/v1/lots", body), 201).str("id")
+	}
+	cut := func(first, second string) resp {
+		order := e.must(e.do("POST", "/api/v1/cutting-orders", map[string]any{
+			"recipe_id": recipe, "allocation_method": "manual", "cut_at": "2026-11-25T10:00:00Z",
+			"inputs": []any{map[string]any{"lot_id": first, "input_weight_kg": "970"}, map[string]any{"lot_id": second, "input_weight_kg": "4263"}},
+		}), 201)
+		path := "/api/v1/cutting-orders/" + order.str("id")
+		e.must(e.do("PUT", path+"/outputs", map[string]any{"outputs": outputs}), 200)
+		return e.must(e.do("POST", path+"/close", nil), 200)
+	}
+	closed := cut(lot("E-SINIFI", "970.000", "8.1000", fx.supplier), lot("U-SINIFI", "4263.000", "7.9000", fx.supplier))
+	manual := closed.JSON["allocation"].(map[string]any)["manual"].(map[string]any)
+	if manual["total_input_cost"] != "41534.70" || manual["allocation_diff"] != "34.46" {
+		t.Fatalf("gercek tablo toplamlari beklenmedik: %v / %v", manual["total_input_cost"], manual["allocation_diff"])
+	}
+	total := decimal.Zero
+	for _, raw := range closed.JSON["outputs"].([]any) {
+		total = total.Add(decimal.RequireFromString(raw.(map[string]any)["allocated_cost"].(string)))
+	}
+	if total.StringFixed(2) != "41534.70" {
+		t.Fatalf("lotlara dagilan maliyet alisa esit olmali: %s", total)
+	}
+
+	// Lotlari farkli tedarikciden gelen emir kimsenin gecmisi sayilmaz.
+	other := e.must(e.do("POST", "/api/v1/suppliers", map[string]any{"code": "SUP-BASKA", "name": "Başka", "supplier_type": "livestock"}), 201).str("id")
+	cut(lot("KARISIK-1", "970.000", "8.1000", fx.supplier), lot("KARISIK-2", "4263.000", "7.9000", other))
+
+	intake := e.must(e.do("POST", "/api/v1/animal-intakes", map[string]any{
+		"mode": "carcass", "species": "beef", "carcass_kind": "bone_in", "supplier_id": fx.supplier,
+		"weighed_at": "2026-12-26T10:00:00Z", "carcass_weight_kg": "360.000", "carcass_state": "cold",
+		"price_basis": "per_kg", "unit_price": "7.9000",
+	}), 201)
+	fc := e.must(e.do("GET", "/api/v1/animal-intakes/"+intake.str("id")+"/forecast", nil), 200)
+	req := lastReq()
+	if len(req.SupplierCuttingHistory) != 1 {
+		t.Fatalf("yalniz tek tedarikcili emir gecmise girmeli: %+v", req.SupplierCuttingHistory)
+	}
+	h := req.SupplierCuttingHistory[0]
+	want := map[string]string{"bonfile": "78.960", "antrikot": "172.000", "roastbeef": "170.160", "but": "915.080", "dos": "985.540",
+		"kaburga": "222.640", "onkol": "353.880", "boyun": "294.860", "kiymalik": "1174.140", "kemik_fire": "865.740"}
+	if h.CarcassKg != "5233.000" || !reflect.DeepEqual(h.Parts, want) {
+		t.Fatalf("gecmis tahmin gruplarinda toplanmali: %+v", h)
+	}
+	for _, raw := range fc.JSON["parts"].([]any) {
+		p := raw.(map[string]any)
+		switch p["part"] {
+		case "but": // bes parca da 11 EUR; grup kendi urunuyle gosterilir
+			if p["item_code"] != "DANA-BUT" || p["sale_price"] != "11.0000" {
+				t.Fatalf("but grubu beklenmedik: %v", p)
+			}
+		case "kiymalik": // (8 + 7 + 6) / 3, esit oranli recete
+			if p["sale_price"] != "7.0000" {
+				t.Fatalf("grup fiyati orana gore ortalama olmali: %v", p)
+			}
+		case "kemik_fire":
+			if p["sale_price"] != "0.0000" {
+				t.Fatalf("kemik/fire satis degeri tasimamali: %v", p)
+			}
+		}
+	}
+}

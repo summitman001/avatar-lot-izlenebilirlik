@@ -13,7 +13,7 @@ import {
   ApiError, apiGet, apiPatch, apiPost, apiPut, type AppSettings, type CuttingAllocationMethod, type CuttingOrder,
   type CuttingOutputLine, type CuttingResult, type List, type StockMovement,
 } from '../lib/api'
-import { absorbDiff, autoFireKg, lineCents, sumKg, toCents } from '../lib/cutting'
+import { absorbDiff, autoFireKg, isSmallDiff, lineCents, sumKg, toCents } from '../lib/cutting'
 import { money, num, pct, qty, unitCost } from '../lib/format'
 import { ALLOCATION_METHOD_LABEL, warningLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
@@ -228,6 +228,7 @@ function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => v
   }
   const allocatedCents = costRows.reduce((s, o) => s + cents(o), 0)
   const diffCents = toCents(order.total_input_cost) - allocatedCents
+  const diffOk = isSmallDiff(diffCents, toCents(order.total_input_cost))
 
   const save = useMutation({
     mutationFn: () =>
@@ -349,10 +350,11 @@ function OutputsForm({ order, onSaved }: { order: CuttingOrder; onSaved: () => v
       </Table.ScrollContainer>
       {manual && (
         <Group justify="flex-end" gap="lg" mt="sm">
-          <Text size="sm">Dağıtılan: <b>{money((allocatedCents / 100).toFixed(2))}</b></Text>
+          <Text size="sm">Kalkülasyon: <b>{money((allocatedCents / 100).toFixed(2))}</b></Text>
           <Text size="sm">Alış maliyeti: <b>{money(order.total_input_cost)}</b></Text>
-          <Text size="sm" fw={700} c={diffCents === 0 ? 'green' : 'red'}>
-            Fark: {money((diffCents / 100).toFixed(2))}{diffCents === 0 ? ' ✓' : ''}
+          <Text size="sm" fw={700} c={diffOk ? 'green' : 'red'}>
+            Fark: {money((diffCents / 100).toFixed(2))}{diffOk ? ' ✓' : ''}
+            {diffOk && diffCents !== 0 && (readOnly ? ' (parçalara dağıtıldı)' : ' (kaydedince parçalara dağıtılır)')}
           </Text>
         </Group>
       )}
@@ -415,6 +417,7 @@ function BatchResultCard({ order }: { order: CuttingOrder }) {
 }
 
 function AllocationTable({ title, result }: { title: string; result: CuttingResult }) {
+  const spread = result.total_allocated === result.total_input_cost
   return (
     <div>
       <Text fw={500} mb="xs">{title}</Text>
@@ -438,9 +441,9 @@ function AllocationTable({ title, result }: { title: string; result: CuttingResu
             <Table.Td />
           </Table.Tr>
           {result.allocation_diff != null && toCents(result.allocation_diff) !== 0 && (
-            <Table.Tr>
-              <Table.Td c="red" fw={600} colSpan={2}>Dağıtılmayan fark</Table.Td>
-              <Table.Td ta="right" c="red" fw={600} style={NOWRAP}>{money(result.allocation_diff)}</Table.Td>
+            <Table.Tr c={spread ? 'dimmed' : 'red'} fw={600}>
+              <Table.Td colSpan={2}>{spread ? 'Kalkülasyon farkı (parçalara dağıtıldı)' : 'Dağıtılmayan fark'}</Table.Td>
+              <Table.Td ta="right" style={NOWRAP}>{money(result.allocation_diff)}</Table.Td>
               <Table.Td />
             </Table.Tr>
           )}

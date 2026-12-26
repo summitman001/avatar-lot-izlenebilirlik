@@ -1240,7 +1240,10 @@ components:
     Date: { type: string, format: date, examples: ["2026-03-01"] }
     DateTime: { type: string, format: date-time, description: RFC3339 UTC, examples: ["2026-03-01T08:30:00.123Z"] }
     ItemType: { enum: [raw, finished, cut_part, by_product, waste] }
-    CutType: { enum: [but, kol, sirt, kaburga, gerdan, kiyma, fire, sucuk, other] }
+    CutType:
+      description: dana_* dana parcasinin tahmin grubudur; ayrintili parcalar bu grupta toplanir.
+      enum: [but, kol, sirt, kaburga, gerdan, kiyma, fire, sucuk, other, dana_bonfile, dana_antrikot, dana_roastbeef,
+        dana_but, dana_dos, dana_kaburga, dana_onkol, dana_boyun, dana_kiymalik, dana_kemik_fire]
     Uom: { enum: [kg, adet] }
     LotStatus: { enum: [active, blocked, recalled, consumed] }
     ErrorBody:

@@ -150,7 +150,7 @@ def _cutting_input(
     parts: list[dict[str, Any]],
     method: str,
     weight: str = "25",
-    unit_cost: str = "11.50",
+    unit_cost: str | None = "11.50",
     declared: str | None = "351.00",
     basis: str | None = "computed",
     note: str | None = None,
@@ -266,12 +266,68 @@ _XLS_TOSUN_PARTS = [
 ]
 
 
+# Isletmenin gercek parcalama hesabi (Excel "Parcalama Hesap", 25.11.2026): (parca, kg, kalkulasyon EUR/kg)
+_REAL_BONELESS_PARTS = [
+    ("Filet", "56.560", "21.0000"),
+    ("Antrikot (Ribeye)", "115.720", "12.0000"),
+    ("Roastbeef", "131.960", "11.0000"),
+    ("Oberschale", "231.780", "10.0000"),
+    ("Unterschale", "215.760", "10.0000"),
+    ("Semerrolle", "88.220", "10.0000"),
+    ("Kugel", "174.300", "10.0000"),
+    ("Hüfte", "159.640", "10.0000"),
+    ("Brust", "171.480", "8.0000"),
+    ("Hals", "358.000", "8.0000"),
+    ("Hochrippe", "221.120", "8.0000"),
+    ("Schaufelstück", "82.920", "8.0000"),
+    ("Dickerbug", "228.260", "8.0000"),
+    ("Dickerbug PAD", "70.040", "9.0000"),
+    ("Falsches Filet", "66.500", "8.0000"),
+    ("Lappen ohne Knochen", "369.920", "7.0000"),
+    ("Lappen mit Bavet", "109.960", "7.0000"),
+    ("Wadenfleisch", "183.520", "8.0000"),
+    ("Wadenfleisch mit Knochen", "74.100", "6.5000"),
+    ("Trimming 90/10", "75.300", "7.0000"),
+    ("Trimming 70/30", "384.200", "5.4000"),
+    ("Trimming 50/50", "276.000", "4.9300"),
+    ("Fett", "33.900", "2.0000"),
+]
+_REAL_BONE_IN_PARTS = [
+    ("Filet", "78.960", "23.0000"),
+    ("Antrikot (Ribeye)", "172.000", "13.0000"),
+    ("Hochrippe", "170.720", "9.5000"),
+    ("Hochrippe Fundacja", "51.920", "9.5000"),
+    ("Oberschale", "264.920", "11.0000"),
+    ("Unterschale", "212.440", "11.0000"),
+    ("Kugel", "186.160", "11.0000"),
+    ("Hüfte", "162.060", "11.0000"),
+    ("Semerrolle", "89.500", "11.0000"),
+    ("Brust", "177.660", "9.0000"),
+    ("Lappen ohne Knochen", "503.960", "9.0000"),
+    ("Lappen mit Bavet", "303.920", "9.0000"),
+    ("Trimming 90/10", "394.560", "8.0000"),
+    ("Trimming 70/30", "391.700", "7.0000"),
+    ("Hals", "294.860", "9.0000"),
+    ("Roastbeef", "148.800", "12.0000"),
+    ("Falsches Roastbeef", "21.360", "12.0000"),
+    ("Schaufelstück", "89.800", "9.5000"),
+    ("Falsches Filet", "46.160", "9.5000"),
+    ("Dickerbug", "217.920", "9.8000"),
+    ("Mit Knochen", "162.600", "0.3000"),
+    ("Trimming 50/50", "387.880", "6.0000"),
+]
+
+
 def _faz3_cutting_specs() -> list[tuple[str, str, dict[str, Any]]]:
     lamb = [_part(*p) for p in _PDF_LAMB_PARTS] + [_part("Fire", "0.880", "0.00", waste=True)]
     boneless = [{**_part(n, kg, price), "manual_unit_cost": price} for n, kg, price in _XLS_TOSUN_PARTS]
     bone_in = copy.deepcopy(boneless)
     bone_in[0]["manual_unit_cost"] = "19.6000"  # +80.00 EUR fark Bonfile'ye yuklenir
     bone_in.append(_part("Kemik / Fire", "200.000", "0.0000", waste=True))
+    real_boneless = [{**_part(n, kg, price), "manual_unit_cost": price} for n, kg, price in _REAL_BONELESS_PARTS]
+    real_boneless.append(_part("Sehne", "8.020", "0.0000", waste=True))
+    real_bone_in = [{**_part(n, kg, price), "manual_unit_cost": price} for n, kg, price in _REAL_BONE_IN_PARTS]
+    real_bone_in.append(_part("Kemik / Fire", "703.140", "0.0000", waste=True))
     lamb_args = {"weight": "22.000", "unit_cost": "11.5000", "declared": None, "basis": None}
     return [
         ("PDF-CUT-001", "PDF kuzu parcalama LAMM-2026-0001, satis degerine gore: kar orani %42.59, verim %96",
@@ -282,6 +338,10 @@ def _faz3_cutting_specs() -> list[tuple[str, str, dict[str, Any]]]:
          _cutting_input(boneless, "manual", weight="1000.000", unit_cost="8.5000", declared=None, basis=None)),
         ("XLS-CUT-002", "Excel Tum Tosun kemikli, elle kalkulasyon: 1200 kg, 8580.00 EUR, efektif 8.5800 EUR/kg",
          _cutting_input(bone_in, "manual", weight="1200.000", unit_cost="7.1500", declared=None, basis=None)),
+        ("XLS-CUT-003", "Gercek kemiksiz parcalama: 3887.18 kg x 8.16 EUR/kg, kalkulasyon farki -1.40 EUR dagitilir",
+         _cutting_input(real_boneless, "manual", weight="3887.180", unit_cost="8.1600", declared=None, basis=None)),
+        ("XLS-CUT-004", "Gercek kemikli parcalama: 970 kg x 8.10 + 4263 kg x 7.90 EUR/kg, fark 34.46 EUR dagitilir",
+         _cutting_input(real_bone_in, "manual", weight="5233.000", unit_cost=None, declared="41534.70", basis=None)),
     ]
 
 

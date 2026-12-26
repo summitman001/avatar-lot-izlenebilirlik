@@ -13,8 +13,9 @@ Kurallar:
 - quantity yontemi: ana parcalara kg oranina, value yontemi: kg * referans fiyat oranina
 - dagitim yuvarlamasi: oracle.rounding.distribute (toplam kaynaga birebir esit)
 - manual yontemi (kalkulasyon): ana ve yan urun parcasi kg * manual_unit_cost (2 ondalik; girilmemisse 0.00)
-  kadar maliyet tasir. allocation_diff = toplam maliyet - dagitilan; sifir degilse ALLOCATION_TOTAL_MISMATCH
-  ve closable=false
+  kadar maliyet tasir. allocation_diff = toplam maliyet - girilen kalkulasyon toplami. Fark alis maliyetinin
+  binde 2'sini asmiyorsa ana parcalara tutarlariyla orantili dagitilir (gercek kalkulasyon tablolari kucuk bir
+  farkla biter); asiyorsa ALLOCATION_TOTAL_MISMATCH ve closable=false
 - parti metrikleri: satis degeri, brut kar, alisa gore kar orani, marj, verim, fire ve efektif kg maliyeti
 """
 from __future__ import annotations
@@ -32,6 +33,8 @@ PURCHASE_TOTAL_MISMATCH = "PURCHASE_TOTAL_MISMATCH"
 MISMATCH_RESOLUTION_MISSING = "MISMATCH_RESOLUTION_MISSING"
 ALLOCATION_TOTAL_MISMATCH = "ALLOCATION_TOTAL_MISMATCH"
 METHODS = ("quantity", "value", "manual")
+# shortcut: sabit sinir, isletme baska bir sinir isterse agirlik toleransi gibi ayara tasinir
+MANUAL_DIFF_TOLERANCE = Decimal("0.002")
 COST_BASES = ("computed", "declared")
 
 
@@ -82,15 +85,27 @@ def _distribute_costs(total_cost: Decimal, parts: list[Part], method: str) -> tu
     return costs, pool, by_product_total
 
 
-def _manual_costs(total_cost: Decimal, parts: list[Part]) -> tuple[list[Decimal], Decimal, Decimal]:
-    if not any(p.role == "main" for p in parts):
-        raise ValueError("en az bir ana parca gerekli")
-    costs = [
+def _manual_lines(parts: list[Part]) -> list[Decimal]:
+    """Girilen kalkulasyon tutarlari (kg x birim maliyet), fark dagitilmadan once."""
+    return [
         Decimal("0.00") if p.is_waste else money(p.kg * (p.manual_unit_cost or Decimal(0)))
         for p in parts
     ]
+
+
+def _manual_costs(total_cost: Decimal, parts: list[Part]) -> tuple[list[Decimal], Decimal, Decimal]:
+    main_idx = [i for i, p in enumerate(parts) if p.role == "main"]
+    if not main_idx:
+        raise ValueError("en az bir ana parca gerekli")
+    costs = _manual_lines(parts)
     by_product_total = sum((c for p, c in zip(parts, costs) if p.role == "by_product"), Decimal("0.00"))
-    return costs, total_cost - by_product_total, by_product_total
+    pool = total_cost - by_product_total
+    main_costs = [costs[i] for i in main_idx]
+    diff = pool - sum(main_costs)
+    if diff != 0 and abs(diff) <= total_cost * MANUAL_DIFF_TOLERANCE and pool > 0 and sum(main_costs) > 0:
+        for i, cost in zip(main_idx, distribute(pool, main_costs, 2)):
+            costs[i] = cost
+    return costs, pool, by_product_total
 
 
 def _metrics(input_weight_kg: Decimal, total_cost: Decimal, parts: list[Part], sellable_kg: Decimal) -> dict[str, Any]:
@@ -164,12 +179,12 @@ def allocate_cutting(
     total_allocated = sum(costs, Decimal("0.00"))
     allocation_diff = None
     if method == "manual":
-        allocation_diff = total_cost - total_allocated
-        if allocation_diff != 0:
+        allocation_diff = total_cost - sum(_manual_lines(parts))
+        if total_allocated != total_cost:
             warnings.append(ALLOCATION_TOTAL_MISMATCH)
     else:
         assert total_allocated == total_cost, "dagitim toplami maliyete esit olmali"
-    closable = balanced and not unresolved and not allocation_diff
+    closable = balanced and not unresolved and total_allocated == total_cost
 
     out_parts = [
         {

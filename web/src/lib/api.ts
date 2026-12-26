@@ -85,6 +85,8 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
 export const apiFileURL = (path: string): string => API_URL + path
 
 export type CutType = 'but' | 'kol' | 'sirt' | 'kaburga' | 'gerdan' | 'kiyma' | 'fire' | 'sucuk' | 'other'
+  | 'dana_bonfile' | 'dana_antrikot' | 'dana_roastbeef' | 'dana_but' | 'dana_dos' | 'dana_kaburga'
+  | 'dana_onkol' | 'dana_boyun' | 'dana_kiymalik' | 'dana_kemik_fire'
 
 export interface Item {
   id: string

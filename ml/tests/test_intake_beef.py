@@ -80,22 +80,23 @@ def test_contract(client, kind):
 
 def test_bone_in_has_bone_share(client):
     bone = by_part(predict(client, carcass_request("1200.000")))["kemik_fire"]
-    assert Decimal("215") < Decimal(bone["mid"]) < Decimal("305")
+    assert Decimal("180") < Decimal(bone["mid"]) < Decimal("220")  # gercek kesimde %16,5
     assert Decimal(bone["low"]) < Decimal(bone["high"])
 
 
-def test_anatomical_yield_hierarchy(client):
+def test_estimate_matches_the_real_cutting_sheet(client):
     body = predict(
         client,
         carcass_request("226.000", "bone_in", sex="male", age_class="adult", fat_class="medium"),
     )
     assert_contract(body)
     parts = {p["part"]: Decimal(p["mid"]) for p in body["parts"]}
-    assert parts["but"] > parts["onkol"] > parts["boyun"]
     total = Decimal("226.000")
-    assert Decimal("0.011") <= parts["bonfile"] / total <= Decimal("0.022")
-    assert Decimal("0.070") <= (parts["bonfile"] + parts["antrikot"] + parts["roastbeef"]) / total <= Decimal("0.110")
-    assert Decimal("0.180") <= parts["kemik_fire"] / total <= Decimal("0.250")
+    # 5233 kg'lik gercek kemikli kesimin grup paylari; iki kesimin ortalamasi alindigi icin 5 puana kadar sapar.
+    real = {"bonfile": "0.0151", "antrikot": "0.0329", "roastbeef": "0.0325", "but": "0.1749", "dos": "0.1883",
+            "kaburga": "0.0425", "onkol": "0.0676", "boyun": "0.0563", "kiymalik": "0.2244", "kemik_fire": "0.1654"}
+    for part, share in real.items():
+        assert abs(parts[part] / total - Decimal(share)) <= Decimal("0.05"), part
     assert sum(parts.values()) == total
 
 
@@ -293,7 +294,7 @@ def test_committed_model_and_quantiles_match_training(trained):
     assert np.allclose(saved.predict_ratios(df), fresh.predict_ratios(df), atol=1e-9)
     assert saved.frequencies == fresh.frequencies
     meta = model_store.load_metadata()[f"{info.task}__{info.name}"]
-    assert (meta["version"], meta["n_train"], meta["path"]) == ("1.0.0", 400, f"{info.task}__{info.name}.joblib")
+    assert (meta["version"], meta["n_train"], meta["path"]) == (info.version, 400, f"{info.task}__{info.name}.joblib")
     assert meta["residual_quantiles"] == pytest.approx(cv.residual_quantiles, abs=1e-6)
 
 

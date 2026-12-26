@@ -60,6 +60,25 @@ def test_excel_kemikli():
     assert e["closable"] is True
 
 
+def test_gercek_kemiksiz_tablo():
+    e = _case("XLS-CUT-003")["expected"]
+    assert e["total_input_cost"] == e["total_allocated"] == "31719.39"
+    assert e["allocation_diff"] == "-1.40"  # tablodaki Differenz: -1.4012
+    assert e["effective_sellable_unit_cost"] == "8.1769"  # Sehne fire: 31719.39 / 3879.16
+    assert e["closable"] is True and e["warnings"] == []
+    # Fark dagitilinca hicbir parcanin birim maliyeti tablodaki fiyattan 0.1 sentten fazla sapmaz.
+    for p, given in zip(e["parts"], _case("XLS-CUT-003")["input"]["parts"]):
+        assert abs(float(p["unit_cost"]) - float(given.get("manual_unit_cost") or 0)) <= 0.001
+
+
+def test_gercek_kemikli_tablo():
+    e = _case("XLS-CUT-004")["expected"]
+    assert e["total_input_cost"] == e["total_allocated"] == "41534.70"
+    assert e["allocation_diff"] == "34.46"  # tablodaki fark: 34.464
+    assert e["fire_kg"] == "703.140" and e["yield_pct"] == "86.56"
+    assert e["closable"] is True and e["warnings"] == []
+
+
 @pytest.mark.parametrize(("bonfile", "diff"), [("18.0000", "80.00"), ("20.0000", "-20.00"), (None, "980.00")])
 def test_manuel_toplam_tutmazsa_kapanamaz(bonfile, diff):
     inp = _case("XLS-CUT-002")["input"]
