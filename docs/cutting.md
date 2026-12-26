@@ -3,7 +3,7 @@
 Uygulama: `backend/internal/domain/cutting.go` (saf hesap, `AllocateCutting`/`ResolveCostBasis`),
 `backend/internal/domain/cutting_order.go` (varlıklar/istek govdeleri), `backend/internal/repo/cutting.go`
 (SQL/transaction + ML entegrasyonu), uç noktalar `backend/internal/http/cutting_handlers.go`. Doğruluk
-referansı `docs/golden/cutting_cases.json` (15 senaryo; PDF kuzu ve Excel tosun dahil) ve `docs/golden/cutting_case.json` (varsayılan
+referansı `docs/golden/cutting_cases.json` (17 senaryo; PDF kuzu ve Excel tosun dahil) ve `docs/golden/cutting_case.json` (varsayılan
 reçete); `backend/internal/domain/golden_test.go` (`TestGoldenCutting`) bunları doğrudan çağırarak,
 `backend/internal/integration/cutting_test.go` (`TestCuttingGoldenScenarios`) ise **gerçek HTTP uç
 noktalarıyla** (reçete + alış lotu + `POST /cutting-orders` + `PUT .../outputs`) doğrular.
