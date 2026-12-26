@@ -16,7 +16,8 @@ import (
 //     yoksa MISMATCH_RESOLUTION_MISSING ve closable=false (gecici olarak hesaplanan uzerinden gosterilir)
 //   - fire maliyet tasimaz; yan urun kendi satis degeri kadar tasir, kalan havuz ana parcalara dagitilir
 //   - quantity: kg oraninda, value: kg x referans fiyat oraninda; toplam her zaman kaynaga esit (Distribute)
-//   - manual: kg x manual_unit_cost; dagitilan toplam kaynaga esit degilse ALLOCATION_TOTAL_MISMATCH ve closable=false
+//   - manual: kg x manual_unit_cost; kalkulasyon farki alisin binde 2'sini asmiyorsa ana parcalara dagitilir,
+//     asiyorsa ALLOCATION_TOTAL_MISMATCH ve closable=false
 
 const (
 	WarnWeightImbalance           = "WEIGHT_IMBALANCE"
@@ -120,7 +121,7 @@ type CuttingResult struct {
 	FireKg                    string  `json:"fire_kg"`
 	FirePct                   string  `json:"fire_pct"`
 	EffectiveSellableUnitCost *string `json:"effective_sellable_unit_cost"`
-	AllocationDiff            *string `json:"allocation_diff"` // yalniz manual
+	AllocationDiff            *string `json:"allocation_diff"` // yalniz manual: alis - girilen kalkulasyon toplami
 }
 
 // distributeCosts: (parca maliyetleri, ana parca havuzu, yan urun degeri toplami)
@@ -173,30 +174,53 @@ func distributeCosts(total decimal.Decimal, parts []Part, method string) ([]deci
 	return costs, pool, byProductTotal, nil
 }
 
-// manualCosts: her ana ve yan urun parcasi kg x manual_unit_cost kadar tasir; toplamin kaynaga
-// esit olmasi burada saglanmaz, cagiran allocation_diff ile denetler.
-func manualCosts(total decimal.Decimal, parts []Part) ([]decimal.Decimal, decimal.Decimal, decimal.Decimal, error) {
-	costs := make([]decimal.Decimal, len(parts))
-	byProductTotal := decimal.Zero
-	hasMain := false
+// manualDiffTolerance elle kalkulasyonda otomatik dagitilan farkin alis maliyetine orani. Gercek kalkulasyon
+// tablolari kucuk bir farkla biter (31.719,39 EUR alista 1,40; 41.534,70 EUR alista 34,46).
+// shortcut: sabit sinir, isletme baska bir sinir isterse agirlik toleransi gibi ayara tasinir.
+var manualDiffTolerance = decimal.RequireFromString("0.002")
+
+// manualLines girilen kalkulasyon tutarlari (kg x manual_unit_cost), fark dagitilmadan once.
+func manualLines(parts []Part) []decimal.Decimal {
+	lines := make([]decimal.Decimal, len(parts))
 	for i, p := range parts {
-		costs[i] = decimal.Zero.Round(2)
-		if p.role() == "waste" {
-			continue
-		}
-		if p.ManualUnitCost != nil {
-			costs[i] = LineTotal(p.Kg, *p.ManualUnitCost)
-		}
-		if p.role() == "by_product" {
-			byProductTotal = byProductTotal.Add(costs[i])
-		} else {
-			hasMain = true
+		lines[i] = decimal.Zero.Round(2)
+		if !p.IsWaste && p.ManualUnitCost != nil {
+			lines[i] = LineTotal(p.Kg, *p.ManualUnitCost)
 		}
 	}
-	if !hasMain {
+	return lines
+}
+
+// manualCosts: her ana ve yan urun parcasi kg x manual_unit_cost kadar tasir. Kucuk fark ana parcalara
+// tutarlariyla orantili dagitilir; sinirin ustundeki farki cagiran ALLOCATION_TOTAL_MISMATCH ile bildirir.
+func manualCosts(total decimal.Decimal, parts []Part) ([]decimal.Decimal, decimal.Decimal, decimal.Decimal, error) {
+	costs := manualLines(parts)
+	byProductTotal, mainTotal := decimal.Zero, decimal.Zero
+	var mainIdx []int
+	var mainCosts []decimal.Decimal
+	for i, p := range parts {
+		switch p.role() {
+		case "by_product":
+			byProductTotal = byProductTotal.Add(costs[i])
+		case "main":
+			mainIdx, mainCosts, mainTotal = append(mainIdx, i), append(mainCosts, costs[i]), mainTotal.Add(costs[i])
+		}
+	}
+	if len(mainIdx) == 0 {
 		return nil, decimal.Zero, decimal.Zero, Invalid("en az bir ana parca gerekli")
 	}
-	return costs, total.Sub(byProductTotal), byProductTotal, nil
+	pool := total.Sub(byProductTotal)
+	diff := pool.Sub(mainTotal)
+	if !diff.IsZero() && diff.Abs().LessThanOrEqual(total.Mul(manualDiffTolerance)) && pool.IsPositive() && mainTotal.IsPositive() {
+		alloc, err := Distribute(pool, mainCosts, 2)
+		if err != nil {
+			return nil, decimal.Zero, decimal.Zero, err
+		}
+		for k, i := range mainIdx {
+			costs[i] = alloc[k]
+		}
+	}
+	return costs, pool, byProductTotal, nil
 }
 
 // setMetrics parti karliligi ve verim alanlarini doldurur; dagitim yonteminden bagimsizdir.
@@ -378,9 +402,8 @@ func AllocateCutting(in CuttingInput) (CuttingResult, error) {
 	var allocationDiff *string
 	allocated := true
 	if in.Method == MethodManual {
-		diff := totalCost.Sub(totalAllocated)
-		allocationDiff = fixP(diff, 2)
-		if !diff.IsZero() {
+		allocationDiff = fixP(totalCost.Sub(sum(manualLines(in.Parts))), 2)
+		if !totalAllocated.Equal(totalCost) {
 			allocated = false
 			warnings = append(warnings, WarnAllocationTotalMismatch)
 		}
