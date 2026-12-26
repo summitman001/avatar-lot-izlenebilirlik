@@ -126,7 +126,8 @@ giriş kg), `fire_kg`, `fire_pct`, `effective_sellable_unit_cost` (alış / ana 
   (`beef_bone_in`). İşletmenin gerçek parça listesi `REC-TOSUN-KEMIKSIZ-DETAY` ve
   `REC-TOSUN-KEMIKLI-DETAY` reçetelerindedir (Excel "Parçalama Hesap", 25.11.2026); hayvan girişi türün en
   yeni reçetesini, yani bunları kullanır. Reçetedeki referans fiyat tablonun **kalkülasyon** fiyatıdır,
-  satış fiyatı değildir.
+  satış fiyatı değildir; bu reçetelerle kapanan emirde `total_sale_value` ve `gross_profit` da o fiyatla çıkar.
+  Hayvan girişi tahmini önce ürünün, sonra grup ürününün (`DANA-BUT`) satış fiyatını kullanır.
 - Dana parçasının `cut_type` alanı (`dana_but`, `dana_dos`...) hangi tahmin grubuna sayılacağını belirler;
   boşsa ürün kodu kullanılır (`DANA-BONFILE` → `bonfile`). Gruplama varsayımı `docs/ml-report.md` bölüm 10.1'dedir.
 - Çıktı lot öneki ürün kodundan türetilir: ilk bölümün ilk üç harfi + kalanı (`KUZU-BUT` → `KUZ-BUT`,

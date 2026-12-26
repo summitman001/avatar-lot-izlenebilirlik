@@ -404,7 +404,7 @@ function BatchResultCard({ order }: { order: CuttingOrder }) {
       </Group>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat label="Alış maliyeti" value={money(r.total_input_cost)} />
-        <Stat label="Satış değeri" value={money(r.total_sale_value)} />
+        <Stat label="Satış değeri (reçete fiyatıyla)" value={money(r.total_sale_value)} />
         <Stat label="Brüt kâr" value={money(r.gross_profit)} c={loss ? 'red' : undefined} />
         <Stat label="Alışa göre kâr oranı" value={pct(r.markup_pct)} c={loss ? 'red' : undefined} />
         <Stat label="Satışa göre marj" value={pct(r.margin_pct)} />

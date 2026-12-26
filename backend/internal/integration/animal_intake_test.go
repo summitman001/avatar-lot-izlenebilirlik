@@ -872,9 +872,12 @@ func TestRealBeefCuttingClosesAndTeachesForecast(t *testing.T) {
 	ratios := equalRatios(len(golden.Input.Parts))
 	var lines, outputs []map[string]any
 	for i, p := range golden.Input.Parts {
-		item := e.must(e.do("POST", "/api/v1/items", map[string]any{
-			"code": fmt.Sprintf("DANA-GERCEK-%02d", i), "name": p.Name, "item_type": "cut_part", "base_uom": "kg",
-			"cut_type": "dana_" + groups[p.Name]}), 201).str("id")
+		body := map[string]any{"code": fmt.Sprintf("DANA-GERCEK-%02d", i), "name": p.Name, "item_type": "cut_part", "base_uom": "kg",
+			"cut_type": "dana_" + groups[p.Name]}
+		if p.Name == "Trimming 90/10" {
+			body["default_sale_price"] = "8.0000"
+		}
+		item := e.must(e.do("POST", "/api/v1/items", body), 201).str("id")
 		lines = append(lines, map[string]any{"part_item_id": item, "expected_ratio": ratios[i],
 			"reference_sale_price": p.ReferencePrice, "is_waste": p.IsWaste})
 		out := map[string]any{"part_item_id": item, "actual_weight_kg": p.Kg}
@@ -922,6 +925,8 @@ func TestRealBeefCuttingClosesAndTeachesForecast(t *testing.T) {
 		"weighed_at": "2026-12-26T10:00:00Z", "carcass_weight_kg": "360.000", "carcass_state": "cold",
 		"price_basis": "per_kg", "unit_price": "7.9000",
 	}), 201)
+	e.must(e.do("PUT", "/api/v1/items/"+bf.partItemIDs["kaburga"], map[string]any{
+		"code": "DANA-KABURGA", "name": "Dana Kaburga", "item_type": "cut_part", "base_uom": "kg", "default_sale_price": nil}), 200)
 	fc := e.must(e.do("GET", "/api/v1/animal-intakes/"+intake.str("id")+"/forecast", nil), 200)
 	req := lastReq()
 	if len(req.SupplierCuttingHistory) != 1 {
@@ -936,13 +941,17 @@ func TestRealBeefCuttingClosesAndTeachesForecast(t *testing.T) {
 	for _, raw := range fc.JSON["parts"].([]any) {
 		p := raw.(map[string]any)
 		switch p["part"] {
-		case "but": // bes parca da 11 EUR; grup kendi urunuyle gosterilir
-			if p["item_code"] != "DANA-BUT" || p["sale_price"] != "11.0000" {
+		case "but": // parcalarin satis fiyati yok: recetedeki 11 EUR kalkulasyon fiyati degil, DANA-BUT'un satis fiyati
+			if p["item_code"] != "DANA-BUT" || p["sale_price"] != "9.0000" {
 				t.Fatalf("but grubu beklenmedik: %v", p)
 			}
-		case "kiymalik": // (8 + 7 + 6) / 3, esit oranli recete
-			if p["sale_price"] != "7.0000" {
+		case "kiymalik": // (kendi fiyati 8 + grup 5 + grup 5) / 3, esit oranli recete
+			if p["sale_price"] != "6.0000" {
 				t.Fatalf("grup fiyati orana gore ortalama olmali: %v", p)
+			}
+		case "kaburga": // grup urununun de satis fiyati yok: recetedeki referans fiyat
+			if p["sale_price"] != "9.5000" {
+				t.Fatalf("satis fiyati yoksa recete fiyati kullanilmali: %v", p)
 			}
 		case "kemik_fire":
 			if p["sale_price"] != "0.0000" {
