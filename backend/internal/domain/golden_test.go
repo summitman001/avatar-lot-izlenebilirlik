@@ -159,6 +159,7 @@ func TestGoldenCutting(t *testing.T) {
 		IsWaste        bool    `json:"is_waste"`
 		IsByProduct    bool    `json:"is_by_product"`
 		ManualUnitCost *string `json:"manual_unit_cost"`
+		SalePrice      *string `json:"sale_price"`
 	}
 	type input struct {
 		InputWeightKg  string  `json:"input_weight_kg"`
@@ -185,7 +186,7 @@ func TestGoldenCutting(t *testing.T) {
 			}
 			for _, p := range in.Parts {
 				ci.Parts = append(ci.Parts, Part{Name: p.Name, Kg: dec(t, p.Kg), ReferencePrice: dec(t, p.ReferencePrice),
-					IsWaste: p.IsWaste, IsByProduct: p.IsByProduct, ManualUnitCost: decPtr(t, p.ManualUnitCost)})
+					IsWaste: p.IsWaste, IsByProduct: p.IsByProduct, ManualUnitCost: decPtr(t, p.ManualUnitCost), SalePrice: decPtr(t, p.SalePrice)})
 			}
 			got, err := AllocateCutting(ci)
 			if err != nil {

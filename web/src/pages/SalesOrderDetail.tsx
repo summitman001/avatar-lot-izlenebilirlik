@@ -1,5 +1,5 @@
 import { IconArrowBackUp } from '@tabler/icons-react'
-import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, NumberInput, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, Stack, Text, Textarea } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -10,6 +10,7 @@ import { LotLink } from '../components/LotLink'
 import { ApiError, apiGet, apiPost, type SalesOrder } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -34,7 +35,7 @@ export default function SalesOrderDetail() {
   const [returnOpened, { open: openReturn, close: closeReturn }] = useDisclosure(false)
   const [returnLine, setReturnLine] = useState<{ id: string; label: string; customerId: string } | null>(null)
 
-  if (orderQuery.isLoading) return <Loader />
+  if (orderQuery.isLoading) return <HerdLoader />
   if (orderQuery.error) return <Alert color="red">{orderQuery.error.message}</Alert>
   const order = orderQuery.data!
   const recallViolation = order.lines?.some((l) => l.recall_violation)

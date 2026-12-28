@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, FileButton, Group, Loader, Modal, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, FileButton, Group, Modal, Text, Tooltip } from '@mantine/core'
 import { Table } from '../components/Table'
 import { IconTrash, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { StatusText } from '../components/StatusText'
 import {
   ApiError, apiDelete, apiGet, apiUpload, type InvoiceImportDetail, type InvoiceImportListItem, type List,
 } from '../lib/api'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -72,7 +73,7 @@ export default function InvoiceImports() {
         <FilterChips value={status} onChange={setStatus} allCount={data?.items.length}
           options={Object.entries(STATUS_LABEL).map(([value, st]) => ({ value, label: st.label, count: byStatus[value] ?? 0, color: st.color }))} />
       </Group>
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

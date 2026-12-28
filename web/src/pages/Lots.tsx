@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
+import { Alert, Badge, Button, Group, Modal, NumberInput, Select, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconAlertTriangle, IconArrowsRightLeft, IconHistory, IconLock, IconLockOpen, IconSearch, IconTrash } from '@tabler/icons-react'
@@ -11,6 +11,7 @@ import { LOT_STATUS as STATUS, LotReason, LotStatusBadge } from '../components/L
 import { ApiError, apiGet, apiPost, type List, type Lot, type StockMovement, type StockTransfer, type Warehouse } from '../lib/api'
 import { money, qty as fmtQty, unitCost } from '../lib/format'
 import { uuidv7 } from '../lib/uuid7'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -94,7 +95,7 @@ export default function Lots() {
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
       {actionError && <Alert color="red" mb="sm" onClose={() => setActionError(null)} withCloseButton>{actionError}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         // Dar ekranda tablo kart içinde yana kayar; eylemler alt alta bölünmez.
         <Table.ScrollContainer minWidth={960} type="native">

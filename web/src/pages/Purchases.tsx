@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Badge, Button, Group, Loader, Modal, NumberInput, Select, Text,
+  ActionIcon, Alert, Badge, Button, Group, Modal, NumberInput, Select, Text,
   TextInput, Tooltip,
 } from '@mantine/core'
 import { Table } from '../components/Table'
@@ -15,6 +15,7 @@ import {
   type LotNoSuggestion, type PurchaseReceiptListItem, type Supplier, type Warehouse,
 } from '../lib/api'
 import { money } from '../lib/format'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -59,7 +60,7 @@ export default function Purchases() {
           value={supplierId} onChange={setSupplierId} />
       </Group>
       {error && <Alert color="red">{err(error)}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

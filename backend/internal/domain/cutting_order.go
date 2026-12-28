@@ -36,6 +36,10 @@ type CuttingRecipeLine struct {
 	ReferenceSalePrice Amount `json:"reference_sale_price"`
 	IsByProduct        bool   `json:"is_by_product"`
 	IsWaste            bool   `json:"is_waste"`
+
+	// Yalniz veritabanindan okunur, API'ye cikmaz.
+	CutType   *string `json:"-"`
+	SalePrice Amount  `json:"-"` // satis degeri ve kar icin gecerli fiyat (repo.loadCuttingRecipeLines)
 }
 
 // CuttingRecipe GET/POST/PUT /cutting-recipes govdesidir (Item gibi: tek tip hem istek hem yanit).

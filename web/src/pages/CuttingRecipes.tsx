@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Modal, NumberInput, Select, Stack, Text, TextInput,
+  ActionIcon, Alert, Anchor, Button, Checkbox, Group, Modal, NumberInput, Select, Stack, Text, TextInput,
 } from '@mantine/core'
 import { Table } from '../components/Table'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -10,6 +10,7 @@ import { PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { apiGet, apiPost, apiPut, type CuttingRecipe, type Item, type List } from '../lib/api'
 import { pct } from '../lib/format'
 import { ANIMAL_TYPE_OPTIONS, animalTypeLabel } from '../lib/messages'
+import HerdLoader from '../components/HerdLoader'
 
 export default function CuttingRecipes() {
   const { data, isLoading, error } = useQuery({
@@ -24,7 +25,7 @@ export default function CuttingRecipes() {
         title="Parçalama Reçeteleri"
         actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Yeni Reçete</Button>} />
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
