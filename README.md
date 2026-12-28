@@ -240,9 +240,9 @@ Bu adımın sunucu tarafı (bloke lot satışında REST `422`, push'ta `flagged`
   [uyarilar.jpg](docs/screenshots/uyarilar.jpg)
 
 İsteğe bağlı: **Fatura Okuma** → "Fatura/İrsaliye Yükle" ile
-[docs/samples/invoice_mismatch.png](docs/samples/invoice_mismatch.png) yüklenirse OCR, `KZ-2026-001`
-satırını okur (genel güven 0,93) ve `TUTAR_UYUSMAZLIGI: 25.000 x 11.50 = 287.50, okunan satir tutari
-351.00` uyarısı verir. Onaylanmadan hiçbir kayıt oluşmaz. Ekran görüntüleri:
+[docs/samples/invoice_mismatch.png](docs/samples/invoice_mismatch.png) yüklenirse asistan `KZ-2026-001`
+satırını okur, formu doldurur ve 25 × 11,50 = 287,50 ile belgedeki 351,00 tutmadığı için satır kırmızı görünür.
+Önce Ayarlar > Asistan'da anahtar ve görsel okuyabilen bir model seçilmelidir. Onaylanmadan hiçbir kayıt oluşmaz. Ekran görüntüleri:
 [fatura-okuma-oneri.jpg](docs/screenshots/fatura-okuma-oneri.jpg),
 [fatura-okuma-sonuc-uyusmazlik.jpg](docs/screenshots/fatura-okuma-sonuc-uyusmazlik.jpg)
 
@@ -615,9 +615,10 @@ raporun 8. bölümündedir.
   `KUTLE_DENGESI`) ve ML'den bağımsız iki kural (`KUTLE_DENGESI` deterministik kontrolü,
   `NEGATIVE_STOCK_OFFLINE`). Uyarılar yalnızca bilgilendirir. Ayrıntı:
   [docs/anomaly-integration.md](docs/anomaly-integration.md).
-- **Fatura/irsaliye okuma:** Tesseract OCR + kural tabanlı alan çıkarımı (model eğitimi yok), alan başı
-  güven puanı ve kaynak metin, ürün/tedarikçi için benzerlik eşleştirmesi. **İnsan onayı zorunludur:**
-  OCR yalnızca öneri üretir, kullanıcı düzeltip onaylamadan hiçbir lot, stok hareketi veya alış fişi
+- **Fatura/irsaliye okuma:** belgeyi Ayarlar'da seçili asistan modeli okur (internet ve OpenRouter anahtarı
+  gerekir); alan başı güven ve kaynak metin, ürün/tedarikçi eşleştirmesi. Önceki Tesseract okuyucusu
+  (`ml/app/ocr.py`) kodda durur, şu an kullanılmaz. **İnsan onayı zorunludur:**
+  asistan yalnızca öneri üretir, kullanıcı düzeltip onaylamadan hiçbir lot, stok hareketi veya alış fişi
   oluşmaz; onay, elle alış girişiyle aynı yazma yolunu kullanır. Ayrıntı:
   [docs/invoice-ocr.md](docs/invoice-ocr.md).
 
@@ -755,9 +756,8 @@ Dokümanlar:
   entegrasyon testleriyle doğrulanır, ama jüri bunları ekranda görmek için kendisi kayıt oluşturmalıdır.
 - **İkinci kademe dağıtım yalnızca kaydedildiyse gösterilir.** Kayıt yoksa "Bilinmiyor" ve "market ile
   iletişime geçilmeli" notu çıkar; sistem rakam tahmin etmez.
-- **OCR sınırları:** el yazısı desteklenmez; çok kötü taranmış, eğri veya sütunsuz belgelerde öneri boş
-  kalabilir (`invoice_low_quality.png` bunu gösterir); çok sayfalı PDF'te yalnızca ilk sayfa okunur;
-  tüm tutarlar € kabul edilir.
+- **Fatura okuma sınırları:** asistan için API anahtarı ve görsel okuyabilen bir model seçilmemişse fatura
+  okunmaz; model yanılabilir, rakamlar belgeyle karşılaştırılmalıdır; tüm tutarlar € kabul edilir.
 - **Sentetik veri:** ML metrikleri gerçek dünya performansını kanıtlamaz; görev A'da öğrenen modeller
   baseline'ı geçemedi.
 - **Seed'de `URT-2026-047` uyarısı:** çok yollu izlemeyi göstermek için eklenen bu emir 20 kg etten

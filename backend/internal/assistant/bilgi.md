@@ -36,7 +36,7 @@
 
 ## İşler nasıl yapılır
 
-- Fatura okutma: Fatura Okuma > dosyayı yükle > tedarikçi, ürün ve depoyu seç, rakamları belgeyle karşılaştır > "Onayla ve alış fişi oluştur". JPG, PNG, PDF; en fazla 15 MB; el yazısı okunmaz. Onaylanmadan hiçbir kayıt oluşmaz.
+- Fatura okutma: Fatura Okuma > dosyayı yükle (belgeyi Ayarlar'da seçili model okur) > seçili gelen tedarikçi ve ürünü kontrol et, boş olanı ve depoyu seç, rakamları belgeyle karşılaştır > "Onayla ve alış fişi oluştur". JPG, PNG, PDF; en fazla 15 MB; el yazısı okunmaz. Onaylanmadan hiçbir kayıt oluşmaz.
 - Elle alış: Alışlar > Yeni Alış.
 - Karkas alımı: Hayvan Alımı > Yeni Hayvan Alımı > kaydet (taslak açılır, kâr tahmini görünür) > mal gelince "Teslim al" ve depo seç. Alış fişi kendiliğinden oluşur, Alışlar'a ayrıca girilmez.
 - Parçalama: teslim alınan fişte "Parçalama emri oluştur" veya Parçalama > Yeni Parçalama Emri > parçaların tartılan ağırlığını yaz > Kaydet > Kapat. "Otomatik fire" açıksa fire kendiliğinden hesaplanır. Parça lotları emir kapanınca stoğa girer.

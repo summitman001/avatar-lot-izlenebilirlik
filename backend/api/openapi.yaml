@@ -562,12 +562,11 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceImportList" } } } }
     post:
       tags: [invoice-ocr]
-      summary: Fatura/irsaliye yukle (multipart), ML (Tesseract OCR) ile oneri cikar
+      summary: Fatura/irsaliye yukle (multipart), asistana okutup oneri cikar
       description: |
-        Govde multipart/form-data, dosya alani "file" (jpg/png/pdf, azami 15 MB). ML servisine
-        (/extract/invoice) iletilir; sonuc ONERI olarak status=extracted ile kaydedilir. ML
-        kapaliysa veya hata verirse 503 doner ve HICBIR KAYIT OLUSMAZ -- diger ML entegrasyonlarinin
-        aksine burada "en iyi gayret" yoktur (bkz. docs/invoice-ocr.md).
+        Govde multipart/form-data, dosya alani "file" (jpg/png/pdf, azami 15 MB). Belgeyi Ayarlar'da
+        secili asistan modeli okur; sonuc ONERI olarak status=extracted ile kaydedilir. Okunamazsa
+        HICBIR KAYIT OLUSMAZ: ayar eksikse 409, model okuyamazsa 503 (bkz. docs/invoice-ocr.md).
       requestBody:
         required: true
         content:
@@ -576,6 +575,8 @@ paths:
       responses:
         "201": { description: Olusturuldu (status=extracted), content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceImportDetail" } } } }
         "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /invoice-imports/{id}:
     parameters: [{ $ref: "#/components/parameters/Id" }]

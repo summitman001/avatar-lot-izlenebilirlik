@@ -18,6 +18,8 @@ Dosyalar programın içine gömülüdür (`go:embed`): değişiklikten sonra API
 **Talimat bir ricadır, kilit değildir.** Model bir kuralı bazen atlayabilir. Kesin olması gereken sınır kodda durur:
 
 - Asistan kayıtları yalnızca aşağıdaki araçlarla okur. Sunucuda ona açık bir yazma yolu yoktur (`tools.go`, `Records`).
+- Fatura Okuma'ya yüklenen belge, okunması için aynı modele olduğu gibi gider ([invoice-ocr.md](invoice-ocr.md)). Sohbet
+  bu belgeleri göremez; aşağıdaki sınır sohbet içindir.
 - Müşteri ve tedarikçi adı, telefon, e-posta, fatura numarası, notlar ve bloke sebebi modele gönderilmez. Araçlar gidecek
   alanları tek tek seçer; yeni alan eklenirken `TestChatToolsReadRecordsWithoutPersonalData` bunu denetler.
 - İstemci `system` rolüyle mesaj gönderemez, yani talimat tarayıcıdan değiştirilemez.
@@ -68,5 +70,5 @@ gider. Ücretsiz modellerde sağlayıcı bu verileri saklayabilir; sürekli kull
 Konuşmalar sunucuya kaydedilmez; tarayıcının deposunda durur (`lot-chats`, son 30 konuşma). Kullanıcı girişi olmadığı
 için böyle: sunucuda dursaydı herkes herkesin konuşmasını görürdü. Aynı tarayıcıyı kullananlar ortak geçmişi görür.
 
-İlk açılışta iki ekranlık bilgilendirme gelir (`ChatIntro.tsx`); "Anladım" denince `lot-chat-intro-2` yazılır ve o
+İlk açılışta iki ekranlık bilgilendirme gelir (`ChatIntro.tsx`); "Anladım" denince `lot-chat-intro-3` yazılır ve o
 tarayıcıda bir daha çıkmaz. Metnin anlamı değişirse anahtarın sonundaki sayı artırılır, herkes yeniden görür.

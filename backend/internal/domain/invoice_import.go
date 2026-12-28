@@ -24,13 +24,13 @@ type InvoiceImportListItem struct {
 	PurchaseReceiptDocNo *string   `json:"purchase_receipt_doc_no"`
 }
 
-// MatchCandidate fuzzy eslestirme sonucu bir aday (tedarikci veya urun). OTOMATIK SECIM YAPILMAZ:
-// kullanici adaylardan birini secer ya da yeni kayit olusturur (bkz. docs/invoice-ocr.md).
+// MatchCandidate eslestirme sonucu bir aday (tedarikci veya urun). Skoru 1 olan formda secili gelir;
+// digerlerinde kullanici secer ya da yeni kayit olusturur (bkz. docs/invoice-ocr.md).
 type MatchCandidate struct {
 	ID    string  `json:"id"`
 	Code  string  `json:"code"`
 	Name  string  `json:"name"`
-	Score float64 `json:"score"` // 0..1, 1 = birebir (normalize edilmis) eslesme
+	Score float64 `json:"score"` // 0..1, 1 = kesin sayilan eslesme
 }
 
 // InvoiceImportDetail GET /invoice-imports/{id}: yuklenen belgenin OCR onerisi (ham, ML yanitinin

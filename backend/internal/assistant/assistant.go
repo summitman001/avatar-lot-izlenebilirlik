@@ -78,7 +78,7 @@ type Client struct {
 }
 
 func New(baseURL string) *Client {
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), http: &http.Client{Timeout: ReplyTimeout}}
+	return &Client{baseURL: strings.TrimRight(baseURL, "/"), http: &http.Client{Timeout: InvoiceTimeout}} // istek basina sinir ctx ile verilir
 }
 
 // Models sohbette kullanilabilen modelleri ada gore sirali doner (anahtar gerekmez). Toplu islem (:batch),
@@ -228,6 +228,9 @@ func (c *Client) complete(ctx context.Context, apiKey string, req data) (json.Ra
 			status = int(code)
 		}
 		slog.Warn("openrouter hatasi", "model", req["model"], "status", status, "message", upErr.Message)
+		if strings.Contains(upErr.Message, "image input") {
+			return nil, msg, domain.Unavailable("Seçili model görsel okuyamıyor; Ayarlar'dan görsel okuyabilen bir model seçin")
+		}
 	}
 	return nil, msg, upstreamProblem(status)
 }

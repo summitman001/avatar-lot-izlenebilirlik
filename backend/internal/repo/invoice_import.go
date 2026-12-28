@@ -7,10 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/domain"
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/mlclient"
 )
 
 // Package repo (invoice_import.go): fatura/irsaliye OCR akisi (bkz. docs/invoice-ocr.md).
@@ -30,24 +33,26 @@ type ocrLineNamesProbe struct {
 		ProductName struct {
 			Value *string `json:"value"`
 		} `json:"product_name"`
+		ItemCode string `json:"item_code"` // yalniz asistanin okudugu belgede dolar
 	} `json:"lines"`
 }
 
-func parseOCRNames(raw []byte) (supplierName string, lineNames []string) {
+func parseOCRNames(raw []byte) (supplierName string, lineNames, itemCodes []string) {
 	var probe ocrLineNamesProbe
 	if err := json.Unmarshal(raw, &probe); err != nil {
-		return "", nil
+		return "", nil, nil
 	}
 	if probe.SupplierName.Value != nil {
 		supplierName = *probe.SupplierName.Value
 	}
-	lineNames = make([]string, len(probe.Lines))
+	lineNames, itemCodes = make([]string, len(probe.Lines)), make([]string, len(probe.Lines))
 	for i, l := range probe.Lines {
+		itemCodes[i] = l.ItemCode
 		if l.ProductName.Value != nil {
 			lineNames[i] = *l.ProductName.Value
 		}
 	}
-	return supplierName, lineNames
+	return supplierName, lineNames, itemCodes
 }
 
 const invoiceImportListSelect = `
@@ -114,7 +119,7 @@ func (s *Store) GetInvoiceImport(ctx context.Context, id string) (*domain.Invoic
 	}
 	d.OCR = json.RawMessage(ocrRaw)
 
-	supplierName, lineNames := parseOCRNames(ocrRaw)
+	supplierName, lineNames, itemCodes := parseOCRNames(ocrRaw)
 	supplierCands, err := s.matchSupplierCandidates(ctx, supplierName)
 	if err != nil {
 		return nil, err
@@ -122,7 +127,7 @@ func (s *Store) GetInvoiceImport(ctx context.Context, id string) (*domain.Invoic
 	d.SupplierCandidates = supplierCands
 	lineCands := make([][]domain.MatchCandidate, len(lineNames))
 	for i, name := range lineNames {
-		c, err := s.matchItemCandidates(ctx, name)
+		c, err := s.matchItemCandidates(ctx, name, itemCodes[i])
 		if err != nil {
 			return nil, err
 		}
@@ -137,10 +142,35 @@ func sha256Hex(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// CreateInvoiceImport: dosyayi diske yazar, ML'e (/extract/invoice) iletir, sonucu (ham, "dogru"
-// diye DEGIL ONERI olarak) invoice_import'a kaydeder (status=extracted). ML KAPALIYSA/HATA
-// VERIRSE: diger ML entegrasyonlarindan (tahmin/anomali) FARKLI olarak en iyi gayret YOKTUR --
-// OCR olmadan oneri uretilemez, 503 doner, HICBIR KAYIT OLUSMAZ (dosya da yazilmaz).
+// InvoicePages belgeyi asistanin gorecegi sayfa goruntulerine cevirir (ML /render/document). ML kapaliysa
+// JPG/PNG oldugu gibi doner; PDF goruntuye cevrilemedigi icin okunamaz.
+func (s *Store) InvoicePages(ctx context.Context, fileName string, content []byte) ([][]byte, error) {
+	kind := http.DetectContentType(content)
+	if kind != "image/png" && kind != "image/jpeg" && kind != "application/pdf" {
+		return nil, domain.Invalid("Dosya açılamadı; JPG, PNG veya PDF yükleyin")
+	}
+	err := errors.New("ml servisi tanimli degil")
+	if s.ml != nil {
+		var pages [][]byte
+		if pages, err = s.ml.RenderDocument(ctx, fileName, content); err == nil {
+			return pages, nil
+		}
+	}
+	if errors.Is(err, mlclient.ErrUnreadable) {
+		return nil, domain.Invalid("Belge açılamadı; bozuk, şifreli veya 10 sayfadan uzun olabilir")
+	}
+	slog.Warn("belge sayfalara cevrilemedi", "tur", kind, "err", err)
+	if kind == "application/pdf" {
+		return nil, domain.Unavailable("PDF şu an okunamıyor; belgenin fotoğrafını (JPG, PNG) yükleyin")
+	}
+	return [][]byte{content}, nil
+}
+
+// CreateInvoiceImport ONCEKI okuma yoludur ve su an KULLANILMAZ: belgeyi asistan okur
+// (assistant.ReadInvoice, http/invoice_import_handlers.go). Geri donmek icin handler bunu cagirir.
+//
+// Belgeyi ML'e (/extract/invoice, Tesseract) iletir ve sonucu kaydeder. ML KAPALIYSA/HATA VERIRSE
+// 503 doner, HICBIR KAYIT OLUSMAZ (dosya da yazilmaz).
 func (s *Store) CreateInvoiceImport(ctx context.Context, fileName, contentType string, content []byte) (*domain.InvoiceImportDetail, error) {
 	if s.ml == nil {
 		return nil, domain.Unavailable("OCR servisi kapali, manuel giris yapabilirsiniz")
@@ -149,7 +179,12 @@ func (s *Store) CreateInvoiceImport(ctx context.Context, fileName, contentType s
 	if err != nil {
 		return nil, domain.Unavailable("OCR servisi kapali, manuel giris yapabilirsiniz")
 	}
+	return s.SaveInvoiceImport(ctx, fileName, contentType, content, ocrRaw, overall)
+}
 
+// SaveInvoiceImport dosyayi diske yazar ve okunani ("dogru" diye DEGIL, ONERI olarak) invoice_import'a
+// kaydeder (status=extracted).
+func (s *Store) SaveInvoiceImport(ctx context.Context, fileName, contentType string, content []byte, ocrRaw json.RawMessage, overall float64) (*domain.InvoiceImportDetail, error) {
 	id := domain.NewID()
 	storedName := id + filepath.Ext(fileName)
 	if err := os.MkdirAll(s.uploadsDir, 0o755); err != nil {
@@ -159,7 +194,7 @@ func (s *Store) CreateInvoiceImport(ctx context.Context, fileName, contentType s
 		return nil, err
 	}
 
-	err = s.InTx(ctx, func(tx *sql.Tx) error {
+	err := s.InTx(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO invoice_import (id, file_name, file_hash, content_type, stored_path, ocr_json, overall_confidence)
 			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
