@@ -8,7 +8,7 @@ const STEPS: Step[] = [
   {
     title: 'Kişisel verilerinizi okumaz',
     lines: [
-      { icon: IconUserOff, text: 'Müşteri ve tedarikçi bilgilerini, fatura görsellerini göremez. Siz de buraya yazmayın.' },
+      { icon: IconUserOff, text: 'Sohbette müşteri ve tedarikçi bilgilerini göremez, siz de yazmayın. Fatura Okuma’ya yüklediğiniz belge ise okunması için dış servise gider.' },
       { icon: IconPackage, text: 'Sorunuza göre stok, lot, maliyet ve kâr kayıtlarına bakar. Bunlar ve yazdıklarınız dış bir servise gider.' },
     ],
     art: (

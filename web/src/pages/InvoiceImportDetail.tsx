@@ -68,6 +68,9 @@ interface LineForm {
 
 let nextKey = 1
 
+// Kesin eşleşme (skor 1) formda seçili gelir; diğerlerinde kullanıcı adaylardan seçer.
+const certainId = (c?: MatchCandidate[]) => (c?.[0]?.score === 1 ? c[0].id : null)
+
 export default function InvoiceImportDetailPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -95,13 +98,15 @@ export default function InvoiceImportDetailPage() {
   // duzeltebilir. hicbir alan otomatik "onaylanmis" sayilmaz.
   useEffect(() => {
     if (!data) return
+    const open = data.status === 'extracted'
+    setSupplierId(open ? certainId(data.supplier_candidates) : null)
     setInvoiceNo(data.ocr.document_no.value ?? '')
     setReceivedAt(data.ocr.document_date.value ?? new Date().toISOString().slice(0, 10))
     setLines(
       data.ocr.lines.map((l, i) => ({
         key: nextKey++,
         lotNo: l.lot_no.value ?? '',
-        itemId: null,
+        itemId: open ? certainId(data.line_item_candidates[i]) : null,
         warehouseId: null,
         qty: l.quantity.value ?? '',
         unitPrice: l.unit_price.value ?? '',

@@ -4,6 +4,7 @@ Tum sayisal alanlar Decimal string'dir.
 """
 from __future__ import annotations
 
+import base64
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
@@ -17,6 +18,7 @@ from oracle.decimal_utils import dstr, qty3, ratio4
 from . import anomaly
 from . import intake
 from . import ocr as ocr_module
+from . import pages
 from .config import OCR, THRESHOLDS
 from .models.base import CUTTING, PRODUCTION
 from .service import ModelService, frame
@@ -405,6 +407,21 @@ def _line_out(l: ocr_module.LineResult) -> OcrLineOut:
         unit_price=_field_out(l.unit_price), line_total=_field_out(l.line_total),
         lot_no=_field_out(l.lot_no), expiry_date=_field_out(l.expiry_date), warnings=l.warnings,
     )
+
+
+class DocumentPagesResponse(BaseModel):
+    pages: list[str]  # base64 JPEG
+
+
+@app.post("/render/document", response_model=DocumentPagesResponse)
+def render_document(file: UploadFile = File(...)) -> DocumentPagesResponse:
+    content = file.file.read()
+    if len(content) > OCR.max_file_size_bytes:
+        raise HTTPException(status_code=413, detail="dosya boyutu siniri asildi")
+    try:
+        return DocumentPagesResponse(pages=[base64.b64encode(p).decode() for p in pages.render_pages(content)])
+    except pages.UnreadableDocumentError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @app.post("/extract/invoice", response_model=InvoiceExtractionResponse)

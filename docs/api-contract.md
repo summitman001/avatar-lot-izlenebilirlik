@@ -330,15 +330,15 @@ eklenir (`POST /lots` ile aynı kural), başka tedarikçiye aitse `409`. `201` y
 
 ## Fatura/irsaliye okuma (`invoice-imports`) — isteğe bağlı özellik
 
-Ayrıntılı: [`docs/invoice-ocr.md`](invoice-ocr.md). **KESİN KURAL**: ML (Tesseract) sadece **öneri**
+Ayrıntılı: [`docs/invoice-ocr.md`](invoice-ocr.md). **KESİN KURAL**: asistan sadece **öneri**
 üretir; `confirm` olmadan hiçbir lot/stok hareketi/alış fişi oluşmaz.
 
-### `POST /invoice-imports` — fatura/irsaliye yükle, OCR önerisi çıkar
+### `POST /invoice-imports` — fatura/irsaliye yükle, asistana okut
 
-`multipart/form-data`, dosya alanı `file` (jpg/png/pdf, azami 15 MB). ML servisine
-(`/extract/invoice`) iletilir; sonuç **öneri** olarak `status=extracted` ile kaydedilir. **ML
-kapalıysa/hata verirse `503` döner, hiçbir kayıt oluşmaz** (diğer ML entegrasyonlarından farklı
-olarak burada "en iyi gayret" yoktur — OCR olmadan öneri üretilemez).
+`multipart/form-data`, dosya alanı `file` (jpg/png/pdf, azami 15 MB). Belgeyi
+Ayarlar'da seçili asistan modeli okur (en fazla 150 sn); sonuç **öneri** olarak `status=extracted` ile
+kaydedilir. **Okunamazsa hiçbir kayıt oluşmaz:** anahtar/model seçilmemişse `409`, model okuyamazsa `503`,
+dosya açılamıyorsa veya 10 sayfadan uzunsa `422`.
 
 `201` yanıtı (kısaltılmış):
 
@@ -374,7 +374,7 @@ Liste: dosya adı, tarih, durum (`extracted|confirmed|discarded`), genel güven,
 `purchase_receipt_id`/`purchase_receipt_doc_no`. Detay: yukarıdaki `ocr` + **taze hesaplanan**
 (DB'de saklanmaz) `supplier_candidates` ve `line_item_candidates` (basit normalize + Levenshtein
 benzerliğiyle mevcut tedarikçi/ürün kayıtlarından en iyi 3 aday, skor `0`–`1`; eşleşme yoksa boş
-dizi — **otomatik seçim yapılmaz**).
+dizi). Skoru `1` olan aday kesin sayılır, web formunda seçili gelir.
 
 ### `GET /invoice-imports/{id}/file`
 

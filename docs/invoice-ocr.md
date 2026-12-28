@@ -1,4 +1,8 @@
-# Fatura/irsaliye okuma (OCR) — isteğe bağlı özellik
+# Fatura/irsaliye okuma — isteğe bağlı özellik
+
+**Belgeyi asistan okur** (`backend/internal/assistant/invoice.go`, aşağıdaki bölüm). Önceki okuyucu
+(Tesseract, `ml/app/ocr.py`) kodda durur ama şu an kullanılmaz; bu belgede "OCR" ve "ML servisi" geçen
+bölümler onu anlatır.
 
 Bir tedarikçi fatura/irsaliyesinin fotoğrafını veya PDF'ini yükleyip ürün, miktar, lot ve maliyet
 bilgilerini **öneri** olarak çıkaran, kullanıcı onayı olmadan **hiçbir kayıt oluşturmayan** bir akış.
@@ -8,7 +12,7 @@ yazmaz.
 ## Kesin kural: öneri → düzeltme → onay
 
 ```
-yükle → ML (Tesseract) öneri çıkarır → kullanıcı ekranda düzeltir → ONAYLA → alış fişi/lot/stok hareketi
+yükle → asistan öneri çıkarır → kullanıcı ekranda düzeltir → ONAYLA → alış fişi/lot/stok hareketi
                                       → (ya da) VAZGEÇ → hiçbir şey oluşmaz
 ```
 
@@ -22,13 +26,35 @@ yükle → ML (Tesseract) öneri çıkarır → kullanıcı ekranda düzeltir �
   birlikte yapılır: aynı kayıt iki kez onaylanamaz (`409`), iptal edilmiş bir kayıt onaylanamaz
   (`409`). Onaydan önce hiçbir lot/stok hareketi/alış fişi yoktur — bu, entegrasyon testlerinde
   açıkça doğrulanır (`backend/internal/integration/invoice_import_test.go`).
-- ML servisi kapalıysa veya dosya işlenemiyorsa: **upload 503 döner, hiçbir kayıt oluşmaz** —
-  kullanıcı mevcut "Yeni Alış" formuyla manuel giriş yapmaya devam eder, akış kırılmaz. Bu,
-  projedeki diğer ML entegrasyonlarından (üretim/parçalama tahmini, anomali tespiti — hepsi "en iyi
-  gayret") **bilinçli bir fark**: onlarda ML'siz de asıl işlem (sipariş/satış/kapanış) başarıyla
-  tamamlanır; burada ML olmadan zaten üretilecek bir "öneri" yoktur, o yüzden istek baştan reddedilir.
+- Asistan belgeyi okuyamazsa **yükleme hata döner, hiçbir kayıt oluşmaz**: anahtar veya model seçilmemişse
+  `409`, model yanıt vermezse ya da görsel okuyamıyorsa `503`, dosya açılamıyorsa veya 10 sayfadan uzunsa `422`. Kullanıcı
+  "Yeni Alış" formuyla elle giriş yapabilir.
 
-## ML servisi tarafı (`ml/app/ocr.py`, `POST /extract/invoice`)
+## Asistanın okuması (`backend/internal/assistant/invoice.go`)
+
+Belge, Ayarlar > Asistan'da seçili modele OpenRouter üzerinden gider; internet ve API anahtarı gerekir.
+
+- **Talimat** `fatura.md` dosyasıdır: hangi alanlar okunur, sayı ve tarih nasıl yazılır. Programa gömülüdür,
+  değişince API yeniden derlenir.
+- **Giden bilgi:** belgenin kendisi ve aktif ürünlerin kodu, adı, birimi (kalemleri kayıtlı ürünle eşlemek
+  için). Kayıtlı tedarikçi listesi gitmez; tedarikçi eşleşmesi sunucuda yapılır.
+- **Belge görsel olarak gider**, bu yüzden görsel okuyabilen bir model şarttır. ML servisi (`POST
+  /render/document`, `ml/app/pages.py`) PDF'in sayfalarını (en fazla 10) görsele çevirir, yan duran telefon
+  fotoğrafını düzeltir ve küçültür. ML kapalıysa JPG/PNG olduğu gibi gider, PDF okunamaz (`503`).
+- **Süre** en fazla 150 saniyedir. Ücretsiz modeller yoğun saatte yavaşlar ya da yanıt vermez; düzenli kullanımda
+  ücretli bir model seçin. Önde bir ters vekil sunucu varsa onun bekleme süresi de bundan uzun olmalıdır.
+- **Yanıt denetlenir** (`parseInvoice`): sayı olmayan sayı, geçersiz tarih ve listede olmayan ürün kodu
+  alınmaz. `miktar × fiyat ≠ tutar` ise değer değiştirilmez, `TUTAR_UYUSMAZLIGI` yazılır; satır toplamı belge
+  toplamını tutmuyorsa `TOPLAM_UYUSMAZLIGI`.
+- **Güven yüzdesi** ölçüm değil, üç basamaktır: okundu %95, satırın hesabı tutmuyor %60, model emin değil %40
+  (sarı çerçeve). Okunamayan alan %0.
+- **Biçim** önceki okuyucununkiyle aynıdır; ek olarak satırda `item_code` (modelin eşlediği ürün) bulunur.
+  Eski kayıtlar da aynı ekranda açılır.
+
+**Önceki okuyucuya dönmek için** `createInvoiceImport` (`http/invoice_import_handlers.go`) içinde
+`ReadInvoice` + `SaveInvoiceImport` yerine `store.CreateInvoiceImport` çağrılır.
+
+## Önceki okuyucu: ML servisi (`ml/app/ocr.py`, `POST /extract/invoice`) — şu an kullanılmıyor
 
 **Motor: Tesseract (pytesseract), imajda kurulu.** Harici API, API anahtarı veya internet bağlantısı
 **gerektirmez** — jüri kendi makinesinde ek kurulum yapmadan `docker compose up --build` ile çalıştırır.
@@ -165,16 +191,14 @@ döner (`ml/tests/test_ocr.py::test_bozuk_dosya_hata_firlatmaz_...`, `test_bos_d
 
 `id, file_name, file_hash, content_type, stored_path, uploaded_at, status
 (extracted|confirmed|discarded), ocr_json, overall_confidence, purchase_receipt_id (NULL ta ki
-onaylanana kadar), confirmed_at, discarded_at, created_at`. `ocr_json`, ML'in `/extract/invoice`
-yanıtının **aynısıdır** (Go alan alan kopyalamaz, `json.RawMessage` olarak saklanır ve web'e aynen
-geçirilir) — tek doğruluk kaynağı ML'in ürettiği öneri, Go onu dönüştürmez.
+onaylanana kadar), confirmed_at, discarded_at, created_at`. `ocr_json`, okuyucunun ürettiği öneridir
+(asistan ya da önceki ML servisi, aynı biçim); web'e aynen geçirilir.
 
 ### Uç noktalar
 
 - **`POST /api/v1/invoice-imports`** — `multipart/form-data`, alan adı `file` (jpg/png/pdf, azami
-  15 MB — hem Go hem ML tarafında kontrol edilir). ML'e iletir, sonucu `status=extracted` olarak
-  kaydeder. **ML kapalıysa/hata verirse 503 `unavailable` döner, HİÇBİR KAYIT OLUŞMAZ** (dosya da
-  diske yazılmaz). Dosya `UPLOADS_DIR` altında (`docker-compose.yml`'de kalıcı bir volume,
+  15 MB). Asistana okutur, sonucu `status=extracted` olarak kaydeder. **Okunamazsa hata döner, HİÇBİR
+  KAYIT OLUŞMAZ** (dosya da diske yazılmaz). Dosya `UPLOADS_DIR` altında (`docker-compose.yml`'de kalıcı bir volume,
   `uploads_data:/app/uploads`) `<uuid><uzantı>` adıyla saklanır.
 - **`GET /api/v1/invoice-imports`** — liste (`file_name`, `uploaded_at`, `status`,
   `overall_confidence`, onaylandıysa `purchase_receipt_id`/`purchase_receipt_doc_no`).
@@ -195,9 +219,12 @@ geçirilir) — tek doğruluk kaynağı ML'in ürettiği öneri, Go onu dönüş
 
 OCR'dan gelen tedarikçi adı ve her satırın ürün adı, mevcut `supplier`/`item` (yalnız aktif ürünler)
 kayıtlarıyla **basit normalize (Türkçe karakter sadeleştirme, küçük harf) + Levenshtein** benzerliğiyle
-karşılaştırılır (model eğitimi yok). En iyi 3 aday (skor ≥ 0.30) döner; eşleşme bulunamazsa boş dizi —
-**otomatik seçim yapılmaz**, kullanıcı adaylardan birini seçer ya da ekrandaki "+ Yeni tedarikçi/ürün"
-kısayoluyla yeni kayıt oluşturur (mevcut `POST /suppliers`/`POST /items`'i çağırır).
+karşılaştırılır (model eğitimi yok). En iyi 3 aday (skor ≥ 0.30) döner; eşleşme bulunamazsa boş dizi.
+
+**Kesin sayılan eşleşme 1 skorla başa gelir ve formda seçili açılır:** ürün için asistanın eşlediği kod;
+tedarikçi için adlardan birinin diğerinin başı olması (`Yayla Hayvancılık` ↔ `Yayla Hayvancılık Gıda San.
+Tic. Ltd. Şti.`; tek kelimelik ad yetmez, iki firma uyuyorsa seçim yapılmaz). Diğerlerinde kullanıcı
+adaylardan birini seçer ya da "+ Yeni tedarikçi/ürün" ile yeni kayıt oluşturur. Depoyu her zaman kullanıcı seçer.
 
 ### OCR satır tutarı → `declared_line_total`
 

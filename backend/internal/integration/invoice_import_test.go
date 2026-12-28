@@ -1,16 +1,21 @@
-// Fatura/irsaliye OCR akisi (bkz. docs/invoice-ocr.md): upload -> extracted, confirm -> alis
-// fisi/lot/stok hareketi, discard, ve EN ONEMLISI onay olmadan hicbir kayit olusmadigi.
+// Fatura/irsaliye okuma akisi (bkz. docs/invoice-ocr.md): upload -> asistan okur -> extracted, confirm ->
+// alis fisi/lot/stok hareketi, discard, ve EN ONEMLISI onay olmadan hicbir kayit olusmadigi.
 package integration
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/assistant"
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/domain"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/mlclient"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/repo"
 
@@ -18,7 +23,7 @@ import (
 )
 
 // mockInvoiceOCRResponse ml/app/main.py InvoiceExtractionResponse ile ayni sekil (bkz.
-// docs/invoice-ocr.md); testin kendi OCR onerisini SABIT doner, gercek Tesseract'a ihtiyac yok.
+// docs/invoice-ocr.md). Bu okuma yolu kodda durur ama uygulamada kullanilmaz (TestInvoiceImportOldReaderKept).
 const mockInvoiceOCRResponse = `{
   "supplier_name": {"value": "Yayla Hayvancılık", "confidence": 0.95, "source_text": "Yayla Hayvancılık", "warnings": []},
   "document_no": {"value": "HY-F-0001", "confidence": 0.9, "source_text": "Fatura No: HY-F-0001", "warnings": []},
@@ -41,25 +46,42 @@ const mockInvoiceOCRResponse = `{
   "warnings": []
 }`
 
-// newEnvMockOCR ML servisini taklit eder: /extract/invoice her zaman sabit mockInvoiceOCRResponse doner.
-func newEnvMockOCR(t *testing.T) *env {
+// mockInvoiceReply modelin yaniti (assistant/fatura.md bicimi).
+const mockInvoiceReply = `{
+  "supplier_name": "Yayla Hayvancılık", "document_no": "HY-F-0001", "document_date": "2026-03-02", "currency": "EUR",
+  "net_total": "351.00", "doubtful": [],
+  "lines": [{"product_name": "Butun kuzu karkas", "product_code": "KUZU-BUTUN", "quantity": "25.000", "unit": "kg", "unit_price": "11.50",
+    "line_total": "351.00", "lot_no": "KZ-2026-900", "expiry_date": null, "source_text": "Bütün Kuzu 25,000 kg 11,50 351,00 €", "doubtful": []}]
+}`
+
+const pngHeader = "\x89PNG\r\n\x1a\n"
+
+// invoiceUpstream model servisini taklit eder; body bossa mockInvoiceReply doner.
+type invoiceUpstream struct {
+	status int
+	body   string
+	sent   string // modele giden son istek, ham
+}
+
+func newEnvInvoice(t *testing.T) (*env, *invoiceUpstream) {
 	t.Helper()
+	reply, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": mockInvoiceReply}}}})
+	up := &invoiceUpstream{status: 200, body: string(reply)}
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/extract/invoice" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(mockInvoiceOCRResponse))
+		raw, _ := io.ReadAll(r.Body)
+		up.sent = string(raw)
+		w.WriteHeader(up.status)
+		_, _ = w.Write([]byte(up.body))
 	}))
 	t.Cleanup(mock.Close)
 
 	reset(t)
-	store := repo.New(testDB).SetMLClient(mlclient.New(mock.URL)).SetUploadsDir(t.TempDir())
-	h := apihttp.NewRouter(apihttp.Deps{DB: testDB, Store: store, CORSOrigins: []string{"*"}})
-	srv := httptest.NewServer(h)
+	store := repo.New(testDB).SetUploadsDir(t.TempDir()) // ML yok: okuma ona dayanmaz
+	srv := httptest.NewServer(apihttp.NewRouter(apihttp.Deps{DB: testDB, Store: store, Assistant: assistant.New(mock.URL), CORSOrigins: []string{"*"}}))
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv}
+	e := &env{t: t, srv: srv}
+	e.chatReady()
+	return e, up
 }
 
 // uploadInvoice multipart/form-data POST /invoice-imports gonderir (e.do JSON gonderir, dosya
@@ -72,7 +94,7 @@ func (e *env) uploadInvoice(filename, content string) resp {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := part.Write([]byte(content)); err != nil {
+	if _, err := part.Write([]byte(pngHeader + content)); err != nil {
 		e.t.Fatal(err)
 	}
 	if err := w.Close(); err != nil {
@@ -95,7 +117,7 @@ func (e *env) uploadInvoice(filename, content string) resp {
 }
 
 func TestInvoiceImportUploadCreatesExtractedRecordNoReceiptYet(t *testing.T) {
-	e := newEnvMockOCR(t)
+	e, _ := newEnvInvoice(t)
 	up := e.must(e.uploadInvoice("fatura.png", "sahte-goruntu-baytlari"), 201)
 
 	if up.str("status") != "extracted" {
@@ -131,7 +153,7 @@ func TestInvoiceImportUploadCreatesExtractedRecordNoReceiptYet(t *testing.T) {
 }
 
 func TestInvoiceImportConfirmCreatesReceiptLotAndMovement(t *testing.T) {
-	e := newEnvMockOCR(t)
+	e, _ := newEnvInvoice(t)
 	f := e.fixture()
 	up := e.must(e.uploadInvoice("fatura.png", "sahte-goruntu"), 201)
 	id := up.str("id")
@@ -183,7 +205,7 @@ func TestInvoiceImportConfirmCreatesReceiptLotAndMovement(t *testing.T) {
 }
 
 func TestInvoiceImportDeleteUnconfirmedOnly(t *testing.T) {
-	e := newEnvMockOCR(t)
+	e, _ := newEnvInvoice(t)
 	f := e.fixture()
 
 	// Oneri bekleyen belge silinir, dosyasi da erisilemez olur.
@@ -217,7 +239,7 @@ func TestInvoiceImportDeleteUnconfirmedOnly(t *testing.T) {
 }
 
 func TestInvoiceImportDiscardThenConfirmFails(t *testing.T) {
-	e := newEnvMockOCR(t)
+	e, _ := newEnvInvoice(t)
 	f := e.fixture()
 	up := e.must(e.uploadInvoice("fatura.png", "x"), 201)
 	id := up.str("id")
@@ -240,51 +262,112 @@ func TestInvoiceImportDiscardThenConfirmFails(t *testing.T) {
 	}
 }
 
-func TestInvoiceImportUploadFailsWhenMLDown(t *testing.T) {
-	reset(t)
-	store := repo.New(testDB).SetMLClient(mlclient.New("http://127.0.0.1:1")).SetUploadsDir(t.TempDir()) // hicbir zaman dinlemeyen port
-	h := apihttp.NewRouter(apihttp.Deps{DB: testDB, Store: store, CORSOrigins: []string{"*"}})
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
-	e := &env{t: t, srv: srv}
-
-	down := e.uploadInvoice("fatura.png", "x")
-	if down.Status != 503 {
-		t.Fatalf("503 beklenirdi: %d %s", down.Status, down.Raw)
+// Okunamayan belge icin hicbir kayit olusmaz; kullanici ne yapacagini anlar.
+func TestInvoiceImportUploadFailsWithoutRecord(t *testing.T) {
+	e, up := newEnvInvoice(t)
+	for _, c := range []struct {
+		status     int
+		body, want string
+	}{
+		{404, `{"error":{"code":404,"message":"No endpoints found that support image input"}}`, "görsel okuyabilen"},
+		{503, `{"error":{"code":503,"message":"Provider returned error"}}`, "tekrar deneyin"},
+		{200, `{"choices":[{"message":{"content":"Belgeyi okuyamadım."}}]}`, "belgeyi okuyamadı"},
+	} {
+		up.status, up.body = c.status, c.body
+		if r := e.uploadInvoice("fatura.png", "x"); r.Status != 503 || !strings.Contains(r.Raw, c.want) {
+			t.Errorf("%d: %q beklenirdi, %d %s", c.status, c.want, r.Status, r.Raw)
+		}
 	}
-	if down.str("error", "code") != "unavailable" {
-		t.Fatalf("error.code=unavailable beklenirdi: %s", down.Raw)
-	}
+	e.must(e.do("PUT", "/api/v1/settings", map[string]any{"chatbot_api_key": ""}), 200)
+	e.must(e.uploadInvoice("fatura.png", "x"), 409)
 	if n := count(t, `SELECT COUNT(*) FROM invoice_import`); n != 0 {
-		t.Fatalf("ML kapaliyken kayit olusmamali: %d", n)
+		t.Fatalf("okunamayan belge icin kayit olusmamali: %d", n)
 	}
 }
 
-func TestInvoiceImportFuzzyMatchCandidates(t *testing.T) {
-	e := newEnvMockOCR(t)
-	// mockInvoiceOCRResponse supplier_name="Yayla Hayvancılık" ve bir satir product_name="Bütün Kuzu" doner.
-	e.must(e.do("POST", "/api/v1/suppliers", map[string]any{
-		"code": "SUP-YAYLA", "name": "Yayla Hayvancılık Gıda Ltd. Şti.", "supplier_type": "livestock"}), 201)
-	e.must(e.do("POST", "/api/v1/items", map[string]any{
-		"code": "KUZU-BUTUN", "name": "Bütün Kuzu", "item_type": "raw", "base_uom": "kg"}), 201)
+// Belge ML'de sayfa goruntusune cevrilir. ML kapaliysa gorsel oldugu gibi gider, PDF icin fotograf istenir.
+func TestInvoiceImportPages(t *testing.T) {
+	reset(t)
+	ml := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if bytes.Contains(raw, []byte("bozuk")) {
+			w.WriteHeader(422)
+			return
+		}
+		_, _ = w.Write([]byte(`{"pages":["/9j/", "/9g="]}`))
+	}))
+	t.Cleanup(ml.Close)
+	ctx, pdf, png := context.Background(), []byte("%PDF-1.4 x"), []byte(pngHeader)
+	up, down := repo.New(testDB).SetMLClient(mlclient.New(ml.URL)), repo.New(testDB).SetMLClient(mlclient.New("http://127.0.0.1:1"))
+	var invalid *domain.ValidationError
+	var unavailable *domain.UnavailableError
 
-	up := e.must(e.uploadInvoice("fatura.png", "x"), 201)
-	got := e.must(e.do("GET", "/api/v1/invoice-imports/"+up.str("id"), nil), 200)
+	if p, err := up.InvoicePages(ctx, "a.pdf", pdf); err != nil || len(p) != 2 || p[0][0] != 0xff {
+		t.Errorf("PDF sayfalari: %v %v", p, err)
+	}
+	if _, err := up.InvoicePages(ctx, "a.pdf", []byte("%PDF-1.4 bozuk")); !errors.As(err, &invalid) {
+		t.Errorf("bozuk belge: %v", err)
+	}
+	if _, err := up.InvoicePages(ctx, "a.png", []byte("metin")); !errors.As(err, &invalid) {
+		t.Errorf("goruntu olmayan dosya: %v", err)
+	}
+	if p, err := down.InvoicePages(ctx, "a.png", png); err != nil || len(p) != 1 || !bytes.Equal(p[0], png) {
+		t.Errorf("ML kapaliyken gorsel oldugu gibi gitmeli: %v %v", p, err)
+	}
+	if _, err := down.InvoicePages(ctx, "a.pdf", pdf); !errors.As(err, &unavailable) {
+		t.Errorf("ML kapaliyken PDF: %v", err)
+	}
+}
 
-	supCands, _ := got.JSON["supplier_candidates"].([]any)
-	if len(supCands) == 0 {
-		t.Fatalf("tedarikci adayi bulunmaliydi (benzer isim var): %s", got.Raw)
+// Onceki okuyucu (ML /extract/invoice) kullanilmasa da calisir durumda kalir.
+func TestInvoiceImportOldReaderKept(t *testing.T) {
+	reset(t)
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(mockInvoiceOCRResponse))
+	}))
+	t.Cleanup(mock.Close)
+	store := repo.New(testDB).SetMLClient(mlclient.New(mock.URL)).SetUploadsDir(t.TempDir())
+	got, err := store.CreateInvoiceImport(context.Background(), "fatura.png", "image/png", []byte("x"))
+	if err != nil || got.Status != "extracted" || got.OverallConfidence != 0.87 || !strings.Contains(string(got.OCR), "HY-F-0001") {
+		t.Fatalf("onceki okuyucu: %+v %v", got, err)
 	}
-	if supCands[0].(map[string]any)["name"] != "Yayla Hayvancılık Gıda Ltd. Şti." {
-		t.Fatalf("en iyi aday beklenen degildi: %s", got.Raw)
+}
+
+// Modele belge ve urun listesi gider, kayitli tedarikciler gitmez; kesin eslesme 1 skorla basa gelir.
+func TestInvoiceImportMatchCandidates(t *testing.T) {
+	e, up := newEnvInvoice(t)
+	for code, name := range map[string]string{"SUP-YAYLA": "Yayla Hayvancılık Gıda Ltd. Şti.", "SUP-YAYLA2": "Yayla Süt"} {
+		e.must(e.do("POST", "/api/v1/suppliers", map[string]any{"code": code, "name": name, "supplier_type": "livestock"}), 201)
+	}
+	for code, name := range map[string]string{"KUZU-BUTUN": "Bütün Kuzu", "KUZU-KARKAS": "Kuzu karkas"} {
+		e.must(e.do("POST", "/api/v1/items", map[string]any{"code": code, "name": name, "item_type": "raw", "base_uom": "kg"}), 201)
+	}
+	got := e.must(e.uploadInvoice("fatura.png", "x"), 201)
+	if !strings.Contains(up.sent, "KUZU-BUTUN | Bütün Kuzu | kg") || !strings.Contains(up.sent, "data:image/png;base64,") {
+		t.Errorf("modele belge ve urun listesi gitmeli: %.300s", up.sent)
+	}
+	if strings.Contains(up.sent, "Yayla") {
+		t.Error("kayitli tedarikciler modele gitmemeli")
+	}
+	first := func(list any) map[string]any {
+		t.Helper()
+		c, _ := list.([]any)
+		if len(c) == 0 {
+			t.Fatalf("aday bulunmaliydi: %s", got.Raw)
+		}
+		return c[0].(map[string]any)
+	}
+	if c := first(got.JSON["supplier_candidates"]); c["code"] != "SUP-YAYLA" || c["score"] != 1.0 {
+		t.Errorf("unvani ayni adla baslayan tedarikci kesin eslesmeli: %v", c)
+	}
+	if c := first(got.JSON["line_item_candidates"].([]any)[0]); c["code"] != "KUZU-BUTUN" || c["score"] != 1.0 {
+		t.Errorf("modelin esledigi urun basa gelmeli: %v", c)
 	}
 
-	lineCands, _ := got.JSON["line_item_candidates"].([]any)
-	if len(lineCands) != 1 {
-		t.Fatalf("1 satirlik aday dizisi beklenirdi: %s", got.Raw)
-	}
-	firstLineCands, _ := lineCands[0].([]any)
-	if len(firstLineCands) == 0 || firstLineCands[0].(map[string]any)["name"] != "Bütün Kuzu" {
-		t.Fatalf("urun adayi bulunmaliydi: %s", got.Raw)
+	// Adi ayni sekilde baslayan ikinci firma varsa hangisi oldugu kesin degildir.
+	e.must(e.do("POST", "/api/v1/suppliers", map[string]any{"code": "SUP-YAYLA3", "name": "Yayla Hayvancılık Nakliye", "supplier_type": "livestock"}), 201)
+	got = e.must(e.do("GET", "/api/v1/invoice-imports/"+got.str("id"), nil), 200)
+	if c := first(got.JSON["supplier_candidates"]); c["score"] == 1.0 {
+		t.Errorf("belirsiz tedarikci secili gelmemeli: %v", c)
 	}
 }

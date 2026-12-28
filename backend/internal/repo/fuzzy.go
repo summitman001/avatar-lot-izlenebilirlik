@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -11,8 +12,8 @@ import (
 
 // Package repo (fuzzy.go): fatura/irsaliye OCR onerilerindeki tedarikci/urun adlarini mevcut
 // kayitlarla eslestirmek icin basit (model egitimi YOK) normalize + Levenshtein benzerligi. SADECE
-// ONERI uretir, OTOMATIK SECIM YAPMAZ -- kullanici adaylardan birini secer ya da yeni kayit
-// olusturur (bkz. docs/invoice-ocr.md, repo/invoice_import.go).
+// ONERI uretir: kesin sayilan eslesme (skor 1) formda secili gelir, digerlerinde kullanici adaylardan
+// birini secer ya da yeni kayit olusturur (bkz. docs/invoice-ocr.md, repo/invoice_import.go).
 
 // minMatchScore altindaki adaylar hic listelenmez ("eslesme bulunamazsa bos birakilir").
 const (
@@ -131,6 +132,23 @@ func topMatches(query string, n int, get func(i int) (id, code, name string)) []
 	return out
 }
 
+// certain kesin sayilan eslesmeyi 1 skorla basa alir; web'de o alan dolu gelir (kullanici yine onaylar).
+func certain(c domain.MatchCandidate, rest []domain.MatchCandidate) []domain.MatchCandidate {
+	c.Score = 1
+	out := append([]domain.MatchCandidate{c}, slices.DeleteFunc(rest, func(r domain.MatchCandidate) bool { return r.ID == c.ID })...)
+	return out[:min(len(out), maxMatchResults)]
+}
+
+// sameFirm: adlardan biri digerinin basiysa ayni firma sayilir ("Yayla Hayvancılık" ile "Yayla Hayvancılık
+// Gıda San. Tic. Ltd. Şti."). Tek kelimelik ad ("Anadolu") yeterli degildir.
+func sameFirm(a, b string) bool {
+	a, b = normalizeForMatch(a), normalizeForMatch(b)
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	return a != "" && (a == b || strings.Contains(a, " ") && strings.HasPrefix(b, a+" "))
+}
+
 // matchSupplierCandidates OCR'dan okunan tedarikci adini TUM tedarikcilerle karsilastirir (demo
 // olcegi: sayfalamaya gerek yok, bkz. docs/invoice-ocr.md).
 func (s *Store) matchSupplierCandidates(ctx context.Context, name string) ([]domain.MatchCandidate, error) {
@@ -141,15 +159,20 @@ func (s *Store) matchSupplierCandidates(ctx context.Context, name string) ([]dom
 	if err != nil {
 		return nil, err
 	}
-	return topMatches(name, len(suppliers), func(i int) (string, string, string) {
+	out := topMatches(name, len(suppliers), func(i int) (string, string, string) {
 		return suppliers[i].ID, suppliers[i].Code, suppliers[i].Name
-	}), nil
+	})
+	same := slices.DeleteFunc(suppliers, func(sp domain.Supplier) bool { return !sameFirm(name, sp.Name) })
+	if len(same) == 1 {
+		out = certain(domain.MatchCandidate{ID: same[0].ID, Code: same[0].Code, Name: same[0].Name}, out)
+	}
+	return out, nil
 }
 
 // matchItemCandidates OCR'dan okunan urun adini AKTIF urunlerle karsilastirir (pasif urune lot
-// acilamaz, bkz. repo/lots.go createPurchaseLotInTx).
-func (s *Store) matchItemCandidates(ctx context.Context, name string) ([]domain.MatchCandidate, error) {
-	if strings.TrimSpace(name) == "" {
+// acilamaz, bkz. repo/lots.go createPurchaseLotInTx). code: asistanin esledigi urun, varsa basa gelir.
+func (s *Store) matchItemCandidates(ctx context.Context, name, code string) ([]domain.MatchCandidate, error) {
+	if strings.TrimSpace(name) == "" && code == "" {
 		return []domain.MatchCandidate{}, nil
 	}
 	active := true
@@ -157,7 +180,11 @@ func (s *Store) matchItemCandidates(ctx context.Context, name string) ([]domain.
 	if err != nil {
 		return nil, err
 	}
-	return topMatches(name, len(items), func(i int) (string, string, string) {
+	out := topMatches(name, len(items), func(i int) (string, string, string) {
 		return items[i].ID, items[i].Code, items[i].Name
-	}), nil
+	})
+	if i := slices.IndexFunc(items, func(it domain.Item) bool { return code != "" && it.Code == code }); i >= 0 {
+		out = certain(domain.MatchCandidate{ID: items[i].ID, Code: items[i].Code, Name: items[i].Name}, out)
+	}
+	return out, nil
 }

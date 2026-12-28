@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -243,37 +244,10 @@ func (c *Client) DetectAnomaly(ctx context.Context, in DetectAnomalyInput) (*Det
 // cagiran taraf (repo/invoice_import.go) hata donerse OCR servisi kapali/basarisiz kabul eder,
 // kayit OLUSTURMAZ (bkz. docs/invoice-ocr.md, "ML kapaliysa").
 func (c *Client) ExtractInvoice(ctx context.Context, filename, contentType string, content []byte) (raw json.RawMessage, overallConfidence float64, err error) {
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	part, err := writer.CreateFormFile("file", filename)
-	if err != nil {
-		return nil, 0, err
-	}
-	if _, err := part.Write(content); err != nil {
-		return nil, 0, err
-	}
-	if err := writer.Close(); err != nil {
-		return nil, 0, err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/extract/invoice", body)
-	if err != nil {
-		return nil, 0, err
-	}
-	req.Header.Set("Content-Type", writer.FormDataContentType())
 	_ = contentType // ML icerik tipini dosya adi/magic byte'tan kendi cikarir (bkz. ml/app/ocr.py)
-
-	res, err := c.ocrHTTP.Do(req)
+	respRaw, err := c.postFile(ctx, "/extract/invoice", filename, content)
 	if err != nil {
 		return nil, 0, err
-	}
-	defer res.Body.Close()
-	respRaw, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return nil, 0, err
-	}
-	if res.StatusCode != http.StatusOK {
-		return nil, 0, fmt.Errorf("ml servisi %d dondu: %s", res.StatusCode, string(respRaw))
 	}
 	var probe struct {
 		OverallConfidence float64 `json:"overall_confidence"`
@@ -282,6 +256,60 @@ func (c *Client) ExtractInvoice(ctx context.Context, filename, contentType strin
 		return nil, 0, err
 	}
 	return json.RawMessage(respRaw), probe.OverallConfidence, nil
+}
+
+// ErrUnreadable: ML servisi calisiyor ama belge acilamiyor (bozuk, sifreli) ya da cok uzun.
+var ErrUnreadable = errors.New("belge acilamadi")
+
+// RenderDocument POST /render/document cagirir: belgenin sayfalarini dik ve kucultulmus JPEG olarak doner.
+func (c *Client) RenderDocument(ctx context.Context, filename string, content []byte) ([][]byte, error) {
+	raw, err := c.postFile(ctx, "/render/document", filename, content)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Pages [][]byte `json:"pages"` // base64
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	return out.Pages, nil
+}
+
+func (c *Client) postFile(ctx context.Context, path, filename string, content []byte) ([]byte, error) {
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+	part, err := writer.CreateFormFile("file", filename)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := part.Write(content); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	res, err := c.ocrHTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 32<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode == http.StatusUnprocessableEntity {
+		return nil, fmt.Errorf("%w: %s", ErrUnreadable, raw)
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("ml servisi %d dondu: %s", res.StatusCode, raw)
+	}
+	return raw, nil
 }
 
 func (c *Client) post(ctx context.Context, path string, in, out any) error {

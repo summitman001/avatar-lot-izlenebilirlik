@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/assistant"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/domain"
 	"github.com/summitman001/avatar-lot-izlenebilirlik/backend/internal/repo"
 )
@@ -57,8 +58,9 @@ func (h *handlers) getInvoiceImport(w nethttp.ResponseWriter, r *nethttp.Request
 	writeJSON(w, nethttp.StatusOK, out)
 }
 
-// createInvoiceImport: multipart dosya yukler, ML'e iletir (/extract/invoice), oneriyi
-// invoice_import olarak kaydeder. ML kapaliysa 503 + acik mesaj doner, HICBIR KAYIT OLUSMAZ.
+// createInvoiceImport: yuklenen belgeyi asistana okutur, oneriyi invoice_import olarak kaydeder.
+// Asistan okuyamazsa hata mesaji doner, HICBIR KAYIT OLUSMAZ. Onceki okuyucu (ML /extract/invoice)
+// store.CreateInvoiceImport'ta durur, su an kullanilmaz.
 func (h *handlers) createInvoiceImport(w nethttp.ResponseWriter, r *nethttp.Request) {
 	r.Body = nethttp.MaxBytesReader(w, r.Body, invoiceUploadMaxBytes+1<<20) // multipart govde ek yuku icin pay
 	if err := r.ParseMultipartForm(invoiceUploadMaxBytes); err != nil {
@@ -87,7 +89,29 @@ func (h *handlers) createInvoiceImport(w nethttp.ResponseWriter, r *nethttp.Requ
 		return
 	}
 
-	out, err := h.store.CreateInvoiceImport(r.Context(), header.Filename, contentType, content)
+	settings, err := h.store.GetSettings(r.Context())
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	active := true
+	items, err := h.store.ListItems(r.Context(), repo.ItemFilter{Active: &active, Page: repo.Page{Limit: repo.MaxLimit}})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	extendDeadline(w, assistant.InvoiceTimeout)
+	pages, err := h.store.InvoicePages(r.Context(), header.Filename, content)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	ocr, confidence, err := h.assistant.ReadInvoice(r.Context(), settings.ChatbotAPIKey, settings.ChatbotModel, items, pages)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	out, err := h.store.SaveInvoiceImport(r.Context(), header.Filename, contentType, content, ocr, confidence)
 	if err != nil {
 		writeError(w, r, err)
 		return

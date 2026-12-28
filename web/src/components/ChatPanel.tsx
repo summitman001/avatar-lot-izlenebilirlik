@@ -22,7 +22,7 @@ const forModel = (all: Entry[]): ChatMessage[] => all.map(({ role, content }, i)
 
 export default function ChatPanel() {
   const [open, setOpen] = useState<boolean>() // false: açılıp kapatıldı, odak düğmeye döner
-  const [introSeen, setIntroSeen] = useLocalStorage({ key: 'lot-chat-intro-2', defaultValue: false, getInitialValueInEffect: false })
+  const [introSeen, setIntroSeen] = useLocalStorage({ key: 'lot-chat-intro-3', defaultValue: false, getInitialValueInEffect: false })
   const [chats, setChats] = useLocalStorage<Chat[]>({ key: 'lot-chats', defaultValue: [], getInitialValueInEffect: false }) // en yeni başta
   const [chatId, setChatId] = useState(uuidv7)
   const [history, setHistory] = useState(false)

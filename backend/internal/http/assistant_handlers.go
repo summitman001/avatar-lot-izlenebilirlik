@@ -16,6 +16,13 @@ func (h *handlers) chatModels(w nethttp.ResponseWriter, r *nethttp.Request) {
 	writeJSON(w, nethttp.StatusOK, map[string]any{"items": models})
 }
 
+// extendDeadline: model yaniti sunucunun 30 sn'lik okuma/yazma sinirini (cmd/api) asabilir; yalniz bu istekte uzatilir.
+func extendDeadline(w nethttp.ResponseWriter, reply time.Duration) {
+	rc, deadline := nethttp.NewResponseController(w), time.Now().Add(reply+5*time.Second)
+	_ = rc.SetReadDeadline(deadline)
+	_ = rc.SetWriteDeadline(deadline)
+}
+
 func (h *handlers) chat(w nethttp.ResponseWriter, r *nethttp.Request) {
 	var req assistant.Request
 	if err := decodeBody(w, r, &req); err != nil {
@@ -31,10 +38,7 @@ func (h *handlers) chat(w nethttp.ResponseWriter, r *nethttp.Request) {
 		writeError(w, r, err)
 		return
 	}
-	// Model yaniti sunucunun 30 sn'lik okuma/yazma sinirini (cmd/api) asabilir; yalniz bu istekte uzatilir.
-	rc, deadline := nethttp.NewResponseController(w), time.Now().Add(assistant.ReplyTimeout+5*time.Second)
-	_ = rc.SetReadDeadline(deadline)
-	_ = rc.SetWriteDeadline(deadline)
+	extendDeadline(w, assistant.ReplyTimeout)
 	answer, err := h.assistant.Reply(r.Context(), h.store, settings.ChatbotAPIKey, settings.ChatbotModel, req)
 	if err != nil {
 		writeError(w, r, err)
