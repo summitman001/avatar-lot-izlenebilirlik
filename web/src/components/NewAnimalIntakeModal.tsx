@@ -21,6 +21,7 @@ import {
   type PriceBasis, type Supplier,
 } from '../lib/api'
 import { money } from '../lib/format'
+import { ModalFoot, RequiredLabel } from './FormModal'
 import { InlineSvg } from './InlineSvg'
 
 function errMsg(e: unknown): string {
@@ -33,23 +34,6 @@ function normDec(v: string | null | undefined): string {
   const s = v.trim().replace(',', '.')
   if (!s.includes('.')) return s
   return s.replace(/\.?0+$/, '')
-}
-
-function RequiredLabel({ label, filled }: { label: string; filled: boolean }) {
-  return (
-    <span className="req-label">
-      <span>{label}</span>
-      <span className="req-status" data-filled={filled || undefined}>
-        <span className="req-tag" aria-hidden={filled}>- Zorunlu</span>
-        <span className="req-check" aria-hidden={!filled}>
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-            <circle className="req-check-ring" cx="8" cy="8" r="6.8" />
-            <path className="req-check-path" d="M4.6 8.2L7 10.6L11.5 5.6" />
-          </svg>
-        </span>
-      </span>
-    </span>
-  )
 }
 
 export function NewAnimalIntakeModal({
@@ -68,7 +52,6 @@ export function NewAnimalIntakeModal({
       onClose={onClose}
       title={isEdit ? `Fişi Düzenle (${intake.intake_no})` : 'Yeni Hayvan Alımı'}
       size={1040}
-      centered
       // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
       transitionProps={{ transition: 'fade' }}
     >
@@ -294,8 +277,8 @@ function AnimalIntakeForm({
         </Text>
       )}
 
-      <div className="intake-modal-grid">
-        <div className="intake-modal-col">
+      <div className="modal-grid">
+        <div className="modal-col">
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
             <div>
               <Text size="sm" fw={500} mb={4}>Hayvan türü</Text>
@@ -508,7 +491,7 @@ function AnimalIntakeForm({
           )}
         </div>
 
-        <div className="intake-modal-col intake-modal-obs">
+        <div className="modal-col modal-side">
           <Text size="xs" fw={600} tt="uppercase" c="dimmed">Hayvana bakarak (isteğe bağlı)</Text>
 
           <div>
@@ -530,7 +513,7 @@ function AnimalIntakeForm({
             <Text size="sm" fw={500} mb={4}>Yaş sınıfı</Text>
             <SegmentedControl
               fullWidth
-              orientation={narrow ? 'vertical' : 'horizontal'}
+              orientation={narrow || species === 'beef' ? 'vertical' : 'horizontal'} // dana adları uzun, yan yana sığmaz
               disabled={!canEditObs}
               value={ageClass}
               onChange={setAgeClass}
@@ -597,17 +580,12 @@ function AnimalIntakeForm({
         </div>
       </div>
 
-      <div className="intake-modal-foot">
-        <Text size="sm" fw={600}>
-          Toplam alış: {money(preview.totalPrice)} · Toplam maliyet: {money(preview.totalCost)}
-        </Text>
-        <Group gap="xs">
-          <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant="filled" loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
-            Kaydet
-          </Button>
-        </Group>
-      </div>
+      <ModalFoot summary={`Toplam alış: ${money(preview.totalPrice)} · Toplam maliyet: ${money(preview.totalCost)}`}>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
+          Kaydet
+        </Button>
+      </ModalFoot>
     </Stack>
   )
 }

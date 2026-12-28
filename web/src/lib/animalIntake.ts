@@ -243,6 +243,18 @@ export function computeIntakePreview(params: {
   }
 }
 
+// Alış ve satış penceresindeki toplam: satırlar sunucudaki gibi (domain/rounding.go) tek tek kuruşa yuvarlanıp
+// toplanır; miktarı veya fiyatı eksik satır sayılmaz.
+export function sumLineTotals(lines: { qty: number | ''; unitPrice: number | '' }[]): string {
+  let cents = 0n
+  for (const l of lines) {
+    const q = parseDec(l.qty)
+    const p = parseDec(l.unitPrice)
+    if (q && p) cents += roundHalfUp({ value: q.value * p.value, scale: q.scale + p.scale }, 2)
+  }
+  return formatScaled(cents, 2)
+}
+
 // Oran string'ini ("0.4600" / "0.4650") tam yüzdeye ("46" / "47") çevirir.
 export function scalePct(ratioStr: string): string {
   const d = parseDec(ratioStr)

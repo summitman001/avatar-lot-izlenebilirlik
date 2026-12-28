@@ -14,7 +14,7 @@ export function LotSearch({ status, initialQuery = '', onSelect, ...rest }: {
   status?: Lot['status']
   initialQuery?: string
   onSelect: (lot: Lot) => void
-} & Pick<AutocompleteProps, 'size' | 'radius' | 'mb'>) {
+} & Pick<AutocompleteProps, 'size' | 'radius' | 'mb' | 'label' | 'required' | 'withAsterisk'>) {
   const [q, setQ] = useState(initialQuery)
   const [debouncedQ] = useDebouncedValue(q, 250)
   const { data, isFetched } = useQuery({

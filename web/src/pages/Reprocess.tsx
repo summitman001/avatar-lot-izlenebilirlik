@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Modal, NumberInput, Select, Text, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Modal, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -9,6 +9,7 @@ import { qty as fmtQty, money, unitCost } from '../lib/format'
 import { uuidv7 } from '../lib/uuid7'
 import { PageHeader } from '../components/Page'
 import { LotLink } from '../components/LotLink'
+import { FieldRow, ModalFoot, RequiredLabel, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 // Yeniden işleme (Görev 3: "yeniden işleme … hareketleri lot bazında kaydedilir"). Girdi lotları
@@ -106,49 +107,59 @@ function NewReprocessModal({ onClose }: { onClose: () => void }) {
   const outUom = items.data?.items.find((i) => i.id === itemId)?.base_uom
 
   const update = (key: number, patch: Partial<InputLine>) => setInputs((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
-  const valid = !!warehouseId && !!itemId && outQty !== '' && outQty > 0 &&
-    inputs.length > 0 && inputs.every((i) => i.lotId && i.qty !== '' && i.qty > 0)
+  const inputsValid = inputs.length > 0 && inputs.every((i) => i.lotId && i.qty !== '' && i.qty > 0)
+  const outQtyValid = outQty !== '' && outQty > 0
+  const valid = !!warehouseId && !!itemId && outQtyValid && inputsValid
 
   return (
-    <Modal opened onClose={onClose} title="Yeni yeniden işleme" size="lg">
-      {create.error && <Alert color="red" mb="sm">{err(create.error)}</Alert>}
-      <Select label="Depo" required mb="sm" value={warehouseId}
-        onChange={(v) => { setWarehouseId(v); setInputs((ls) => ls.map((l) => ({ ...l, lotId: null }))) }}
-        description="Girdiler bu depodan tüketilir, çıktı lotu bu depoya girer"
-        data={warehouses.data?.items.filter((w) => w.warehouse_type !== 'external_producer')
-          .map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []} />
-      <Text fw={500} size="sm" mb="xs">Girdi lotları</Text>
-      {inputs.map((l) => (
-        <Group key={l.key} mb="xs" align="flex-end">
-          <Select flex={1} searchable placeholder={warehouseId ? 'Lot' : 'Önce depo seçin'} disabled={!warehouseId} value={l.lotId}
-            onChange={(v) => update(l.key, { lotId: v })} nothingFoundMessage="Bu depoda stoğu olan lot yok" data={lotOptions} />
-          <NumberInput w={140} placeholder="Miktar" min={0} decimalScale={3} value={l.qty}
-            onChange={(v) => update(l.key, { qty: typeof v === 'number' ? v : '' })} />
-          <ActionIcon variant="subtle" color="red" aria-label="Satırı sil" disabled={inputs.length === 1}
-            onClick={() => setInputs((ls) => ls.filter((x) => x.key !== l.key))}>
-            <IconTrash size={16} />
-          </ActionIcon>
-        </Group>
-      ))}
-      <Button size="compact-sm" variant="subtle" mb="md" leftSection={<IconPlus size={14} />}
-        onClick={() => setInputs((ls) => [...ls, { key: nextKey++, lotId: null, qty: '' }])}>
-        Girdi ekle
-      </Button>
-      <Text fw={500} size="sm" mb="xs">Çıktı</Text>
-      <Group grow mb="sm">
-        <Select label="Ürün" required searchable value={itemId} onChange={setItemId}
-          data={items.data?.items.map((i) => ({ value: i.id, label: `${i.name} (${i.code})` })) ?? []} />
-        <NumberInput label={outUom ? `Miktar (${outUom})` : 'Miktar'} required min={0} decimalScale={3} value={outQty}
-          onChange={(v) => setOutQty(typeof v === 'number' ? v : '')} />
-      </Group>
-      <Group grow mb="md">
-        <TextInput label="Çıktı lot no (opsiyonel)" placeholder="YIL-2026-NNN" maxLength={40} value={lotNo} onChange={(e) => setLotNo(e.currentTarget.value)} />
-        <TextInput label="Not" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-      </Group>
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={create.isPending} disabled={!valid} onClick={() => create.mutate()}>Kaydet</Button>
-      </Group>
+    <Modal opened onClose={onClose} title="Yeni yeniden işleme" size={1040}>
+      <Stack gap="sm">
+        {create.error && <Alert color="red">{err(create.error)}</Alert>}
+        <div className="modal-grid">
+          <div className="modal-col">
+            <Select {...required('Depo (girdi buradan çıkar, çıktı buraya girer)', !!warehouseId)} placeholder="Depo seçin" value={warehouseId}
+              onChange={(v) => { setWarehouseId(v); setInputs((ls) => ls.map((l) => ({ ...l, lotId: null }))) }}
+              data={warehouses.data?.items.filter((w) => w.warehouse_type !== 'external_producer')
+                .map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []} />
+            <div>
+              <Text size="sm" fw={500} mb={4}><RequiredLabel label="Girdi lotları" filled={inputsValid} /></Text>
+              <Stack gap="xs">
+                {inputs.map((l) => (
+                  <Group key={l.key} gap="xs" wrap="nowrap">
+                    <Select flex={1} searchable placeholder={warehouseId ? 'Lot' : 'Önce depo seçin'} disabled={!warehouseId} value={l.lotId}
+                      onChange={(v) => update(l.key, { lotId: v })} nothingFoundMessage="Bu depoda stoğu olan lot yok" data={lotOptions} />
+                    <NumberInput w={130} placeholder="Miktar" min={0} decimalScale={3} hideControls value={l.qty}
+                      onChange={(v) => update(l.key, { qty: typeof v === 'number' ? v : '' })} />
+                    <ActionIcon variant="subtle" color="red" aria-label="Satırı sil" disabled={inputs.length === 1}
+                      onClick={() => setInputs((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Group>
+                ))}
+              </Stack>
+              <Button mt={4} size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />}
+                onClick={() => setInputs((ls) => [...ls, { key: nextKey++, lotId: null, qty: '' }])}>
+                Girdi ekle
+              </Button>
+            </div>
+          </div>
+          <div className="modal-col modal-side">
+            <Text size="xs" fw={600} tt="uppercase" c="dimmed">Çıktı</Text>
+            <FieldRow>
+              <Select {...required('Ürün', !!itemId)} placeholder="Ürün seçin" searchable value={itemId} onChange={setItemId}
+                data={items.data?.items.map((i) => ({ value: i.id, label: `${i.name} (${i.code})` })) ?? []} />
+              <NumberInput {...required(outUom ? `Miktar (${outUom})` : 'Miktar', outQtyValid)} min={0} decimalScale={3} hideControls value={outQty}
+                onChange={(v) => setOutQty(typeof v === 'number' ? v : '')} />
+            </FieldRow>
+            <TextInput label="Çıktı Lot No (isteğe bağlı)" placeholder="Boşsa otomatik (YIL-YYYY-NNN)" maxLength={40} value={lotNo} onChange={(e) => setLotNo(e.currentTarget.value)} />
+            <TextInput label="Not (isteğe bağlı)" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
+          </div>
+        </div>
+        <ModalFoot>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" loading={create.isPending} disabled={!valid} onClick={() => create.mutate()}>Kaydet</Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }

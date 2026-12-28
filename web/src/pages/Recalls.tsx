@@ -10,6 +10,7 @@ import { LotLink } from '../components/LotLink'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { ApiError, apiGet, apiPost, type List, type Lot, type Recall, type TraceForwardResponse } from '../lib/api'
 import { StatusText } from '../components/StatusText'
+import { ModalFoot, RequiredLabel, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
@@ -106,33 +107,37 @@ function NewRecallModal({ opened, onClose, onDone }: { opened: boolean; onClose:
   })
 
   return (
-    <Modal opened={opened} onClose={() => { reset(); onClose() }} title="Yeni Geri Çağırma" size="lg">
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      {!selected && <LotSearch status="active" onSelect={setSelected} mb="sm" />}
-      {selected && (
-        <Stack>
-          <Group justify="space-between">
-            <Text fw={500}>Kök lot: {selected.lot_no} ({selected.item_name})</Text>
-            <Button size="xs" variant="subtle" onClick={() => setSelected(null)}>Değiştir</Button>
-          </Group>
-          {previewQuery.isLoading && <HerdLoader compact />}
-          {previewQuery.data && (
-            <Alert color="gold" title="Önizleme">
-              <Text size="sm">
-                <b>{previewQuery.data.summary.affected_lot_count}</b> lot bloke edilecek; etkilenen marketler:{' '}
-                {previewQuery.data.summary.customers.map((c) => c.customer_name).join(', ') || '—'}.
-              </Text>
-            </Alert>
-          )}
-          <Textarea label="Sebep" required value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
-          <Group justify="flex-end">
-            <Button onClick={() => { reset(); onClose() }}>Vazgeç</Button>
-            <Button variant="filled" color="red" loading={create.isPending} disabled={!reason} onClick={() => create.mutate()}>
-              Onayla ve Başlat
-            </Button>
-          </Group>
-        </Stack>
-      )}
+    <Modal opened={opened} onClose={() => { reset(); onClose() }} title="Yeni Geri Çağırma" size={720}>
+      <Stack gap="sm">
+        {formError && <Alert color="red">{formError}</Alert>}
+        {selected ? (
+          <div>
+            <Text size="sm" fw={500} mb={4}><RequiredLabel label="Kök lot" filled /></Text>
+            <Group justify="space-between">
+              <Text fw={500}>{selected.lot_no} ({selected.item_name})</Text>
+              <Button size="xs" variant="subtle" onClick={() => setSelected(null)}>Değiştir</Button>
+            </Group>
+          </div>
+        ) : (
+          <LotSearch {...required('Kök lot', false)} status="active" onSelect={setSelected} />
+        )}
+        {previewQuery.isLoading && <HerdLoader compact />}
+        {previewQuery.data && (
+          <Alert color="gold" title="Önizleme">
+            <Text size="sm">
+              <b>{previewQuery.data.summary.affected_lot_count}</b> lot bloke edilecek; etkilenen marketler:{' '}
+              {previewQuery.data.summary.customers.map((c) => c.customer_name).join(', ') || '—'}.
+            </Text>
+          </Alert>
+        )}
+        <Textarea {...required('Sebep', !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+        <ModalFoot>
+          <Button onClick={() => { reset(); onClose() }}>Vazgeç</Button>
+          <Button variant="filled" color="red" loading={create.isPending} disabled={!selected || !reason} onClick={() => create.mutate()}>
+            Onayla ve Başlat
+          </Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }

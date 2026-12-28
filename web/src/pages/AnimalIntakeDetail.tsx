@@ -8,6 +8,7 @@ import { IconPrinter } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import { IntakeForecast } from '../components/IntakeForecast'
 import { IntakePrintForecast } from '../components/IntakePrintForecast'
 import { LotLink } from '../components/LotLink'
@@ -315,27 +316,28 @@ function ReceiveModal({
   })
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Kesilmiş Fişi Teslim Al">
-      <Stack>
+    <Modal opened={opened} onClose={onClose} title="Kesilmiş Fişi Teslim Al" size={640}>
+      <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
-        <Text size="sm" c="dimmed">
+        <Text size="xs" c="dimmed">
           Teslim alınınca seçilen depoda {qty(intake.carcass_weight_kg, 'kg')} karkas lotu ve alış fişi oluşturulur.
         </Text>
-        <Select
-          label="Depo"
-          placeholder="Depo seçin"
-          required
-          data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
-          value={warehouseId}
-          onChange={setWarehouseId}
-        />
-        <LotNoInput value={lotNo} onChange={setLotNo} />
-        <Group justify="flex-end">
+        <FieldRow>
+          <Select
+            {...required('Depo', !!warehouseId)}
+            placeholder="Depo seçin"
+            data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
+            value={warehouseId}
+            onChange={setWarehouseId}
+          />
+          <LotNoInput value={lotNo} onChange={setLotNo} />
+        </FieldRow>
+        <ModalFoot>
           <Button onClick={onClose}>Vazgeç</Button>
           <Button variant="filled" disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
             Teslim al
           </Button>
-        </Group>
+        </ModalFoot>
       </Stack>
     </Modal>
   )
@@ -399,68 +401,68 @@ function SlaughterModal({
     onError: (e) => setFormError(errMsg(e)),
   })
 
-  const valid = carcassWeightKg !== '' && Number(carcassWeightKg) > 0 && !!slaughteredAt && !!warehouseId
+  const weightValid = Number(carcassWeightKg) > 0
+  const valid = weightValid && !!slaughteredAt && !!warehouseId
 
   return (
     // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
-    <Modal opened={opened} onClose={onClose} title="Kesimi Kaydet" transitionProps={{ transition: 'fade' }}>
-      <Stack>
+    <Modal opened={opened} onClose={onClose} title="Kesimi Kaydet" size={720} transitionProps={{ transition: 'fade' }}>
+      <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
-        <NumberInput
-          label="Karkas ağırlığı (kg)"
-          required
-          min={0}
-          max={2000}
-          decimalScale={3}
-          hideControls
-          value={carcassWeightKg}
-          onChange={(v) => setCarcassWeightKg(String(v))}
-        />
-        <div>
-          <Text size="sm" fw={500} mb={4}>Karkas durumu</Text>
-          <SegmentedControl
-            fullWidth
-            value={carcassState}
-            onChange={(v) => setCarcassState(v as CarcassState)}
-            data={[
-              { value: 'cold', label: CARCASS_STATE_LABEL.cold },
-              { value: 'hot', label: CARCASS_STATE_LABEL.hot },
-            ]}
+        <FieldRow>
+          <NumberInput
+            {...required('Karkas ağırlığı (kg)', weightValid)}
+            min={0}
+            max={2000}
+            decimalScale={3}
+            hideControls
+            value={carcassWeightKg}
+            onChange={(v) => setCarcassWeightKg(String(v))}
           />
-          {carcassState === 'hot' && (
-            <Text size="xs" c="dimmed" mt={4}>Tahminde %2 soğuma firesi düşülür</Text>
-          )}
-        </div>
-        <TextInput
-          type="datetime-local"
-          label="Kesim zamanı"
-          required
-          value={slaughteredAt}
-          onChange={(e) => setSlaughteredAt(e.currentTarget.value)}
-        />
-        <NumberInput
-          label="Kesimhane ücreti (€, isteğe bağlı)"
-          min={0}
-          decimalScale={2}
-          hideControls
-          value={slaughterCost}
-          onChange={(v) => setSlaughterCost(String(v))}
-        />
-        <Select
-          label="Depo"
-          placeholder="Depo seçin"
-          required
-          data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
-          value={warehouseId}
-          onChange={setWarehouseId}
-        />
-        <LotNoInput value={lotNo} onChange={setLotNo} />
-        <Group justify="flex-end">
+          <div>
+            <Group justify="space-between" mb={4} gap="xs" wrap="nowrap">
+              <Text size="sm" fw={500}>Karkas durumu</Text>
+              {carcassState === 'hot' && <Text size="xs" c="dimmed">%2 soğuma firesi</Text>}
+            </Group>
+            <SegmentedControl
+              fullWidth
+              value={carcassState}
+              onChange={(v) => setCarcassState(v as CarcassState)}
+              data={[
+                { value: 'cold', label: CARCASS_STATE_LABEL.cold },
+                { value: 'hot', label: CARCASS_STATE_LABEL.hot },
+              ]}
+            />
+          </div>
+          <TextInput
+            {...required('Kesim zamanı', !!slaughteredAt)}
+            type="datetime-local"
+            value={slaughteredAt}
+            onChange={(e) => setSlaughteredAt(e.currentTarget.value)}
+          />
+          <NumberInput
+            label="Kesimhane ücreti (€, isteğe bağlı)"
+            min={0}
+            decimalScale={2}
+            hideControls
+            value={slaughterCost}
+            onChange={(v) => setSlaughterCost(String(v))}
+          />
+          <Select
+            {...required('Depo', !!warehouseId)}
+            placeholder="Depo seçin"
+            data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
+            value={warehouseId}
+            onChange={setWarehouseId}
+          />
+          <LotNoInput value={lotNo} onChange={setLotNo} />
+        </FieldRow>
+        <ModalFoot>
           <Button onClick={onClose}>Vazgeç</Button>
           <Button variant="filled" disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
             Kesimi kaydet
           </Button>
-        </Group>
+        </ModalFoot>
       </Stack>
     </Modal>
   )
@@ -470,9 +472,8 @@ function SlaughterModal({
 function LotNoInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <TextInput
-      label="Lot No"
-      description="Faturadaki lot numarası; boş bırakılırsa otomatik oluşturulur"
-      inputWrapperOrder={['label', 'input', 'description', 'error']}
+      label="Faturadaki Lot No"
+      placeholder="Boşsa otomatik"
       maxLength={40}
       value={value}
       onChange={(e) => onChange(e.currentTarget.value)}
@@ -509,12 +510,12 @@ function CancelModal({
         <Text size="sm">
           Bu hayvan alım fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
         </Text>
-        <Group justify="flex-end">
+        <ModalFoot>
           <Button onClick={onClose}>Vazgeç</Button>
           <Button variant="filled" color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
             İptal et
           </Button>
-        </Group>
+        </ModalFoot>
       </Stack>
     </Modal>
   )

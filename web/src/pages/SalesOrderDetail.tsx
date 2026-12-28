@@ -1,5 +1,5 @@
 import { IconArrowBackUp } from '@tabler/icons-react'
-import { Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Modal, NumberInput, Stack, Text, Textarea } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -10,6 +10,7 @@ import { LotLink } from '../components/LotLink'
 import { ApiError, apiGet, apiPost, type SalesOrder } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
+import { ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
@@ -162,15 +163,17 @@ function ReturnModal({ opened, onClose, salesLine, onDone }: {
   })
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Müşteri İadesi">
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      <Text size="sm" c="dimmed" mb="sm">Satış satırı: {salesLine?.label}</Text>
-      <NumberInput label="İade Miktarı" required min={0} decimalScale={3} value={qty} onChange={(v) => setQty(v as number)} mb="sm" />
-      <Textarea label="Sebep" required value={reason} onChange={(e) => setReason(e.currentTarget.value)} mb="md" />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={create.isPending} disabled={qty === '' || !reason} onClick={() => create.mutate()}>İadeyi Kaydet</Button>
-      </Group>
+    <Modal opened={opened} onClose={onClose} title="Müşteri İadesi" size={640}>
+      <Stack gap="sm">
+        {formError && <Alert color="red">{formError}</Alert>}
+        <Text size="xs" c="dimmed">Satış satırı: {salesLine?.label}</Text>
+        <NumberInput {...required('İade miktarı', Number(qty) > 0)} min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(v as number)} />
+        <Textarea {...required('Sebep', !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+        <ModalFoot>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" loading={create.isPending} disabled={!(Number(qty) > 0) || !reason} onClick={() => create.mutate()}>İadeyi Kaydet</Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }

@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Modal, NumberInput, Select, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
+import { Alert, Badge, Button, Group, Modal, NumberInput, Select, Stack, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconAlertTriangle, IconArrowsRightLeft, IconHistory, IconLock, IconLockOpen, IconSearch, IconTrash } from '@tabler/icons-react'
@@ -11,6 +11,7 @@ import { LOT_STATUS as STATUS, LotReason, LotStatusBadge } from '../components/L
 import { ApiError, apiGet, apiPost, type List, type Lot, type StockMovement, type StockTransfer, type Warehouse } from '../lib/api'
 import { money, qty as fmtQty, unitCost } from '../lib/format'
 import { uuidv7 } from '../lib/uuid7'
+import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
@@ -173,15 +174,17 @@ export default function Lots() {
       )}
       {transferTarget && <TransferModal lot={transferTarget} onClose={() => setTransferTarget(null)} />}
       {wasteTarget && <WasteModal lot={wasteTarget} onClose={() => setWasteTarget(null)} />}
-      <Modal opened={opened} onClose={close} title={`Lotu Blokla: ${blockTarget?.lot_no ?? ''}`}>
-        <Textarea label="Sebep" required value={blockReason} onChange={(e) => setBlockReason(e.currentTarget.value)} mb="md" />
-        <Group justify="flex-end">
-          <Button onClick={close}>Vazgeç</Button>
-          <Button variant="filled" color="gold" loading={block.isPending} disabled={!blockReason}
-            onClick={() => blockTarget && block.mutate(blockTarget)}>
-            Blokla
-          </Button>
-        </Group>
+      <Modal opened={opened} onClose={close} title={`Lotu Blokla: ${blockTarget?.lot_no ?? ''}`} size={640}>
+        <Stack gap="sm">
+          <Textarea {...required('Sebep', !!blockReason)} value={blockReason} onChange={(e) => setBlockReason(e.currentTarget.value)} />
+          <ModalFoot>
+            <Button onClick={close}>Vazgeç</Button>
+            <Button variant="filled" color="gold" loading={block.isPending} disabled={!blockReason}
+              onClick={() => blockTarget && block.mutate(blockTarget)}>
+              Blokla
+            </Button>
+          </ModalFoot>
+        </Stack>
       </Modal>
     </>
   )
@@ -224,26 +227,29 @@ function TransferModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   })
 
   return (
-    <Modal opened onClose={onClose} title={`Depo Transferi: ${lot.lot_no}`}>
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      {lot.status !== 'active' && (
-        <Alert color="gold" mb="sm">Lot {STATUS[lot.status].label.toLowerCase()}: yalnızca karantina deposuna taşınabilir.</Alert>
-      )}
-      <Select label="Kaynak depo" required mb="sm" value={fromId} onChange={setFromId}
-        data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />
-      <Select label="Hedef depo" required mb="sm" value={toId} onChange={setToId}
-        data={targets.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))} />
-      <NumberInput label={`Miktar (${lot.uom})`} required mb="sm" min={0} decimalScale={3} value={qty}
-        onChange={(v) => setQty(typeof v === 'number' ? v : '')}
-        description={source ? `En fazla ${fmtQty(source.qty_on_hand, lot.uom)}` : undefined} />
-      <TextInput label="Not" mb="md" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={create.isPending} disabled={!fromId || !toId || qty === '' || qty <= 0}
-          onClick={() => create.mutate()}>
-          Transfer et
-        </Button>
-      </Group>
+    <Modal opened onClose={onClose} title={`Depo Transferi: ${lot.lot_no}`} size={640}>
+      <Stack gap="sm">
+        {formError && <Alert color="red">{formError}</Alert>}
+        {lot.status !== 'active' && (
+          <Alert color="gold">Lot {STATUS[lot.status].label.toLowerCase()}: yalnızca karantina deposuna taşınabilir.</Alert>
+        )}
+        <FieldRow>
+          <Select {...required('Kaynak depo', !!fromId)} value={fromId} onChange={setFromId}
+            data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />
+          <Select {...required('Hedef depo', !!toId)} value={toId} onChange={setToId}
+            data={targets.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))} />
+          <NumberInput {...required(source ? `Miktar (en fazla ${fmtQty(source.qty_on_hand, lot.uom)})` : `Miktar (${lot.uom})`, qty !== '' && qty > 0)}
+            min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
+          <TextInput label="Not (isteğe bağlı)" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
+        </FieldRow>
+        <ModalFoot>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" loading={create.isPending} disabled={!fromId || !toId || qty === '' || qty <= 0}
+            onClick={() => create.mutate()}>
+            Transfer et
+          </Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }
@@ -271,21 +277,24 @@ function WasteModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   })
 
   return (
-    <Modal opened onClose={onClose} title={`Fire Kaydı: ${lot.lot_no}`}>
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      <Select label="Depo" required mb="sm" value={warehouseId} onChange={setWarehouseId}
-        data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />
-      <NumberInput label={`Fire miktarı (${lot.uom})`} required mb="sm" min={0} decimalScale={3} value={qty}
-        onChange={(v) => setQty(typeof v === 'number' ? v : '')}
-        description={source ? `En fazla ${fmtQty(source.qty_on_hand, lot.uom)}` : undefined} />
-      <TextInput label="Sebep" required mb="md" maxLength={400} placeholder="bozulma, imha, …" value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" color="red" loading={save.isPending} disabled={!warehouseId || qty === '' || qty <= 0 || !reason.trim()}
-          onClick={() => save.mutate()}>
-          Fire kaydet
-        </Button>
-      </Group>
+    <Modal opened onClose={onClose} title={`Fire Kaydı: ${lot.lot_no}`} size={640}>
+      <Stack gap="sm">
+        {formError && <Alert color="red">{formError}</Alert>}
+        <FieldRow>
+          <Select {...required('Depo', !!warehouseId)} value={warehouseId} onChange={setWarehouseId}
+            data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />
+          <NumberInput {...required(source ? `Fire miktarı (en fazla ${fmtQty(source.qty_on_hand, lot.uom)})` : `Fire miktarı (${lot.uom})`, qty !== '' && qty > 0)}
+            min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
+        </FieldRow>
+        <TextInput {...required('Sebep', !!reason.trim())} maxLength={400} placeholder="bozulma, imha, …" value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+        <ModalFoot>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" color="red" loading={save.isPending} disabled={!warehouseId || qty === '' || qty <= 0 || !reason.trim()}
+            onClick={() => save.mutate()}>
+            Fire kaydet
+          </Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }

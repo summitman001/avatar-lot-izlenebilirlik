@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Anchor, Button, Checkbox, Group, Modal, NumberInput, Select, Stack, Text, TextInput,
+  ActionIcon, Alert, Anchor, Button, Checkbox, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput,
 } from '@mantine/core'
 import { Table } from '../components/Table'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -10,6 +10,7 @@ import { PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { apiGet, apiPost, apiPut, type CuttingRecipe, type Item, type List } from '../lib/api'
 import { pct } from '../lib/format'
 import { ANIMAL_TYPE_OPTIONS, animalTypeLabel } from '../lib/messages'
+import { ModalFoot, RequiredLabel, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 export default function CuttingRecipes() {
@@ -52,7 +53,7 @@ export default function CuttingRecipes() {
       )}
       <Modal opened={editing !== null} onClose={() => setEditing(null)} size={1040}
         title={editing === 'new' ? 'Yeni Reçete' : `Reçeteyi Düzenle — ${editing?.code ?? ''}`}>
-        {editing && <RecipeForm recipe={editing === 'new' ? undefined : editing} onSaved={() => setEditing(null)} />}
+        {editing && <RecipeForm recipe={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       </Modal>
     </>
   )
@@ -72,7 +73,7 @@ let nextKey = 1
 const emptyLine = (): LineForm => ({ key: nextKey++, partItemId: null, pct: '', price: '', byProduct: false, waste: false })
 const PART_TYPES: Item['item_type'][] = ['cut_part', 'by_product', 'waste']
 
-function RecipeForm({ recipe, onSaved }: { recipe?: CuttingRecipe; onSaved: () => void }) {
+function RecipeForm({ recipe, onClose }: { recipe?: CuttingRecipe; onClose: () => void }) {
   const qc = useQueryClient()
   const [code, setCode] = useState(recipe?.code ?? '')
   const [name, setName] = useState(recipe?.name ?? '')
@@ -132,18 +133,19 @@ function RecipeForm({ recipe, onSaved }: { recipe?: CuttingRecipe; onSaved: () =
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cutting-recipes'] })
-      onSaved()
+      onClose()
     },
   })
 
   return (
-    <Stack>
+    <Stack gap="sm">
       {save.error && <Alert color="red">{save.error.message}</Alert>}
-      <Group grow align="flex-start">
-        <TextInput label="Kod" required placeholder="REC-TOSUN-KEMIKSIZ" value={code} onChange={(e) => setCode(e.currentTarget.value)} />
-        <TextInput label="Ad" required value={name} onChange={(e) => setName(e.currentTarget.value)} />
-        <Select label="Hayvan türü" required allowDeselect={false} data={typeOptions} value={animalType} onChange={setAnimalType} />
-      </Group>
+      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
+        <TextInput {...required('Kod', !!code.trim())} placeholder="REC-TOSUN-KEMIKSIZ" value={code} onChange={(e) => setCode(e.currentTarget.value)} />
+        <TextInput {...required('Ad', !!name.trim())} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+        <Select {...required('Hayvan türü', !!animalType)} allowDeselect={false} data={typeOptions} value={animalType} onChange={setAnimalType} />
+      </SimpleGrid>
+      <Text size="sm" fw={500}><RequiredLabel label="Parçalar" filled={linesOk && totalOk && !duplicate} /></Text>
       <Table.ScrollContainer minWidth={860} type="native">
         <Table filterable={false}>
           <Table.Thead>
@@ -192,20 +194,20 @@ function RecipeForm({ recipe, onSaved }: { recipe?: CuttingRecipe; onSaved: () =
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-      <Group justify="space-between">
-        <Button size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, emptyLine()])}>
-          Parça ekle
-        </Button>
-        <Text size="sm" fw={600} c={totalOk ? undefined : 'red'}>
-          Oranlar toplamı: {pct(totalPct.toFixed(2))}{totalOk ? '' : ' (%100 olmalı)'}
-        </Text>
-      </Group>
+      <Button size="compact-sm" variant="subtle" style={{ alignSelf: 'flex-start' }} leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, emptyLine()])}>
+        Parça ekle
+      </Button>
       <Text size="xs" c="dimmed">
         Fire satırı stoğa girmez ve maliyet almaz. Yan ürün, satış değeri kadar maliyet alır; kalan maliyet ana parçalara dağıtılır.
       </Text>
-      <Group justify="flex-end">
+      <ModalFoot summary={(
+        <Text span inherit c={totalOk ? undefined : 'red'}>
+          Oranlar toplamı: {pct(totalPct.toFixed(2))}{totalOk ? '' : ' (%100 olmalı)'}
+        </Text>
+      )}>
+        <Button onClick={onClose}>Vazgeç</Button>
         <Button variant="filled" loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>{recipe ? 'Kaydet' : 'Oluştur'}</Button>
-      </Group>
+      </ModalFoot>
     </Stack>
   )
 }

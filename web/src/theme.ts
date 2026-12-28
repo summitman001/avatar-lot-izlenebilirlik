@@ -120,7 +120,7 @@ export const theme = createTheme({
         ...{ valueIsNumericString: true },
       },
     }),
-    Modal: Modal.extend({ defaultProps: { radius: 'lg', transitionProps: { transition: 'pop', duration: 200 } } }),
+    Modal: Modal.extend({ defaultProps: { radius: 'lg', centered: true, transitionProps: { transition: 'pop', duration: 200 } } }),
     Table: Table.extend({ defaultProps: { verticalSpacing: 'sm' } }),
     // variant verilmezse Mantine renk çözümleyiciyi atlar ve ikon beyaz kalır (koyu temada kemik beyazı zeminde görünmez).
     ThemeIcon: ThemeIcon.extend({ defaultProps: { variant: 'filled' } }),

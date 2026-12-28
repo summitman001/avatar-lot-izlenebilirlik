@@ -20,7 +20,7 @@ export default function PageGuide() {
           <IconInfoCircle size={24} stroke={1.7} />
         </ActionIcon>
       </Tooltip>
-      <Modal opened={opened} onClose={close} title={guide.name} size={460} centered>
+      <Modal opened={opened} onClose={close} title={guide.name} size={460}>
         <StepGuide steps={guide.steps} onDone={close} />
       </Modal>
     </>

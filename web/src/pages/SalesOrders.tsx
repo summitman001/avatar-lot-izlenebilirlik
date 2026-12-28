@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Select, Text } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Select, Stack, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom'
 import { FilterChips, PageHeader, SUMMARY_LIMIT } from '../components/Page'
 import { ApiError, apiGet, apiPost, type Customer, type Item, type List, type Lot, type SalesOrder, type Warehouse } from '../lib/api'
 import { money, qty } from '../lib/format'
+import { sumLineTotals } from '../lib/animalIntake'
+import { FieldRow, ModalFoot, RequiredLabel, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
@@ -120,61 +122,66 @@ function NewSaleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
       value: l.id, label: `${l.lot_no} (${qty(l.qty_on_hand ?? '0', l.uom)} mevcut)`,
     }))
 
-  const canSubmit =
-    !!customerId && !!warehouseId &&
-    lines.every((l) => l.itemId && l.lotId && l.qty !== '' && l.unitPrice !== '')
+  const linesValid = lines.every((l) => l.itemId && l.lotId && Number(l.qty) > 0 && l.unitPrice !== '')
+  const canSubmit = !!customerId && !!warehouseId && linesValid
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni Satış" size="lg">
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      <Group grow mb="sm">
-        <Select
-          label="Müşteri" placeholder="Müşteri seçin" required searchable
-          data={customers.data?.items.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` })) ?? []}
-          value={customerId} onChange={setCustomerId}
-        />
-        <Select
-          label="Depo" placeholder="Depo seçin" required
-          data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
-          value={warehouseId} onChange={setWarehouseId}
-        />
-      </Group>
-      <Text fw={500} size="sm" mb="xs">Satış Satırları (yalnız aktif lotlar listelenir)</Text>
-      {lines.map((line, idx) => (
-        <Group key={idx} mb="xs" wrap="nowrap">
+    <Modal opened={opened} onClose={onClose} title="Yeni Satış" size={960}>
+      <Stack gap="sm">
+        {formError && <Alert color="red">{formError}</Alert>}
+        <FieldRow>
           <Select
-            placeholder="Ürün" data={itemOptions} style={{ flex: 1.2 }} searchable
-            value={line.itemId || null}
-            onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, itemId: v ?? '', lotId: '' } : l)))}
+            {...required('Müşteri', !!customerId)} placeholder="Müşteri seçin" searchable
+            data={customers.data?.items.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` })) ?? []}
+            value={customerId} onChange={setCustomerId}
           />
           <Select
-            placeholder="Aktif lot" data={lotsForItem(line.itemId)} style={{ flex: 1.2 }} disabled={!line.itemId} searchable
-            value={line.lotId || null}
-            onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, lotId: v ?? '' } : l)))}
+            {...required('Depo', !!warehouseId)} placeholder="Depo seçin"
+            data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
+            value={warehouseId} onChange={setWarehouseId}
           />
-          <NumberInput
-            placeholder="Miktar" min={0} decimalScale={3} w={110}
-            value={line.qty} onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, qty: v as number } : l)))}
-          />
-          <NumberInput
-            placeholder="Birim Fiyat" min={0} decimalScale={4} w={120}
-            value={line.unitPrice} onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, unitPrice: v as number } : l)))}
-          />
-          <ActionIcon color="red" variant="subtle" disabled={lines.length === 1}
-            onClick={() => setLines((ls) => ls.filter((_, i) => i !== idx))}>
-            <IconTrash size={16} />
-          </ActionIcon>
-        </Group>
-      ))}
-      <Button size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />} mb="md"
-        onClick={() => setLines((ls) => [...ls, { itemId: '', lotId: '', qty: '', unitPrice: '' }])}>
-        Satır Ekle
-      </Button>
-      <Checkbox label="Sevkiyat da oluştur" checked={createShipment} onChange={(e) => setCreateShipment(e.currentTarget.checked)} mb="md" />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>Satışı Oluştur</Button>
-      </Group>
+        </FieldRow>
+        <div>
+          <Text size="sm" fw={500} mb={4}><RequiredLabel label="Satış satırları" filled={linesValid} /></Text>
+          <Stack gap="xs">
+            {lines.map((line, idx) => (
+              <Group key={idx} gap="xs">
+                <Select
+                  placeholder="Ürün" data={itemOptions} style={{ flex: '1 1 180px' }} searchable
+                  value={line.itemId || null}
+                  onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, itemId: v ?? '', lotId: '' } : l)))}
+                />
+                <Select
+                  placeholder="Aktif lot" data={lotsForItem(line.itemId)} style={{ flex: '1 1 180px' }} disabled={!line.itemId} searchable
+                  value={line.lotId || null}
+                  onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, lotId: v ?? '' } : l)))}
+                />
+                <NumberInput
+                  placeholder="Miktar" min={0} decimalScale={3} w={110} hideControls
+                  value={line.qty} onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, qty: v as number } : l)))}
+                />
+                <NumberInput
+                  placeholder="Birim fiyat" min={0} decimalScale={4} w={120} hideControls
+                  value={line.unitPrice} onChange={(v) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, unitPrice: v as number } : l)))}
+                />
+                <ActionIcon color="red" variant="subtle" aria-label="Satırı sil" disabled={lines.length === 1}
+                  onClick={() => setLines((ls) => ls.filter((_, i) => i !== idx))}>
+                  <IconTrash size={16} />
+                </ActionIcon>
+              </Group>
+            ))}
+          </Stack>
+          <Button mt={4} size="compact-sm" variant="subtle" leftSection={<IconPlus size={14} />}
+            onClick={() => setLines((ls) => [...ls, { itemId: '', lotId: '', qty: '', unitPrice: '' }])}>
+            Satır ekle
+          </Button>
+        </div>
+        <Checkbox label="Sevkiyat da oluştur" checked={createShipment} onChange={(e) => setCreateShipment(e.currentTarget.checked)} />
+        <ModalFoot summary={`Toplam satış: ${money(sumLineTotals(lines))}`}>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>Satışı Oluştur</Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }
