@@ -282,7 +282,7 @@ export const GUIDES: { path: string; name: string; steps: Step[] }[] = [
         title: 'Faturayı sisteme okutun',
         art: <Scan rows={[['Fatura No', 'HY-0105'], ['Miktar', '100 kg'], ['Tutar', '970,00 €']]} />,
         lines: [
-          ['Fatura/İrsaliye Yükle', 'Belgenin fotoğrafını (JPG, PNG) veya PDF dosyasını seçin. En fazla 15 MB.'],
+          ['Fatura/İrsaliye Yükle', 'Belgenin fotoğrafını (JPG, PNG) veya PDF dosyasını seçin. En fazla 15 MB. Belgeyi Ayarlar’da seçili yapay zeka modeli okur; dosya bunun için dış bir servise gider.'],
           ['Okunanlar', 'Yalnızca öneridir. Siz onaylamadan hiçbir kayıt oluşmaz.'],
           ['El yazısı', 'Okunmaz, basılı belge gerekir.'],
         ],
@@ -310,9 +310,9 @@ export const GUIDES: { path: string; name: string; steps: Step[] }[] = [
       },
       {
         title: 'Eksikleri tamamlayın',
-        art: <Form fields={[['Tedarikçi', 'Listeden seçin'], ['Ürün', 'Dana Eti'], ['Depo', 'Ana Depo'], ['SKT', '15.01.2027']]} />,
+        art: <Form fields={[['Tedarikçi', 'Yayla Hayvancılık'], ['Ürün', 'Dana Eti'], ['Depo', 'Listeden seçin'], ['SKT', '15.01.2027']]} />,
         lines: [
-          ['Ürün ve Depo', 'Her satırda siz seçersiniz.'],
+          ['Tedarikçi ve Ürün', 'Kayıtlarınızda bulunursa seçili gelir, doğru mu diye bakın. Depoyu siz seçersiniz.'],
           ['+ Yeni tedarikçi, + Yeni ürün', 'Listede yoksa sayfadan çıkmadan ekleyin.'],
           ['miktar×fiyat ≠ tutar', 'Satırın hesabı tutmuyor. Rakamları belgeyle karşılaştırın.'],
         ],
