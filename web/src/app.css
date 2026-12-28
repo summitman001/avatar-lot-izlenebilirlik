@@ -1075,34 +1075,34 @@ a.mantine-Card-root:hover {
   display: none;
 }
 
-/* Yeni hayvan girişi penceresi: geniş 2 sütunlu yerleşim + zorunlu alan etiketi animasyonu. */
-.intake-modal-grid {
+/* Form pencereleri (FormModal.tsx): 2 sütunlu yerleşim, sağda isteğe bağlılar, alt çubuk ve zorunlu alan etiketi animasyonu. */
+.modal-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 @media (min-width: 56em) {
-  .intake-modal-grid {
+  .modal-grid {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: 24px;
     align-items: start;
   }
 
-  .intake-modal-obs {
+  .modal-side {
     padding-inline-start: 24px;
     border-inline-start: 1px solid var(--app-border);
   }
 }
 
-.intake-modal-col {
+.modal-col {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-inline-size: 0;
 }
 
-.intake-modal-foot {
+.modal-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

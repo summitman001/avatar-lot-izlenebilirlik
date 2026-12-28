@@ -17,6 +17,7 @@ import {
   type CreatePurchaseReceiptRequest, type Item, type InvoiceImportDetail as InvoiceImportDetailT,
   type List, type MatchCandidate, type OcrField, type Supplier, type Warehouse,
 } from '../lib/api'
+import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
@@ -394,8 +395,8 @@ export default function InvoiceImportDetailPage() {
         </Grid.Col>
       </Grid>
 
-      <Modal opened={newSupplierOpened} onClose={closeNewSupplier} title="Yeni Tedarikçi">
-        <NewSupplierForm onSubmit={(b) => createSupplier.mutate(b)} loading={createSupplier.isPending} />
+      <Modal opened={newSupplierOpened} onClose={closeNewSupplier} title="Yeni Tedarikçi" size={640}>
+        <NewSupplierForm onClose={closeNewSupplier} onSubmit={(b) => createSupplier.mutate(b)} loading={createSupplier.isPending} />
       </Modal>
       <NewItemModal opened={newItemForLine !== null} onClose={() => setNewItemForLine(null)}
         initialName={lines.find((l) => l.key === newItemForLine)?.ocrName?.value ?? undefined}
@@ -404,14 +405,19 @@ export default function InvoiceImportDetailPage() {
   )
 }
 
-function NewSupplierForm({ onSubmit, loading }: { onSubmit: (b: { code: string; name: string }) => void; loading: boolean }) {
+function NewSupplierForm({ onClose, onSubmit, loading }: { onClose: () => void; onSubmit: (b: { code: string; name: string }) => void; loading: boolean }) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   return (
-    <Stack>
-      <TextInput label="Kod" value={code} onChange={(e) => setCode(e.currentTarget.value)} required />
-      <TextInput label="Ad" value={name} onChange={(e) => setName(e.currentTarget.value)} required />
-      <Button variant="filled" disabled={!code || !name} loading={loading} onClick={() => onSubmit({ code, name })}>Oluştur</Button>
+    <Stack gap="sm">
+      <FieldRow>
+        <TextInput {...required('Kod', !!code)} value={code} onChange={(e) => setCode(e.currentTarget.value)} />
+        <TextInput {...required('Ad', !!name)} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+      </FieldRow>
+      <ModalFoot>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" disabled={!code || !name} loading={loading} onClick={() => onSubmit({ code, name })}>Oluştur</Button>
+      </ModalFoot>
     </Stack>
   )
 }

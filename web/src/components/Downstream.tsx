@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ApiError, apiPost, type DownstreamDistribution } from '../lib/api'
 import { qty } from '../lib/format'
 import { uuidv7 } from '../lib/uuid7'
+import { FieldRow, ModalFoot, required } from './FormModal'
 
 // İkinci kademe dağıtım (Görev 3): YALNIZCA kaydedilmişse kesin olarak gösterilir. Kayıt yoksa
 // "Bilinmiyor"; kayıtlı kısım alıcı ve miktarla listelenir, kalan için sunucunun notu gösterilir.
@@ -66,17 +67,21 @@ export function DownstreamModal({ target, onClose, onSaved }: {
     onSuccess: onSaved,
   })
   return (
-    <Modal opened onClose={onClose} title={`İkinci kademe dağıtım: ${target.customerName} · ${target.lotNo}`}>
-      {save.error && <Alert color="red" mb="sm">{save.error instanceof ApiError ? save.error.message : 'Kaydedilemedi'}</Alert>}
-      <Text size="sm" c="dimmed" mb="sm">Müşterinin bu lottan kendi alıcısına dağıttığı miktar. Toplam, müşteriye giden net miktarı aşamaz.</Text>
-      <TextInput label="Alıcı" required mb="sm" value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
-      <TextInput label="Telefon" mb="sm" value={phone} onChange={(e) => setPhone(e.currentTarget.value)} />
-      <NumberInput label="Miktar" required mb="sm" min={0} decimalScale={3} value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
-      <TextInput label="Dağıtım tarihi" type="date" required mb="md" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={save.isPending} disabled={!recipient || qty === '' || qty <= 0 || !date} onClick={() => save.mutate()}>Kaydet</Button>
-      </Group>
+    <Modal opened onClose={onClose} title={`İkinci kademe dağıtım: ${target.customerName} · ${target.lotNo}`} size={640}>
+      <Stack gap="sm">
+        {save.error && <Alert color="red">{save.error instanceof ApiError ? save.error.message : 'Kaydedilemedi'}</Alert>}
+        <Text size="xs" c="dimmed">Müşterinin bu lottan kendi alıcısına dağıttığı miktar. Toplam, müşteriye giden net miktarı aşamaz.</Text>
+        <FieldRow>
+          <TextInput {...required('Alıcı', !!recipient)} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
+          <TextInput label="Telefon (isteğe bağlı)" value={phone} onChange={(e) => setPhone(e.currentTarget.value)} />
+          <NumberInput {...required('Miktar', qty !== '' && qty > 0)} min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
+          <TextInput {...required('Dağıtım tarihi', !!date)} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+        </FieldRow>
+        <ModalFoot>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled" loading={save.isPending} disabled={!recipient || qty === '' || qty <= 0 || !date} onClick={() => save.mutate()}>Kaydet</Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }

@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, NumberInput, Select, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
@@ -10,6 +10,7 @@ import { ApiError, apiGet, apiPost, type Item, type List, type ProductionOrder, 
 import { qty, unitCost } from '../lib/format'
 import { warningLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 export const STATUS: Record<ProductionOrder['status'], { label: string; color: string }> = {
@@ -123,52 +124,55 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
   })
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni Dış Üretim Siparişi">
-      {formError && <Alert color="red" mb="sm">{formError}</Alert>}
-      <Select
-        label="Mamul"
-        placeholder="Ürün seçin"
-        required
-        data={products.data?.items.map((i) => ({ value: i.id, label: `${i.name} (${i.code})` })) ?? []}
-        value={productItemId}
-        onChange={setProductItemId}
-        mb="sm"
-      />
-      <Select
-        label="Dış Üretici"
-        placeholder="Tedarikçi seçin"
-        required
-        data={producers.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []}
-        value={producerSupplierId}
-        onChange={setProducerSupplierId}
-        mb="sm"
-      />
-      <Select
-        label="Dış Üretici Deposu"
-        placeholder="Depo seçin"
-        required
-        data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
-        value={externalWarehouseId}
-        onChange={setExternalWarehouseId}
-        mb="sm"
-      />
-      <TextInput label="Sipariş No (opsiyonel)" placeholder="URT-2026-NNN" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} mb="sm" />
-      <Group grow mb="sm" align="flex-start">
-        <NumberInput label="Planlanan Adet" required min={0} decimalScale={3} value={plannedQty} onChange={(v) => setPlannedQty(v as number)} />
-        <NumberInput label="Hizmet Birim Fiyatı (€/adet)" description="Kalemli üretici gideri kullanacaksanız 0 bırakın"
-          inputWrapperOrder={['label', 'input', 'description', 'error']} required min={0} decimalScale={4} value={serviceUnitPrice} onChange={(v) => setServiceUnitPrice(v as number)} />
-      </Group>
-      <NumberInput label="Satış Fiyatı / VKP (€/adet, opsiyonel)" min={0} decimalScale={4} value={salePrice} onChange={(v) => setSalePrice(v as number)} mb="md" />
-      <Group justify="flex-end">
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled"
-          loading={create.isPending}
-          disabled={!productItemId || !producerSupplierId || !externalWarehouseId || plannedQty === '' || serviceUnitPrice === ''}
-          onClick={() => create.mutate()}
-        >
-          Oluştur
-        </Button>
-      </Group>
+    <Modal opened={opened} onClose={onClose} title="Yeni Dış Üretim Siparişi" size={960}>
+      <Stack gap="sm">
+        {formError && <Alert color="red">{formError}</Alert>}
+        <div className="modal-grid">
+          <div className="modal-col">
+            <FieldRow>
+              <Select
+                {...required('Mamul', !!productItemId)}
+                placeholder="Ürün seçin"
+                data={products.data?.items.map((i) => ({ value: i.id, label: `${i.name} (${i.code})` })) ?? []}
+                value={productItemId}
+                onChange={setProductItemId}
+              />
+              <NumberInput {...required('Planlanan adet', Number(plannedQty) > 0)} min={0} decimalScale={3} hideControls value={plannedQty} onChange={(v) => setPlannedQty(v as number)} />
+              <Select
+                {...required('Dış üretici', !!producerSupplierId)}
+                placeholder="Tedarikçi seçin"
+                data={producers.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []}
+                value={producerSupplierId}
+                onChange={setProducerSupplierId}
+              />
+              <Select
+                {...required('Dış üretici deposu', !!externalWarehouseId)}
+                placeholder="Depo seçin"
+                data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
+                value={externalWarehouseId}
+                onChange={setExternalWarehouseId}
+              />
+            </FieldRow>
+            <NumberInput {...required('Hizmet birim fiyatı (€/adet, kalemli üretici giderinde 0)', serviceUnitPrice !== '')}
+              min={0} decimalScale={4} hideControls value={serviceUnitPrice} onChange={(v) => setServiceUnitPrice(v as number)} />
+          </div>
+          <div className="modal-col modal-side">
+            <Text size="xs" fw={600} tt="uppercase" c="dimmed">İsteğe bağlı</Text>
+            <TextInput label="Sipariş No" placeholder="Boşsa otomatik (URT-YYYY-NNN)" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} />
+            <NumberInput label="Satış fiyatı / VKP (€/adet)" min={0} decimalScale={4} hideControls value={salePrice} onChange={(v) => setSalePrice(v as number)} />
+          </div>
+        </div>
+        <ModalFoot>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="filled"
+            loading={create.isPending}
+            disabled={!productItemId || !producerSupplierId || !externalWarehouseId || !(Number(plannedQty) > 0) || serviceUnitPrice === ''}
+            onClick={() => create.mutate()}
+          >
+            Oluştur
+          </Button>
+        </ModalFoot>
+      </Stack>
     </Modal>
   )
 }

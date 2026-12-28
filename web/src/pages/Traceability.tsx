@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LOT_STATUS, LotStatusBadge, RecallLink, isLotHeld, splitReason } from '../components/LotStatus'
 import { LotLink } from '../components/LotLink'
 import { PageHeader } from '../components/Page'
+import { ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 import {
   ApiError, apiGet, apiPost,
@@ -361,16 +362,18 @@ export default function Traceability() {
         </>
       )}
 
-      <Modal opened={recallOpened} onClose={closeRecall} title="Geri Çağırma Başlat">
-        {recallError && <Alert color="red" mb="sm">{recallError}</Alert>}
-        <Text size="sm" c="dimmed" mb="sm">Kök lot: {genealogyQuery.data?.root_lot_no}</Text>
-        <Textarea label="Sebep" required value={reason} onChange={(e) => setReason(e.currentTarget.value)} mb="md" />
-        <Group justify="flex-end">
-          <Button onClick={closeRecall}>Vazgeç</Button>
-          <Button variant="filled" color="red" loading={createRecall.isPending} disabled={!reason} onClick={() => createRecall.mutate()}>
-            Başlat
-          </Button>
-        </Group>
+      <Modal opened={recallOpened} onClose={closeRecall} title="Geri Çağırma Başlat" size={640}>
+        <Stack gap="sm">
+          {recallError && <Alert color="red">{recallError}</Alert>}
+          <Text size="xs" c="dimmed">Kök lot: {genealogyQuery.data?.root_lot_no}</Text>
+          <Textarea {...required('Sebep', !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+          <ModalFoot>
+            <Button onClick={closeRecall}>Vazgeç</Button>
+            <Button variant="filled" color="red" loading={createRecall.isPending} disabled={!reason} onClick={() => createRecall.mutate()}>
+              Başlat
+            </Button>
+          </ModalFoot>
+        </Stack>
       </Modal>
     </Stack>
   )

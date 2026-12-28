@@ -9,6 +9,7 @@ import { StatusText } from '../components/StatusText'
 import {
   ApiError, apiDelete, apiGet, apiUpload, type InvoiceImportDetail, type InvoiceImportListItem, type List,
 } from '../lib/api'
+import { ModalFoot } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
@@ -127,10 +128,10 @@ export default function InvoiceImports() {
         <Text size="sm" mb="md">
           <b>{toDelete?.file_name}</b> ve okunan öneriler silinecek. Bu işlem geri alınamaz; stok ve alış kayıtları etkilenmez.
         </Text>
-        <Group justify="flex-end">
+        <ModalFoot>
           <Button onClick={() => setToDelete(null)}>Vazgeç</Button>
           <Button variant="filled" color="red" loading={remove.isPending} onClick={() => toDelete && remove.mutate(toDelete.id)}>Sil</Button>
-        </Group>
+        </ModalFoot>
       </Modal>
     </>
   )

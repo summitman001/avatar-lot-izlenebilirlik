@@ -1,8 +1,9 @@
-import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Modal, NumberInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { CUT_TYPE_OPTIONS } from '../lib/animalIntake'
 import { ApiError, apiPost, apiSend, type CutType, type Item } from '../lib/api'
+import { FieldRow, ModalFoot, required } from './FormModal'
 
 const TYPE_OPTIONS: { value: Item['item_type']; label: string }[] = [
   { value: 'raw', label: 'Hammadde' },
@@ -29,14 +30,15 @@ export function NewItemModal({ opened, onClose, onCreated, initialName, item }: 
   item?: Item
 }) {
   return (
-    <Modal opened={opened} onClose={onClose} title={item ? 'Ürünü Düzenle' : 'Yeni Ürün'}>
-      <ItemForm opened={opened} item={item} initialName={initialName} onSaved={(it) => { onCreated?.(it); onClose() }} />
+    <Modal opened={opened} onClose={onClose} title={item ? 'Ürünü Düzenle' : 'Yeni Ürün'} size={860}>
+      <ItemForm opened={opened} item={item} initialName={initialName} onClose={onClose} onSaved={(it) => { onCreated?.(it); onClose() }} />
     </Modal>
   )
 }
 
-function ItemForm({ opened, item, initialName, onSaved }: {
+function ItemForm({ opened, item, initialName, onClose, onSaved }: {
   opened: boolean
+  onClose: () => void
   item?: Item
   initialName?: string
   onSaved: (item: Item) => void
@@ -92,41 +94,44 @@ function ItemForm({ opened, item, initialName, onSaved }: {
   })
 
   return (
-    <Stack>
+    <Stack gap="sm">
       {save.error && <Alert color="red">{save.error instanceof ApiError ? save.error.message : 'Bilinmeyen hata'}</Alert>}
-      <TextInput label="Kod" description="Benzersiz kısa kod, ör. KUZU-BUTUN" required value={code} onChange={(e) => setCode(e.currentTarget.value)} />
-      <TextInput label="Ad" required value={name} onChange={(e) => setName(e.currentTarget.value)} />
-      <Select label="Tür" allowDeselect={false} data={TYPE_OPTIONS} value={itemType} onChange={(v) => v && setItemType(v as Item['item_type'])} />
-      <Select
-        label="Kesim tipi"
-        description="Stok simgesi, kasap şeması bölgesi ve dana parçasının tahmin grubu (isteğe bağlı)"
-        placeholder="Seçilmedi"
-        clearable
-        data={CUT_TYPE_OPTIONS}
-        value={cutType}
-        onChange={(v) => setCutType((v as CutType | null) ?? null)}
-      />
-      <Select label="Birim" description="Alış ve stok miktarları bu birimle girilir" allowDeselect={false}
-        data={[{ value: 'kg', label: 'kg' }, { value: 'adet', label: 'adet' }]} value={baseUom}
-        onChange={(v) => v && setBaseUom(v as Item['base_uom'])} />
-      {itemType !== 'waste' && (
-        <NumberInput label="Satış fiyatı" description="Satışta önerilir, hayvan alımı tahmininde ciroya girer (isteğe bağlı)"
-          min={0} allowNegative={false} decimalScale={4} hideControls value={salePrice} onChange={setSalePrice}
-          rightSection={<Text size="xs" c="dimmed">€/{baseUom}</Text>} rightSectionWidth={52} rightSectionPointerEvents="none" />
-      )}
-      {HAS_CATEGORY.includes(itemType) && (
-        <Select label="Hammadde kategorisi" description="Seçilmezse dış üretime hammadde olarak gönderilemez"
-          placeholder="Yok" clearable data={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
-      )}
-      <Group align="flex-start" grow>
-        <TextInput label="Lot öneki" description="Boşsa kodun ilk parçası" placeholder="ör. LAMM" maxLength={20}
-          value={lotPrefix} onChange={(e) => setLotPrefix(e.currentTarget.value.toUpperCase())} />
-        <Switch mt={30} label="Lot takipli" description="Mal kabulde lot no önerilir"
-          checked={lotTracked} onChange={(e) => setLotTracked(e.currentTarget.checked)} />
-      </Group>
-      <Button variant="filled" disabled={!code.trim() || !name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
-        {item ? 'Kaydet' : 'Oluştur'}
-      </Button>
+      <div className="modal-grid">
+        <div className="modal-col">
+          <TextInput {...required('Kod', !!code.trim())} placeholder="Benzersiz kısa kod, ör. KUZU-BUTUN" value={code} onChange={(e) => setCode(e.currentTarget.value)} />
+          <TextInput {...required('Ad', !!name.trim())} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+          <FieldRow>
+            <Select label="Tür" allowDeselect={false} data={TYPE_OPTIONS} value={itemType} onChange={(v) => v && setItemType(v as Item['item_type'])} />
+            <Select label="Birim (alış ve stok)" allowDeselect={false}
+              data={[{ value: 'kg', label: 'kg' }, { value: 'adet', label: 'adet' }]} value={baseUom}
+              onChange={(v) => v && setBaseUom(v as Item['base_uom'])} />
+          </FieldRow>
+          {itemType !== 'waste' && (
+            <NumberInput label="Satış fiyatı (isteğe bağlı)" placeholder="Satışta ve alım tahmininde kullanılır"
+              min={0} allowNegative={false} decimalScale={4} hideControls value={salePrice} onChange={setSalePrice}
+              rightSection={<Text size="xs" c="dimmed">€/{baseUom}</Text>} rightSectionWidth={52} rightSectionPointerEvents="none" />
+          )}
+        </div>
+        <div className="modal-col modal-side">
+          <Text size="xs" fw={600} tt="uppercase" c="dimmed">Stok ve tahmin (isteğe bağlı)</Text>
+          <Select label="Kesim tipi (simge ve tahmin grubu)" placeholder="Seçilmedi" clearable data={CUT_TYPE_OPTIONS}
+            value={cutType} onChange={(v) => setCutType((v as CutType | null) ?? null)} />
+          {HAS_CATEGORY.includes(itemType) && (
+            <Select label="Hammadde kategorisi" placeholder="Yok: dış üretime gönderilemez" clearable
+              data={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+          )}
+          <TextInput label="Lot öneki" placeholder="Boşsa kodun ilk parçası (ör. LAMM)" maxLength={20}
+            value={lotPrefix} onChange={(e) => setLotPrefix(e.currentTarget.value.toUpperCase())} />
+          <Switch mt={4} label="Lot takipli (mal kabulde lot no önerilir)"
+            checked={lotTracked} onChange={(e) => setLotTracked(e.currentTarget.checked)} />
+        </div>
+      </div>
+      <ModalFoot>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="filled" disabled={!code.trim() || !name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
+          {item ? 'Kaydet' : 'Oluştur'}
+        </Button>
+      </ModalFoot>
     </Stack>
   )
 }
