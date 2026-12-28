@@ -1,0 +1,188 @@
+/* Yürüyen sürü (HerdLoader.tsx). */
+.herd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 24px 0;
+}
+
+.herd-stage {
+  position: relative;
+  width: min(640px, 100%);
+  height: 130px;
+  overflow: hidden;
+  container-type: inline-size;
+  border-bottom: 3px dashed var(--app-border-strong);
+  /* Hayvanlar kenardan birden belirmesin. */
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.herd-walker {
+  --w: 86px;
+  --run: 7s;
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--w) * -1);
+  width: var(--w);
+  line-height: 0;
+  /* Durağan yer: hareket kapalıyken sürü yine ekrana yayılır. */
+  transform: translateX(calc((100cqw + var(--w)) * var(--at)));
+  animation: herd-walk var(--run) linear infinite;
+  animation-delay: calc(var(--run) * var(--at) * -1);
+  z-index: 1;
+}
+
+.herd-walker[data-kind='sheep'] {
+  --w: 66px;
+}
+
+.herd-walker[data-kind='calf'] {
+  --w: 62px;
+}
+
+/* Arka sıra: biraz yukarıda, küçük ve soluk. */
+.herd-walker[data-back] {
+  --run: 9s;
+  bottom: 46px;
+  scale: 0.7;
+  opacity: 0.6;
+  z-index: 0;
+}
+
+.herd-art {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  stroke: #2b2723;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: herd-bob 0.3s ease-in-out infinite alternate;
+}
+
+.herd-leg {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+  animation: herd-step 0.6s ease-in-out infinite alternate;
+}
+
+.herd-leg-b {
+  animation-delay: -0.6s;
+}
+
+.herd-label {
+  margin: 12px 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--app-ink);
+}
+
+.herd-dots i {
+  font-style: normal;
+  animation: herd-dot 1.2s infinite;
+}
+
+.herd-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.herd-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.herd[data-compact] {
+  padding: 8px 0;
+}
+
+.herd[data-compact] .herd-stage {
+  width: min(240px, 100%);
+  height: 38px;
+  border-bottom-width: 2px;
+}
+
+.herd[data-compact] .herd-walker {
+  --w: 44px;
+  --run: 4s;
+}
+
+.herd[data-compact] .herd-walker[data-kind='sheep'] {
+  --w: 34px;
+}
+
+.herd[data-compact] .herd-walker[data-kind='calf'] {
+  --w: 32px;
+}
+
+.herd[data-compact] .herd-label {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.herd-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* Sayfa geçişi: yalnızca içerik alanı örtülür, menü tıklanabilir kalır. Sohbet penceresi (150) üstte durur. */
+.herd-overlay[data-kind='route'] {
+  top: var(--app-shell-header-offset, 0px);
+  left: var(--app-shell-navbar-offset, 0px);
+  z-index: 90;
+  background: var(--app-bg);
+}
+
+/* İşlem sürerken: açık pencerelerin de üstünde, arkası hafif görünür. */
+.herd-overlay[data-kind='busy'] {
+  z-index: 1000;
+  background: color-mix(in srgb, var(--app-bg) 88%, transparent);
+}
+
+@keyframes herd-walk {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(100cqw + var(--w)));
+  }
+}
+
+@keyframes herd-step {
+  from {
+    transform: rotate(18deg);
+  }
+  to {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes herd-bob {
+  to {
+    translate: 0 -2px;
+  }
+}
+
+@keyframes herd-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .herd-walker,
+  .herd-art,
+  .herd-leg,
+  .herd-dots i {
+    animation: none;
+  }
+}

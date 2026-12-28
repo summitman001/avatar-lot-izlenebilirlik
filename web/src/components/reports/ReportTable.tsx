@@ -1,5 +1,5 @@
 // Rapor sekmelerinin ortak parçaları: sütunlar bir kez tanımlanır, aynı tanım hem tabloyu hem CSV'yi üretir.
-import { Anchor, Button, Card, Group, Loader, Select, Text, TextInput, type SelectProps } from '@mantine/core'
+import { Anchor, Button, Card, Group, Select, Text, TextInput, type SelectProps } from '@mantine/core'
 import { Table } from '../Table'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconDownload, IconPrinter } from '@tabler/icons-react'
@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { apiGet, type Item, type List, type Supplier, type Warehouse } from '../../lib/api'
 import { csvNumber, csvText, downloadCsv, toCsv, type CsvCell } from '../../lib/csv'
 import { money, pct, qty, unitCost } from '../../lib/format'
+import HerdLoader from '../HerdLoader'
 
 export type ColumnKind = 'text' | 'date' | 'money' | 'unit' | 'kg' | 'qty' | 'pct'
 export interface Column<T> {
@@ -50,7 +51,7 @@ export function ReportTable<T>({ title, filename, columns, rows, rowKey, loading
           <Button size="xs" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>Yazdır</Button>
         </Group>
       </Group>
-      {loading ? <Loader size="sm" /> : (
+      {loading ? <HerdLoader compact /> : (
         <Table.ScrollContainer minWidth={columns.length * 95} type="native">
           <Table fz="sm" striped highlightOnHover>
             <Table.Thead>

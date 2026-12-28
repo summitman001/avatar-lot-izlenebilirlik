@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Loader, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Text, TextInput } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconSearch } from '@tabler/icons-react'
@@ -9,6 +9,7 @@ import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/P
 import { CUT_TYPE_LABEL } from '../lib/animalIntake'
 import { apiGet, type Item, type List } from '../lib/api'
 import { num, unitCost } from '../lib/format'
+import HerdLoader from '../components/HerdLoader'
 
 export const TYPE_LABEL: Record<Item['item_type'], string> = {
   raw: 'Hammadde',
@@ -53,7 +54,7 @@ export default function Products() {
           value={q} onChange={(e) => setQ(e.currentTarget.value)} />
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>

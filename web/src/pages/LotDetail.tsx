@@ -1,5 +1,5 @@
 import {
-  Alert, Anchor, Button, Card, Divider, Group, Loader, SimpleGrid, Stack, Text,
+  Alert, Anchor, Button, Card, Divider, Group, SimpleGrid, Stack, Text,
 } from '@mantine/core'
 import { Table } from '../components/Table'
 import { IconArrowLeft, IconHistory, IconRoute } from '@tabler/icons-react'
@@ -18,6 +18,7 @@ import { ApiError, apiGet, type LotDetail as LotDetailData } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
 import { processLabel } from '../lib/messages'
 import { MOVEMENT_LABEL } from './StockMovements'
+import HerdLoader from '../components/HerdLoader'
 
 const ORIGIN_LABEL: Record<string, string> = {
   purchase: 'Alış',
@@ -64,7 +65,7 @@ export default function LotDetail() {
     enabled: Boolean(endpoint),
   })
 
-  if (isLoading) return <Loader />
+  if (isLoading) return <HerdLoader />
   if (error) {
     const notFound = error instanceof ApiError && error.status === 404
     return (

@@ -1,7 +1,7 @@
 // "Uyarılar" sayfası: anomaly_alert listesi (bkz. docs/anomaly-integration.md). SADECE
 // BİLGİLENDİRMEDİR: burada hesap yapılmaz, API'den gelen severity/mesaj/kanıt doğrudan gösterilir.
 import { IconCheck } from '@tabler/icons-react'
-import { Alert, Badge, Button, Group, Loader, Select, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Badge, Button, Group, Select, Stack, Text, Textarea } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -11,6 +11,7 @@ import { FilterChips, PageHeader } from '../components/Page'
 import { ApiError, apiGet, apiPatch, type AnomalyAlert, type AnomalySeverity, type List, type SalesOrder } from '../lib/api'
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -89,7 +90,7 @@ export default function AnomalyAlerts() {
 
       {error && <Alert color="red" mb="md">{err(error)}</Alert>}
       {actionError && <Alert color="red" mb="md" withCloseButton onClose={() => setActionError(null)}>{actionError}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
 
       {data && (
         <Table striped highlightOnHover withTableBorder verticalSpacing="sm">

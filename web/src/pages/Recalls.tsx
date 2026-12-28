@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Loader, Modal, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Button, Group, Modal, Stack, Text, Textarea } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useDisclosure } from '@mantine/hooks'
 import { IconArrowBackUp } from '@tabler/icons-react'
@@ -10,6 +10,7 @@ import { LotLink } from '../components/LotLink'
 import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/Page'
 import { ApiError, apiGet, apiPost, type List, type Lot, type Recall, type TraceForwardResponse } from '../lib/api'
 import { StatusText } from '../components/StatusText'
+import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
@@ -40,7 +41,7 @@ export default function Recalls() {
           options={(['open', 'closed'] as const).map((s) => ({ value: s, label: STATUS_LABEL[s], count: byStatus[s] ?? 0, color: STATUS_COLOR[s] }))} />
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
-      {isLoading && <Loader />}
+      {isLoading && <HerdLoader />}
       {data && (
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
@@ -114,7 +115,7 @@ function NewRecallModal({ opened, onClose, onDone }: { opened: boolean; onClose:
             <Text fw={500}>Kök lot: {selected.lot_no} ({selected.item_name})</Text>
             <Button size="xs" variant="subtle" onClick={() => setSelected(null)}>Değiştir</Button>
           </Group>
-          {previewQuery.isLoading && <Loader size="sm" />}
+          {previewQuery.isLoading && <HerdLoader compact />}
           {previewQuery.data && (
             <Alert color="gold" title="Önizleme">
               <Text size="sm">
