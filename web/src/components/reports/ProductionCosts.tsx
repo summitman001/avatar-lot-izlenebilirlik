@@ -6,10 +6,11 @@ import { STATUS } from '../../pages/ProductionOrders'
 import { LotLink } from '../LotLink'
 import { StatCard, StatGrid } from '../Page'
 import { DateRange, ItemSelect, ReportTable, SupplierSelect, useFilters, type Column } from './ReportTable'
+import { t, useI18n } from '../../lib/i18n'
 
 const COLUMNS: Column<ProductionCostRow>[] = [
   { label: 'Emir', get: (r) => r.order_no, to: (r) => `/dis-uretim/${r.production_order_id}` },
-  { label: 'Durum', get: (r) => STATUS[r.status]?.label ?? r.status },
+  { label: 'Durum', get: (r) => (STATUS[r.status]?.label ? t(STATUS[r.status].label) : r.status) },
   { label: 'Ürün', get: (r) => r.product_name },
   { label: 'Üretici', get: (r) => r.producer_name },
   { label: 'Çıktı lotu', get: (r) => r.output_lot_no, render: (r) => r.output_lot_no ? <LotLink lotNo={r.output_lot_no} /> : '—' },
@@ -28,9 +29,9 @@ const COLUMNS: Column<ProductionCostRow>[] = [
   { label: 'Tam / paket', get: (r) => r.selbstkosten_display, kind: 'money' },
 ]
 
-const STATUS_OPTIONS = (Object.keys(STATUS) as ProductionOrderStatus[]).map((s) => ({ value: s, label: STATUS[s].label }))
-
 export default function ProductionCosts() {
+  const { t } = useI18n()
+  const statusOptions = (Object.keys(STATUS) as ProductionOrderStatus[]).map((s) => ({ value: s, label: t(STATUS[s].label) }))
   const filters = useFilters()
   const q = useQuery({
     queryKey: ['reports', 'production-costs', filters.params],
@@ -41,18 +42,18 @@ export default function ProductionCosts() {
     <Stack>
       <Group align="flex-end" className="no-print">
         <DateRange filters={filters} />
-        <ItemSelect label="Ürün" itemType="finished" {...filters.select('product_item_id')} />
-        <SupplierSelect label="Üretici" supplierType="external_producer" {...filters.select('producer_supplier_id')} />
-        <Select label="Durum" w={170} placeholder="Tümü" data={STATUS_OPTIONS} {...filters.select('status')} />
+        <ItemSelect label={t('Ürün')} itemType="finished" {...filters.select('product_item_id')} />
+        <SupplierSelect label={t('Üretici')} supplierType="external_producer" {...filters.select('producer_supplier_id')} />
+        <Select label={t('Durum')} w={170} placeholder={t('Tümü')} data={statusOptions} {...filters.select('status')} />
       </Group>
       {q.error && <Alert color="red">{q.error.message}</Alert>}
       <StatGrid>
-        <StatCard label="Emir" value={s?.order_count ?? '—'} sub={`Teslim ${qty(s?.total_received_qty, 'adet')}`} />
-        <StatCard label="Malzeme" value={money(s?.total_material_cost)} sub={`Üretici giderleri ${money(s?.total_producer_cost)}`} />
-        <StatCard label="Üretim maliyeti" value={money(s?.total_herstellkosten)} sub="Stok değerine giren" />
-        <StatCard label="Tam maliyet" value={money(s?.total_selbstkosten)} sub={`Genel giderler ${money(s?.total_overhead)}`} />
+        <StatCard label={t('Emir')} value={s?.order_count ?? '—'} sub={t('Teslim {qty}', { qty: qty(s?.total_received_qty, t('adet')) })} />
+        <StatCard label={t('Malzeme')} value={money(s?.total_material_cost)} sub={t('Üretici giderleri {cost}', { cost: money(s?.total_producer_cost) })} />
+        <StatCard label={t('Üretim maliyeti')} value={money(s?.total_herstellkosten)} sub={t('Stok değerine giren')} />
+        <StatCard label={t('Tam maliyet')} value={money(s?.total_selbstkosten)} sub={t('Genel giderler {cost}', { cost: money(s?.total_overhead) })} />
       </StatGrid>
-      <ReportTable title="Üretim ve Tam Maliyet" filename="uretim-tam-maliyet" columns={COLUMNS}
+      <ReportTable title={t('Üretim ve Tam Maliyet')} filename="uretim-tam-maliyet" columns={COLUMNS}
         rows={q.data?.items ?? []} rowKey={(r) => r.production_order_id} loading={q.isLoading} />
     </Stack>
   )

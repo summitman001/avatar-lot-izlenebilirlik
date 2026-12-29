@@ -345,21 +345,45 @@ a:not([class]):hover {
   gap: 16px;
 }
 
-/* API durumu: nokta + yazı (renk tek başına durum bildirmez). */
-.status-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--mantine-color-gray-5);
+/* Dil seçici (header sağ üst, eski API durumu yerinde). */
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 99px;
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms, border-color 150ms;
 }
 
-.status-dot[data-state='ok'] {
-  background: var(--app-ink);
+.lang-btn:hover {
+  border-color: var(--app-ink);
 }
 
-.status-dot[data-state='error'] {
-  background: var(--mantine-color-red-filled);
+.lang-btn:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+}
+
+.lang-code,
+.lang-item-code {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--app-bg);
+  color: var(--app-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
 }
 
 /* Koyu mod, basılan düğmeden açılan bir daire olarak gelir (App.tsx: switchScheme). */
@@ -1763,6 +1787,205 @@ tr[hidden] {
 /* Adımlar arasında pencere boyu oynamasın, düğme yerinde kalsın. */
 .mantine-Modal-body > .step-guide {
   min-height: 440px;
+}
+
+.step-guide-art {
+  flex: none;
+}
+
+.step-guide-art[data-paused],
+.step-guide-art[data-paused] *,
+.step-guide-art[data-paused] *::before,
+.step-guide-art[data-paused] *::after {
+  animation-play-state: paused !important;
+}
+
+/* Sayfa "i" bilgilendirme penceresi %50 daha büyük: yazılar, simgeler ve çizim alanı da orantılı büyür; asistan karşılaması (ChatIntro) etkilenmez. */
+.page-guide-modal .mantine-Modal-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.page-guide-modal .mantine-Modal-body > .step-guide {
+  min-height: min(610px, calc(100dvh - 120px));
+  gap: 20px;
+}
+
+.page-guide-modal .intro-art {
+  height: 320px;
+}
+
+.page-guide-modal .step-guide h3 {
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.page-guide-modal .step-guide ul {
+  font-size: 18.5px;
+  line-height: 1.5;
+  gap: 13px;
+  margin-top: 12px;
+}
+
+.page-guide-modal .step-guide li svg {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+}
+
+.page-guide-modal .intro-dots {
+  gap: 8px;
+}
+
+.page-guide-modal .intro-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 6px;
+}
+
+.page-guide-modal .intro-dots i[data-active] {
+  width: 30px;
+}
+
+.page-guide-modal .step-guide footer {
+  gap: 8px;
+}
+
+.page-guide-modal .step-guide footer .mantine-Button-root {
+  height: 44px;
+  padding-inline: 22px;
+  font-size: 17px;
+}
+
+.page-guide-modal .step-guide footer .mantine-ActionIcon-root {
+  width: 42px;
+  height: 42px;
+}
+
+.page-guide-modal .intro-art[class*='art-']:not(.art-panel):not(.art-panel-seq) {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.page-guide-modal .art-node,
+.page-guide-modal .art-stages span {
+  width: 118px;
+  gap: 10px;
+}
+
+.page-guide-modal .art-node b {
+  width: 68px;
+  height: 68px;
+}
+
+.page-guide-modal .art-node b svg {
+  width: 32px;
+  height: 32px;
+}
+
+.page-guide-modal .art-flow {
+  padding-top: 94px;
+}
+
+.page-guide-modal .art-flow .intro-flow {
+  flex-basis: 84px;
+  height: 68px;
+}
+
+.page-guide-modal .art-row {
+  width: min(100%, 500px);
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 12px;
+}
+
+.page-guide-modal .art-card {
+  width: min(100%, 500px);
+  padding: 20px 24px 24px;
+}
+
+.page-guide-modal .art-fields {
+  max-width: 560px;
+  gap: 12px 16px;
+}
+
+.page-guide-modal .art-field small,
+.page-guide-modal .art-card small {
+  font-size: 14px;
+}
+
+.page-guide-modal .art-field > span {
+  height: 42px;
+  padding-inline: 14px;
+}
+
+.page-guide-modal .art-btn {
+  padding: 8px 20px;
+  font-size: 16px;
+}
+
+.page-guide-modal .art-bars {
+  max-width: 560px;
+  width: 100%;
+  margin-inline: auto;
+  gap: 16px;
+}
+
+.page-guide-modal .art-track {
+  height: 16px;
+  border-radius: 8px;
+}
+
+.page-guide-modal .art-stages b {
+  width: 48px;
+  height: 48px;
+}
+
+.page-guide-modal .art-stages span + span::before {
+  top: 23px;
+}
+
+.page-guide-modal .art-doc {
+  width: 124px;
+  height: 164px;
+}
+
+.page-guide-modal .art-scan > div {
+  max-width: 340px;
+}
+
+@media (max-width: 600px) {
+  .page-guide-modal .mantine-Modal-body > .step-guide {
+    min-height: auto;
+  }
+
+  .page-guide-modal .intro-art {
+    height: 260px;
+  }
+
+  .page-guide-modal .step-guide h3 {
+    font-size: 20px;
+  }
+
+  .page-guide-modal .step-guide ul {
+    font-size: 15px;
+    gap: 10px;
+  }
+
+  .page-guide-modal .step-guide li svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .page-guide-modal .step-guide footer .mantine-Button-root {
+    height: 38px;
+    padding-inline: 16px;
+    font-size: 15px;
+  }
+
+  .page-guide-modal .intro-art[class*='art-']:not(.art-panel):not(.art-panel-seq) {
+    font-size: 14px;
+  }
 }
 
 .intro-art {

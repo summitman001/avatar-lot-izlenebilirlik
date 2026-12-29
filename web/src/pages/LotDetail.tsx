@@ -16,6 +16,7 @@ import {
 } from '../lib/animalIntake'
 import { ApiError, apiGet, type LotDetail as LotDetailData } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 import { processLabel } from '../lib/messages'
 import { MOVEMENT_LABEL } from './StockMovements'
 import HerdLoader from '../components/HerdLoader'
@@ -46,9 +47,10 @@ const PRODUCTION_STATUS_LABEL: Record<string, { label: string; color: string }> 
 }
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  const { t } = useI18n()
   return (
     <div>
-      <Text size="xs" c="dimmed">{label}</Text>
+      <Text size="xs" c="dimmed">{t(label)}</Text>
       <Text fw={600} component="div">{value}</Text>
       {sub && <Text size="xs" c="dimmed" mt={2}>{sub}</Text>}
     </div>
@@ -56,6 +58,7 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
 }
 
 export default function LotDetail() {
+  const { t, locale } = useI18n()
   const { id, lotNo } = useParams<{ id?: string; lotNo?: string }>()
   const endpoint = id ? `/lots/${id}/detail` : lotNo ? `/lots/by-no/${encodeURIComponent(lotNo)}/detail` : null
 
@@ -70,12 +73,12 @@ export default function LotDetail() {
     const notFound = error instanceof ApiError && error.status === 404
     return (
       <Stack>
-        <Alert color="red" title={notFound ? 'Lot bulunamadı' : 'Lot detayı yüklenemedi'}>
-          {notFound ? `"${lotNo ?? id}" numaralı lot sistemde kayıtlı değil.` : error.message}
+        <Alert color="red" title={notFound ? t('Lot bulunamadı') : t('Lot detayı yüklenemedi')}>
+          {notFound ? t('"{ref}" numaralı lot sistemde kayıtlı değil.', { ref: lotNo ?? id ?? '' }) : error.message}
         </Alert>
         <Group>
           <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} component={Link} to="/lotlar">
-            Lotlara dön
+            {t('Lotlara dön')}
           </Button>
         </Group>
       </Stack>
@@ -92,7 +95,7 @@ export default function LotDetail() {
     <Stack gap="md">
       <PageHeader
         mb="xs"
-        eyebrow={<><Anchor component={Link} to="/lotlar" size="sm">Lotlar</Anchor> · {lot.item_name} ({lot.item_code})</>}
+        eyebrow={<><Anchor component={Link} to="/lotlar" size="sm">{t('Lotlar')}</Anchor> · {lot.item_name} ({lot.item_code})</>}
         title={lot.lot_no}
         badges={(
           <>
@@ -103,10 +106,10 @@ export default function LotDetail() {
         actions={(
           <>
             <Button variant="subtle" leftSection={<IconRoute size={16} />} component={Link} to={`/izlenebilirlik?lot_id=${lot.id}`}>
-              İzlenebilirlik
+              {t('İzlenebilirlik')}
             </Button>
             <Button variant="subtle" leftSection={<IconHistory size={16} />} component={Link} to={`/stok-hareketleri?lot_id=${lot.id}`}>
-              Stok Hareketleri
+              {t('Stok Hareketleri')}
             </Button>
           </>
         )}
@@ -119,7 +122,7 @@ export default function LotDetail() {
       )}
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Lot Özeti</Text>
+        <Text fw={600} mb="sm">{t('Lot Özeti')}</Text>
         <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
           <Stat label="Ürün" value={lot.item_name} sub={lot.item_code} />
           <Stat
@@ -127,32 +130,36 @@ export default function LotDetail() {
             value={data.root_lot ? (
               <>
                 <LotLink lotId={data.root_lot.id} lotNo={data.root_lot.lot_no} />
-                {data.root_lot.id === lot.id && <Text span size="xs" c="dimmed" ml={6}>(bu lot)</Text>}
+                {data.root_lot.id === lot.id && <Text span size="xs" c="dimmed" ml={6}>({t('bu lot')})</Text>}
               </>
             ) : '—'}
-            sub={data.root_lot ? `${data.root_lot.item_name}${data.root_lot.invoice_no ? ` · Fatura ${data.root_lot.invoice_no}` : ''}` : undefined}
+            sub={data.root_lot
+              ? (data.root_lot.invoice_no
+                ? t('{item} · Fatura {invoice}', { item: data.root_lot.item_name, invoice: data.root_lot.invoice_no })
+                : data.root_lot.item_name)
+              : undefined}
           />
-          <Stat label="Eldeki Miktar" value={qty(lot.qty_on_hand ?? '0', lot.uom)} sub={`İlk: ${qty(lot.initial_qty, lot.uom)}`} />
+          <Stat label="Eldeki Miktar" value={qty(lot.qty_on_hand ?? '0', lot.uom)} sub={t('İlk: {qty}', { qty: qty(lot.initial_qty, lot.uom) })} />
           <Stat label="Birim Maliyet" value={unitCost(lot.unit_cost)} />
           <Stat label="Tedarikçi" value={lot.supplier_name ?? '—'} />
-          <Stat label="Kaynak" value={ORIGIN_LABEL[lot.origin_type] ?? lot.origin_type} />
+          <Stat label="Kaynak" value={ORIGIN_LABEL[lot.origin_type] ? t(ORIGIN_LABEL[lot.origin_type]) : lot.origin_type} />
           <Stat label="Giriş / Üretim Tarihi" value={lot.received_or_produced_at} />
           <Stat label="SKT" value={lot.expiry_date ?? '—'} />
         </SimpleGrid>
 
         {lot.purchase && (
           <>
-            <Divider my="md" label="Alış Belgesi" labelPosition="left" />
+            <Divider my="md" label={t('Alış Belgesi')} labelPosition="left" />
             <Group gap="lg" wrap="wrap">
               <Text size="sm">
-                Fiş: <Anchor component={Link} to={`/alislar/${lot.purchase.receipt_id}`}>{lot.purchase.doc_no}</Anchor>
+                {t('Fiş:')} <Anchor component={Link} to={`/alislar/${lot.purchase.receipt_id}`}>{lot.purchase.doc_no}</Anchor>
               </Text>
-              <Text size="sm" c="dimmed">Fatura: {lot.purchase.invoice_no ?? '—'}</Text>
-              <Text size="sm" c="dimmed">Birim fiyat: {unitCost(lot.purchase.unit_price)}</Text>
-              <Text size="sm" c="dimmed">Hesaplanan: {money(lot.purchase.line_total)}</Text>
+              <Text size="sm" c="dimmed">{t('Fatura:')} {lot.purchase.invoice_no ?? '—'}</Text>
+              <Text size="sm" c="dimmed">{t('Birim fiyat:')} {unitCost(lot.purchase.unit_price)}</Text>
+              <Text size="sm" c="dimmed">{t('Hesaplanan:')} {money(lot.purchase.line_total)}</Text>
               {lot.purchase.declared_line_total != null && (
                 <Text size="sm" c={lot.purchase.has_mismatch ? 'red' : 'dimmed'}>
-                  Beyan: {money(lot.purchase.declared_line_total)}
+                  {t('Beyan:')} {money(lot.purchase.declared_line_total)}
                 </Text>
               )}
             </Group>
@@ -161,7 +168,7 @@ export default function LotDetail() {
 
         {lot.balances && lot.balances.length > 0 && (
           <>
-            <Divider my="md" label="Depo Bakiyeleri" labelPosition="left" />
+            <Divider my="md" label={t('Depo Bakiyeleri')} labelPosition="left" />
             <Table withTableBorder>
               <Table.Thead>
                 <Table.Tr>
@@ -183,10 +190,10 @@ export default function LotDetail() {
       </Card>
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Hayvan Kökeni</Text>
+        <Text fw={600} mb="sm">{t('Hayvan Kökeni')}</Text>
         {data.animal_origins.length === 0 ? (
           <Text size="sm" c="dimmed">
-            Bu lot bir hayvan alım fişine bağlı değil (doğrudan alış veya harici hammadde).
+            {t('Bu lot bir hayvan alım fişine bağlı değil (doğrudan alış veya harici hammadde).')}
           </Text>
         ) : (
           <Stack gap="md">
@@ -196,7 +203,7 @@ export default function LotDetail() {
                 <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="xs">
                   <Group gap="sm" wrap="wrap">
                     <Text fw={600}>
-                      Fiş: <Anchor component={Link} to={`/hayvan-girisi/${o.intake_id}`}>{o.intake_no}</Anchor>
+                      {t('Fiş:')} <Anchor component={Link} to={`/hayvan-girisi/${o.intake_id}`}>{o.intake_no}</Anchor>
                     </Text>
                     <Text size="sm" c="dimmed">{speciesText(o.species, o.carcass_kind)}</Text>
                     <StatusText>{INTAKE_MODE_LABEL[o.mode]}</StatusText>
@@ -206,17 +213,17 @@ export default function LotDetail() {
                 <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
                   <Stat label="Tedarikçi" value={o.supplier_name} />
                   <Stat label="Fatura No" value={o.invoice_no ?? '—'} />
-                  <Stat label="Tartım Tarihi" value={new Date(o.weighed_at).toLocaleString('tr-TR')} />
+                  <Stat label="Tartım Tarihi" value={new Date(o.weighed_at).toLocaleString(locale)} />
                   <Stat
                     label="Karkas Ağırlığı"
                     value={o.carcass_weight_kg
-                      ? `${qty(o.carcass_weight_kg, 'kg')}${o.carcass_state ? ` (${CARCASS_STATE_LABEL[o.carcass_state]})` : ''}`
+                      ? `${qty(o.carcass_weight_kg, 'kg')}${o.carcass_state ? ` (${t(CARCASS_STATE_LABEL[o.carcass_state])})` : ''}`
                       : '—'}
                   />
                   <Stat label="Toplam Maliyet" value={money(o.total_cost)} />
-                  <Stat label="Cinsiyet" value={o.sex ? SEX_LABEL[o.sex] : '—'} />
+                  <Stat label="Cinsiyet" value={o.sex ? t(SEX_LABEL[o.sex]) : '—'} />
                   <Stat label="Yaş Sınıfı" value={o.age_class ? ageClassLabel(o.species, o.age_class, o.sex) : '—'} />
-                  <Stat label="Yağlılık" value={o.fat_class ? FAT_CLASS_LABEL[o.fat_class] : '—'} />
+                  <Stat label="Yağlılık" value={o.fat_class ? t(FAT_CLASS_LABEL[o.fat_class]) : '—'} />
                   <Stat label="Hayvan Lotu" value={<LotLink lotId={o.lot_id} lotNo={o.lot_no} />} />
                 </SimpleGrid>
               </div>
@@ -227,7 +234,7 @@ export default function LotDetail() {
 
       {data.sibling_lots.length > 0 && (
         <Card withBorder>
-          <Text fw={600} mb="sm">Aynı Hayvanın / Kök Lotun Kardeş Parçaları ({data.sibling_lots.length})</Text>
+          <Text fw={600} mb="sm">{t('Aynı Hayvanın / Kök Lotun Kardeş Parçaları ({count})', { count: data.sibling_lots.length })}</Text>
           <Table.ScrollContainer minWidth={600} type="native">
             <Table striped highlightOnHover withTableBorder>
               <Table.Thead>
@@ -249,7 +256,7 @@ export default function LotDetail() {
                     </Table.Td>
                     <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                       <Text size="sm">{qty(s.qty_on_hand, s.uom)}</Text>
-                      <Text size="xs" c="dimmed">ilk {qty(s.initial_qty, s.uom)}</Text>
+                      <Text size="xs" c="dimmed">{t('ilk {qty}', { qty: qty(s.initial_qty, s.uom) })}</Text>
                     </Table.Td>
                     <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{unitCost(s.unit_cost)}</Table.Td>
                     <Table.Td><LotStatusBadge status={s.status} /></Table.Td>
@@ -263,11 +270,11 @@ export default function LotDetail() {
 
       {(data.cutting_orders.length > 0 || data.production_orders.length > 0) && (
         <Card withBorder>
-          <Text fw={600} mb="sm">İlişkili Parçalama ve Dış Üretim Emirleri</Text>
+          <Text fw={600} mb="sm">{t('İlişkili Parçalama ve Dış Üretim Emirleri')}</Text>
           <Stack gap="md">
             {data.cutting_orders.length > 0 && (
               <div>
-                <Text size="sm" c="dimmed" mb="xs">Parçalama Emirleri</Text>
+                <Text size="sm" c="dimmed" mb="xs">{t('Parçalama Emirleri')}</Text>
                 <Table striped highlightOnHover withTableBorder>
                   <Table.Thead>
                     <Table.Tr>
@@ -287,7 +294,7 @@ export default function LotDetail() {
                           <Table.Td><Anchor component={Link} to={`/parcalama/${c.id}`}>{c.order_no}</Anchor></Table.Td>
                           <Table.Td>{c.recipe_name}</Table.Td>
                           <Table.Td><StatusText color={role.color}>{role.label}</StatusText></Table.Td>
-                          <Table.Td>{new Date(c.cut_at).toLocaleString('tr-TR')}</Table.Td>
+                          <Table.Td>{new Date(c.cut_at).toLocaleString(locale)}</Table.Td>
                           <Table.Td><StatusText color={st.color}>{st.label}</StatusText></Table.Td>
                         </Table.Tr>
                       )
@@ -299,7 +306,7 @@ export default function LotDetail() {
 
             {data.production_orders.length > 0 && (
               <div>
-                <Text size="sm" c="dimmed" mb="xs">Dış Üretim Emirleri</Text>
+                <Text size="sm" c="dimmed" mb="xs">{t('Dış Üretim Emirleri')}</Text>
                 <Table striped highlightOnHover withTableBorder>
                   <Table.Thead>
                     <Table.Tr>
@@ -332,16 +339,16 @@ export default function LotDetail() {
 
       <Card withBorder>
         <Group justify="space-between" mb="sm" wrap="wrap">
-          <Text fw={600}>İzlenebilirlik Özeti</Text>
+          <Text fw={600}>{t('İzlenebilirlik Özeti')}</Text>
           <Button variant="subtle" size="compact-sm" leftSection={<IconRoute size={14} />} component={Link} to={`/izlenebilirlik?lot_id=${lot.id}`}>
-            Tam soy ağacını gör
+            {t('Tam soy ağacını gör')}
           </Button>
         </Group>
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
           <div>
-            <Text size="sm" fw={500} mb="xs">Geri İzleme (Kaynaklar: {backwardSources.length})</Text>
+            <Text size="sm" fw={500} mb="xs">{t('Geri İzleme (Kaynaklar: {count})', { count: backwardSources.length })}</Text>
             {backwardSources.length === 0 ? (
-              <Text size="sm" c="dimmed">Kaynak lot kaydı yok.</Text>
+              <Text size="sm" c="dimmed">{t('Kaynak lot kaydı yok.')}</Text>
             ) : (
               <Table withTableBorder fz="sm">
                 <Table.Thead>
@@ -367,10 +374,10 @@ export default function LotDetail() {
           </div>
           <div>
             <Text size="sm" fw={500} mb="xs">
-              İleri İzleme (Lotlar: {forwardNodes.length}, Müşteriler: {forwardCustomers.length})
+              {t('İleri İzleme (Lotlar: {lots}, Müşteriler: {customers})', { lots: forwardNodes.length, customers: forwardCustomers.length })}
             </Text>
             {forwardNodes.length === 0 && forwardCustomers.length === 0 ? (
-              <Text size="sm" c="dimmed">İleri zincirde lot veya müşteri kaydı yok.</Text>
+              <Text size="sm" c="dimmed">{t('İleri zincirde lot veya müşteri kaydı yok.')}</Text>
             ) : (
               <Stack gap="sm">
                 {forwardNodes.length > 0 && (
@@ -422,9 +429,9 @@ export default function LotDetail() {
       </Card>
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Son Stok Hareketleri ({data.movements.length})</Text>
+        <Text fw={600} mb="sm">{t('Son Stok Hareketleri ({count})', { count: data.movements.length })}</Text>
         {data.movements.length === 0 ? (
-          <Text size="sm" c="dimmed">Stok hareketi yok.</Text>
+          <Text size="sm" c="dimmed">{t('Stok hareketi yok.')}</Text>
         ) : (
           <Table.ScrollContainer minWidth={600} type="native">
             <Table striped highlightOnHover withTableBorder>
@@ -440,8 +447,8 @@ export default function LotDetail() {
               <Table.Tbody>
                 {data.movements.map((m) => (
                   <Table.Tr key={m.id}>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{new Date(m.created_at).toLocaleString('tr-TR')}</Table.Td>
-                    <Table.Td>{MOVEMENT_LABEL[m.movement_type] ?? m.movement_type}</Table.Td>
+                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{new Date(m.created_at).toLocaleString(locale)}</Table.Td>
+                    <Table.Td>{MOVEMENT_LABEL[m.movement_type] ? t(MOVEMENT_LABEL[m.movement_type]) : m.movement_type}</Table.Td>
                     <Table.Td ta="right" c={m.qty.startsWith('-') ? 'red' : undefined} style={{ whiteSpace: 'nowrap' }}>
                       {qty(m.qty, lot.uom)}
                     </Table.Td>

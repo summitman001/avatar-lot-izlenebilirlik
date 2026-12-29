@@ -2,6 +2,7 @@
 // sozlesmenin parcasidir, Android ve testler bunlara dayanir; bu yuzden API'de degil, burada cevrilir.
 import type { CuttingAllocationMethod, ExpenseGroup } from './api'
 import { num } from './format'
+import { t } from './i18n'
 
 const ROW_LABEL: Record<string, string> = {
   inputs: 'girdi satırı', lines: 'satır', returns: 'iade satırı', outputs: 'çıktı satırı',
@@ -117,9 +118,9 @@ const ALERT_TYPE_LABEL: Record<string, string> = {
   NEGATIVE_STOCK_OFFLINE: 'Çevrimdışı eksi stok',
   LOT_BLOCKED_AT_SALE: 'Bloke lot satışı',
 }
-export const alertTypeLabel = (code: string) => ALERT_TYPE_LABEL[code] ?? code
+export const alertTypeLabel = (code: string) => (ALERT_TYPE_LABEL[code] ? t(ALERT_TYPE_LABEL[code]) : code)
 
-export const warningLabel = (code: string) => WARNING_LABEL[code] ?? code
+export const warningLabel = (code: string) => (WARNING_LABEL[code] ? t(WARNING_LABEL[code]) : code)
 
 // Faz 3 değer kümeleri (docs/faz3-eksikler-gorev-dosyasi.md 3.1). Sıra, açılır listelerdeki sıradır.
 export const ALLOCATION_METHOD_LABEL: Record<CuttingAllocationMethod, string> = {
@@ -129,7 +130,7 @@ export const ALLOCATION_METHOD_LABEL: Record<CuttingAllocationMethod, string> = 
 const ANIMAL_TYPE_LABEL: Record<string, string> = {
   lamb: 'Kuzu', beef_boneless: 'Tosun (Kemiksiz)', beef_bone_in: 'Tosun (Kemikli)',
 }
-export const animalTypeLabel = (code: string) => ANIMAL_TYPE_LABEL[code] ?? code
+export const animalTypeLabel = (code: string) => (ANIMAL_TYPE_LABEL[code] ? t(ANIMAL_TYPE_LABEL[code]) : code)
 export const ANIMAL_TYPE_OPTIONS = Object.entries(ANIMAL_TYPE_LABEL).map(([value, label]) => ({ value, label }))
 
 export const EXPENSE_GROUP_LABEL: Record<ExpenseGroup, string> = { producer: 'Üretici gideri', overhead: 'Genel gider' }
@@ -157,19 +158,19 @@ export const EXPENSE_CATEGORIES: Record<ExpenseGroup, { value: string; label: st
 }
 const EXPENSE_CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
   Object.values(EXPENSE_CATEGORIES).flat().map((c) => [c.value, c.label]))
-export const expenseCategoryLabel = (code: string) => EXPENSE_CATEGORY_LABEL[code] ?? code
+export const expenseCategoryLabel = (code: string) => (EXPENSE_CATEGORY_LABEL[code] ? t(EXPENSE_CATEGORY_LABEL[code]) : code)
 
 const PROCESS_LABEL: Record<string, string> = {
   production: 'Dış üretim', cutting: 'Parçalama', reprocess: 'Yeniden işleme', repack: 'Yeniden paketleme',
 }
-export const processLabel = (code: string | null | undefined) => (code ? PROCESS_LABEL[code] ?? code : '—')
+export const processLabel = (code: string | null | undefined) => (code ? (PROCESS_LABEL[code] ? t(PROCESS_LABEL[code]) : code) : '—')
 
 const REF_TYPE_LABEL: Record<string, string> = {
   purchase_receipt: 'Alış', production_order: 'Dış üretim', cutting_order: 'Parçalama', reprocess_order: 'Yeniden işleme',
   sales_order: 'Satış', sales_line: 'Satış', shipment: 'Sevkiyat', customer_return: 'İade', stock_transfer: 'Transfer',
   recall: 'Geri çağırma', adjustment: 'Düzeltme', movement: 'Stok hareketi', stock_movement: 'Stok hareketi',
 }
-export const refTypeLabel = (code: string) => REF_TYPE_LABEL[code] ?? code
+export const refTypeLabel = (code: string) => (REF_TYPE_LABEL[code] ? t(REF_TYPE_LABEL[code]) : code)
 
 const MODEL_LABEL: Record<string, string> = {
   production_baseline_supplier_mean: 'Temel model (tedarikçi ortalaması)',
@@ -179,7 +180,7 @@ const MODEL_LABEL: Record<string, string> = {
   cutting_ridge_multi: 'Ridge regresyon',
   cutting_gbm_multi: 'Gradient boosting',
 }
-export const modelLabel = (name: string) => MODEL_LABEL[name] ?? name
+export const modelLabel = (name: string) => (MODEL_LABEL[name] ? t(MODEL_LABEL[name]) : name)
 
 // OCR uyarilari "KOD: aciklama" bicimindedir; kod atilir, yalnizca aciklama gosterilir.
 export const ocrWarning = (w: string) => humanizeMessage(w.replace(/^[A-Z_]+:\s*/, ''))

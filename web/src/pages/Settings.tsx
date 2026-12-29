@@ -5,6 +5,7 @@ import { PageHeader } from '../components/Page'
 import { apiGet, apiPut, type AppSettings, type ChatModel, type CuttingAllocationMethod, type List } from '../lib/api'
 import { ALLOCATION_METHOD_LABEL } from '../lib/messages'
 import HerdLoader from '../components/HerdLoader'
+import { useI18n } from '../lib/i18n'
 
 const METHOD_HELP: Record<CuttingAllocationMethod, string> = {
   quantity: 'Alış maliyeti parçalara ağırlıkları oranında dağıtılır; her parçanın kg maliyeti aynı olur.',
@@ -13,10 +14,11 @@ const METHOD_HELP: Record<CuttingAllocationMethod, string> = {
 }
 
 export default function Settings() {
+  const { t } = useI18n()
   const { data, isLoading, error } = useQuery({ queryKey: ['settings'], queryFn: () => apiGet<AppSettings>('/settings') })
   return (
     <>
-      <PageHeader eyebrow="Tüm kullanıcılar için geçerli varsayılanlar" title="Ayarlar" />
+      <PageHeader eyebrow={t('Tüm kullanıcılar için geçerli varsayılanlar')} title={t('Ayarlar')} />
       {error && <Alert color="red">{error.message}</Alert>}
       {isLoading && <HerdLoader />}
       {data && <Stack><SettingsForm initial={data} /><AssistantForm initial={data} /></Stack>}
@@ -25,6 +27,7 @@ export default function Settings() {
 }
 
 function SettingsForm({ initial }: { initial: AppSettings }) {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const [method, setMethod] = useState(initial.cutting_default_allocation_method)
   const [tolerance, setTolerance] = useState<number | ''>(Number(initial.cutting_weight_tolerance_kg))
@@ -39,22 +42,22 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
   return (
     <Card withBorder maw={720}>
       <Stack>
-        <Title order={3}>Parçalama</Title>
+        <Title order={3}>{t('Parçalama')}</Title>
         <Radio.Group
-          label="Varsayılan maliyet dağıtım yöntemi"
-          description="Yeni parçalama emrinde seçili gelir; emir taslakken değiştirilebilir."
+          label={t('Varsayılan maliyet dağıtım yöntemi')}
+          description={t('Yeni parçalama emrinde seçili gelir; emir taslakken değiştirilebilir.')}
           value={method}
           onChange={(v) => { setMethod(v as CuttingAllocationMethod); save.reset() }}
         >
           <Stack gap="sm" mt="xs">
             {(Object.keys(ALLOCATION_METHOD_LABEL) as CuttingAllocationMethod[]).map((m) => (
-              <Radio key={m} value={m} label={ALLOCATION_METHOD_LABEL[m]} description={METHOD_HELP[m]} />
+              <Radio key={m} value={m} label={t(ALLOCATION_METHOD_LABEL[m])} description={t(METHOD_HELP[m])} />
             ))}
           </Stack>
         </Radio.Group>
         <NumberInput
-          label="Ağırlık dengesi toleransı (kg)"
-          description="Giriş ağırlığı ile parçaların toplamı arasında bu kadar fark olsa da emir kapatılabilir. Önerilen: 0,050 kg."
+          label={t('Ağırlık dengesi toleransı (kg)')}
+          description={t('Giriş ağırlığı ile parçaların toplamı arasında bu kadar fark olsa da emir kapatılabilir. Önerilen: 0,050 kg.')}
           maw={320}
           min={0}
           max={5}
@@ -63,12 +66,12 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
           fixedDecimalScale
           value={tolerance}
           onChange={(v) => { setTolerance(v === '' ? '' : Number(v)); save.reset() }}
-          error={tolerance === '' ? 'Tolerans boş bırakılamaz (0 ile 5 kg arası)' : undefined}
+          error={tolerance === '' ? t('Tolerans boş bırakılamaz (0 ile 5 kg arası)') : undefined}
         />
         {save.error && <Alert color="red">{save.error.message}</Alert>}
-        {save.isSuccess && <Alert color="green">Ayarlar kaydedildi.</Alert>}
+        {save.isSuccess && <Alert color="green">{t('Ayarlar kaydedildi.')}</Alert>}
         <Group justify="flex-end">
-          <Button variant="filled" loading={save.isPending} disabled={tolerance === ''} onClick={() => save.mutate()}>Kaydet</Button>
+          <Button variant="filled" loading={save.isPending} disabled={tolerance === ''} onClick={() => save.mutate()}>{t('Kaydet')}</Button>
         </Group>
       </Stack>
     </Card>
@@ -77,6 +80,7 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
 
 // Asistan ayarları (docs/chatbot.md). Kayıtlı anahtar geri gösterilmez; kutu boş bırakılırsa değişmez.
 function AssistantForm({ initial }: { initial: AppSettings }) {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState<string | null>(initial.chatbot_model || null)
@@ -98,19 +102,19 @@ function AssistantForm({ initial }: { initial: AppSettings }) {
         save.mutate({ chatbot_api_key: apiKey.trim() || undefined, chatbot_model: model ?? '' })
       }}>
         <Stack>
-          <Title order={3}>Asistan</Title>
+          <Title order={3}>{t('Asistan')}</Title>
           <PasswordInput
-            label="OpenRouter API anahtarı"
-            placeholder={initial.chatbot_api_key_set ? 'Kayıtlı' : 'sk-or-…'}
+            label={t('OpenRouter API anahtarı')}
+            placeholder={initial.chatbot_api_key_set ? t('Kayıtlı') : 'sk-or-…'}
             autoComplete="off"
             maw={480}
             value={apiKey}
             onChange={(e) => { setApiKey(e.currentTarget.value); save.reset() }}
           />
           <Select
-            label="Model"
-            placeholder={models.isLoading ? 'Modeller yükleniyor' : 'Model seçin'}
-            nothingFoundMessage="Model bulunamadı"
+            label={t('Model')}
+            placeholder={models.isLoading ? t('Modeller yükleniyor') : t('Model seçin')}
+            nothingFoundMessage={t('Model bulunamadı')}
             searchable
             limit={100}
             maw={480}
@@ -120,12 +124,12 @@ function AssistantForm({ initial }: { initial: AppSettings }) {
             error={models.error?.message}
           />
           {save.error && <Alert color="red">{save.error.message}</Alert>}
-          {save.isSuccess && <Alert color="green">Ayarlar kaydedildi.</Alert>}
+          {save.isSuccess && <Alert color="green">{t('Ayarlar kaydedildi.')}</Alert>}
           <Group justify="flex-end">
             {initial.chatbot_api_key_set && (
-              <Button color="red" disabled={save.isPending} onClick={() => save.mutate({ chatbot_api_key: '' })}>Anahtarı sil</Button>
+              <Button color="red" disabled={save.isPending} onClick={() => save.mutate({ chatbot_api_key: '' })}>{t('Anahtarı sil')}</Button>
             )}
-            <Button type="submit" variant="filled" loading={save.isPending} disabled={!apiKey.trim() && !model}>Kaydet</Button>
+            <Button type="submit" variant="filled" loading={save.isPending} disabled={!apiKey.trim() && !model}>{t('Kaydet')}</Button>
           </Group>
         </Stack>
       </form>

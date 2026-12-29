@@ -10,28 +10,31 @@ import { LotLink } from '../components/LotLink'
 import { LOT_STATUS as STATUS, LotReason, LotStatusBadge } from '../components/LotStatus'
 import { ApiError, apiGet, apiPost, type List, type Lot, type StockMovement, type StockTransfer, type Warehouse } from '../lib/api'
 import { money, qty as fmtQty, unitCost } from '../lib/format'
+import { t as tr, useI18n } from '../lib/i18n'
 import { uuidv7 } from '../lib/uuid7'
 import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : tr('Bilinmeyen hata')
 }
 
 // Alış belgesinde hesaplanan tutar ile beyan edilen tutar farklıysa (has_mismatch) uyarı rozeti.
 function MismatchBadge({ lot }: { lot: Lot }) {
+  const { t } = useI18n()
   const p = lot.purchase
   if (!p?.has_mismatch) return null
   return (
-    <Tooltip label={`Belge ${p.doc_no}: hesaplanan ${money(p.line_total)} ≠ beyan edilen ${money(p.declared_line_total)}`}>
+    <Tooltip label={t('Belge {docNo}: hesaplanan {calc} ≠ beyan edilen {declared}', { docNo: p.doc_no, calc: money(p.line_total), declared: money(p.declared_line_total) })}>
       <Badge color="red" variant="filled" display="block" mt={4}>
-        Tutar uyuşmazlığı
+        {t('Tutar uyuşmazlığı')}
       </Badge>
     </Tooltip>
   )
 }
 
 export default function Lots() {
+  const { t } = useI18n()
   const [params] = useSearchParams()
   const qc = useQueryClient()
   const [q, setQ] = useState(params.get('q') ?? '')
@@ -87,10 +90,10 @@ export default function Lots() {
           <UnstyledButton className="filter-chip" data-active={onlyMismatch || undefined} aria-pressed={onlyMismatch}
             onClick={() => setOnlyMismatch((v) => !v)}>
             <IconAlertTriangle size={14} color="var(--mantine-color-red-filled)" />
-            Tutar uyuşmazlığı
+            {t('Tutar uyuşmazlığı')}
             {mismatchCount != null && <span className="chip-count">{mismatchCount}</span>}
           </UnstyledButton>
-          <TextInput radius="xl" w={240} leftSection={<IconSearch size={16} />} placeholder="Lot no veya ürün ara"
+          <TextInput radius="xl" w={240} leftSection={<IconSearch size={16} />} placeholder={t('Lot no veya ürün ara')}
             value={q} onChange={(e) => setQ(e.currentTarget.value)} />
         </Group>
       </Group>
@@ -119,10 +122,10 @@ export default function Lots() {
                     <LotLink lotId={lot.id} lotNo={lot.lot_no} />
                     {lot.root_lot_id && lot.root_lot_no && lot.root_lot_id !== lot.id && (
                       <Text size="xs" c="dimmed" mt={2}>
-                        Kök: <LotLink lotId={lot.root_lot_id} lotNo={lot.root_lot_no} />
+                        {t('Kök:')} <LotLink lotId={lot.root_lot_id} lotNo={lot.root_lot_no} />
                       </Text>
                     )}
-                    <Text size="xs" c="dimmed" mt={2}>Giriş {lot.received_or_produced_at}</Text>
+                    <Text size="xs" c="dimmed" mt={2}>{t('Giriş {date}', { date: lot.received_or_produced_at })}</Text>
                     <MismatchBadge lot={lot} />
                   </Table.Td>
                   <Table.Td>
@@ -133,7 +136,7 @@ export default function Lots() {
                   {/* Miktar ve maliyet string olarak biçimlenir; Number'a çevrilmez (lib/format). */}
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                     <Text size="sm">{fmtQty(lot.qty_on_hand, lot.uom)}</Text>
-                    <Text size="xs" c="dimmed">ilk {fmtQty(lot.initial_qty, lot.uom)}</Text>
+                    <Text size="xs" c="dimmed">{t('ilk {qty}', { qty: fmtQty(lot.initial_qty, lot.uom) })}</Text>
                   </Table.Td>
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{unitCost(lot.unit_cost)}</Table.Td>
                   <Table.Td miw={lot.blocked_reason ? 240 : 110}>
@@ -144,25 +147,25 @@ export default function Lots() {
                     <Group gap={2} wrap="nowrap" justify="flex-end">
                       {lot.status === 'blocked' ? (
                         <Button size="compact-sm" variant="subtle" color="brand" leftSection={<IconLockOpen size={14} />} loading={unblock.isPending} onClick={() => unblock.mutate(lot)}>
-                          Aç
+                          {t('Aç')}
                         </Button>
                       ) : lot.status === 'active' ? (
                         <Button size="compact-sm" variant="subtle" color="gold" leftSection={<IconLock size={14} />} onClick={() => { setBlockTarget(lot); open() }}>
-                          Blokla
+                          {t('Blokla')}
                         </Button>
                       ) : null}
                       {lot.status !== 'consumed' && Number(lot.qty_on_hand ?? '0') > 0 && (
                         <>
                           <Button size="compact-sm" variant="subtle" leftSection={<IconArrowsRightLeft size={14} />} onClick={() => setTransferTarget(lot)}>
-                            Transfer
+                            {t('Transfer')}
                           </Button>
                           <Button size="compact-sm" variant="subtle" color="red" leftSection={<IconTrash size={14} />} onClick={() => setWasteTarget(lot)}>
-                            Fire
+                            {t('Fire')}
                           </Button>
                         </>
                       )}
                       <Button size="compact-sm" variant="subtle" color="gray" leftSection={<IconHistory size={14} />} component={Link} to={`/stok-hareketleri?lot_id=${lot.id}`}>
-                        Hareketler
+                        {t('Hareketler')}
                       </Button>
                     </Group>
                   </Table.Td>
@@ -174,14 +177,14 @@ export default function Lots() {
       )}
       {transferTarget && <TransferModal lot={transferTarget} onClose={() => setTransferTarget(null)} />}
       {wasteTarget && <WasteModal lot={wasteTarget} onClose={() => setWasteTarget(null)} />}
-      <Modal opened={opened} onClose={close} title={`Lotu Blokla: ${blockTarget?.lot_no ?? ''}`} size={640}>
+      <Modal opened={opened} onClose={close} title={t('Lotu Blokla: {lotNo}', { lotNo: blockTarget?.lot_no ?? '' })} size={640}>
         <Stack gap="sm">
           <Textarea {...required('Sebep', !!blockReason)} value={blockReason} onChange={(e) => setBlockReason(e.currentTarget.value)} />
           <ModalFoot>
-            <Button onClick={close}>Vazgeç</Button>
+            <Button onClick={close}>{t('Vazgeç')}</Button>
             <Button variant="filled" color="gold" loading={block.isPending} disabled={!blockReason}
               onClick={() => blockTarget && block.mutate(blockTarget)}>
-              Blokla
+              {t('Blokla')}
             </Button>
           </ModalFoot>
         </Stack>
@@ -201,6 +204,7 @@ function ownBalances(lot: Lot | undefined, warehouses: Warehouse[] | undefined) 
 // Depolar arasi transfer: kaynak depo lotun bakiyeli depolarindan secilir. Bloke/geri cagrilmis lot
 // yalnizca karantina deposuna tasinabilir (sunucu da zorlar).
 function TransferModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
+  const { t, locale } = useI18n()
   const qc = useQueryClient()
   const detail = useQuery({ queryKey: ['lot', lot.id], queryFn: () => apiGet<Lot>(`/lots/${lot.id}`) })
   const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => apiGet<List<Warehouse>>('/warehouses') })
@@ -227,26 +231,26 @@ function TransferModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   })
 
   return (
-    <Modal opened onClose={onClose} title={`Depo Transferi: ${lot.lot_no}`} size={640}>
+    <Modal opened onClose={onClose} title={t('Depo Transferi: {lotNo}', { lotNo: lot.lot_no })} size={640}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
         {lot.status !== 'active' && (
-          <Alert color="gold">Lot {STATUS[lot.status].label.toLowerCase()}: yalnızca karantina deposuna taşınabilir.</Alert>
+          <Alert color="gold">{t('Lot {status}: yalnızca karantina deposuna taşınabilir.', { status: t(STATUS[lot.status].label).toLocaleLowerCase(locale) })}</Alert>
         )}
         <FieldRow>
           <Select {...required('Kaynak depo', !!fromId)} value={fromId} onChange={setFromId}
             data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />
           <Select {...required('Hedef depo', !!toId)} value={toId} onChange={setToId}
             data={targets.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))} />
-          <NumberInput {...required(source ? `Miktar (en fazla ${fmtQty(source.qty_on_hand, lot.uom)})` : `Miktar (${lot.uom})`, qty !== '' && qty > 0)}
+          <NumberInput {...required(source ? t('Miktar (en fazla {max})', { max: fmtQty(source.qty_on_hand, lot.uom) }) : t('Miktar ({uom})', { uom: lot.uom }), qty !== '' && qty > 0)}
             min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
-          <TextInput label="Not (isteğe bağlı)" maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
+          <TextInput label={t('Not (isteğe bağlı)')} maxLength={400} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
         </FieldRow>
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
           <Button variant="filled" loading={create.isPending} disabled={!fromId || !toId || qty === '' || qty <= 0}
             onClick={() => create.mutate()}>
-            Transfer et
+            {t('Transfer et')}
           </Button>
         </ModalFoot>
       </Stack>
@@ -257,6 +261,7 @@ function TransferModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
 // Fire kaydı (Görev 3: "fire hareketleri lot bazında kaydedilir"): seçilen depodaki miktar waste_out
 // hareketiyle düşülür. Geri çağrılmış/bloke lotun imhası da buradan kaydedilir.
 function WasteModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const detail = useQuery({ queryKey: ['lot', lot.id], queryFn: () => apiGet<Lot>(`/lots/${lot.id}`) })
   const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => apiGet<List<Warehouse>>('/warehouses') })
@@ -277,21 +282,21 @@ function WasteModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   })
 
   return (
-    <Modal opened onClose={onClose} title={`Fire Kaydı: ${lot.lot_no}`} size={640}>
+    <Modal opened onClose={onClose} title={t('Fire Kaydı: {lotNo}', { lotNo: lot.lot_no })} size={640}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
         <FieldRow>
           <Select {...required('Depo', !!warehouseId)} value={warehouseId} onChange={setWarehouseId}
             data={sources.map((b) => ({ value: b.warehouse_id, label: `${b.warehouse_code} (${fmtQty(b.qty_on_hand, lot.uom)})` }))} />
-          <NumberInput {...required(source ? `Fire miktarı (en fazla ${fmtQty(source.qty_on_hand, lot.uom)})` : `Fire miktarı (${lot.uom})`, qty !== '' && qty > 0)}
+          <NumberInput {...required(source ? t('Fire miktarı (en fazla {max})', { max: fmtQty(source.qty_on_hand, lot.uom) }) : t('Fire miktarı ({uom})', { uom: lot.uom }), qty !== '' && qty > 0)}
             min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
         </FieldRow>
-        <TextInput {...required('Sebep', !!reason.trim())} maxLength={400} placeholder="bozulma, imha, …" value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+        <TextInput {...required('Sebep', !!reason.trim())} maxLength={400} placeholder={t('bozulma, imha, …')} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
           <Button variant="filled" color="red" loading={save.isPending} disabled={!warehouseId || qty === '' || qty <= 0 || !reason.trim()}
             onClick={() => save.mutate()}>
-            Fire kaydet
+            {t('Fire kaydet')}
           </Button>
         </ModalFoot>
       </Stack>

@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { apiPatch, apiPost, type ApiError, type ChatAction as Action } from '../lib/api'
 import { qty } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 export type ActionState = 'done' | 'cancelled'
 
@@ -32,9 +33,11 @@ export const actionNote = (a: Action, state?: ActionState) =>
     state === 'done' ? 'kullanıcı onayladı, kaydedildi' : state ? 'vazgeçildi, kaydedilmedi' : 'henüz onaylanmadı, kaydedilmedi'}]`
 
 export default function ChatAction({ action, state, onState }: { action: Action; state?: ActionState; onState: (s: ActionState) => void }) {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const card = useRef<HTMLDivElement>(null)
   const { title, save } = KINDS[action.type]
+  const label = t(title)
   const confirm = useMutation<unknown, ApiError>({
     meta: { quiet: true },
     mutationFn: () => save(action),
@@ -47,16 +50,16 @@ export default function ChatAction({ action, state, onState }: { action: Action;
   ].filter(([, v]) => v)
 
   return (
-    <div ref={card} className="chat-card" role="group" aria-label={title} tabIndex={-1} data-state={state}>
-      <Text fw={700} size="sm">{title}</Text>
-      <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <div ref={card} className="chat-card" role="group" aria-label={label} tabIndex={-1} data-state={state}>
+      <Text fw={700} size="sm">{label}</Text>
+      <dl>{rows.map(([k, v]) => <div key={k}><dt>{t(k as string)}</dt><dd>{v}</dd></div>)}</dl>
       {confirm.error && !state && <p className="chat-error" role="alert">{confirm.error.message}</p>}
       {state ? (
-        <p className="chat-card-state">{state === 'done' ? <><IconCheck size={16} aria-hidden />Kaydedildi</> : 'Vazgeçildi'}</p>
+        <p className="chat-card-state">{state === 'done' ? <><IconCheck size={16} aria-hidden />{t('Kaydedildi')}</> : t('Vazgeçildi')}</p>
       ) : (
         <Group justify="flex-end" gap="xs">
-          <Button size="xs" disabled={confirm.isPending} onClick={() => { keepFocus(); onState('cancelled') }}>Vazgeç</Button>
-          <Button size="xs" variant="filled" loading={confirm.isPending} onClick={() => { keepFocus(); confirm.mutate() }}>Onayla</Button>
+          <Button size="xs" disabled={confirm.isPending} onClick={() => { keepFocus(); onState('cancelled') }}>{t('Vazgeç')}</Button>
+          <Button size="xs" variant="filled" loading={confirm.isPending} onClick={() => { keepFocus(); confirm.mutate() }}>{t('Onayla')}</Button>
         </Group>
       )}
     </div>

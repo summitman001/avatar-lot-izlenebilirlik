@@ -15,14 +15,16 @@ import {
 import { money, qty } from '../lib/format'
 import { StatusText } from '../components/StatusText'
 import HerdLoader from '../components/HerdLoader'
+import { t, useI18n } from '../lib/i18n'
 
 const INTAKE_LIST_LIMIT = 200
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 export default function AnimalIntakes() {
+  const { t, locale } = useI18n()
   const navigate = useNavigate()
   const [status, setStatus] = useState<string | null>(null)
   const [species, setSpecies] = useState<string | null>(null)
@@ -55,31 +57,31 @@ export default function AnimalIntakes() {
   return (
     <>
       <PageHeader
-        eyebrow="Kesilmiş (karkas) alınan hayvanın tartı fişi"
-        title="Hayvan Alımı"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Hayvan Alımı</Button>}
+        eyebrow={t('Kesilmiş (karkas) alınan hayvanın tartı fişi')}
+        title={t('Hayvan Alımı')}
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>{t('Yeni Hayvan Alımı')}</Button>}
       />
       <Group mb="md" gap="lg">
         <FilterChips
           value={species}
           onChange={setSpecies}
-          allLabel="Tüm türler"
+          allLabel={t('Tüm türler')}
           allCount={forSpecies?.length}
           options={(Object.keys(SPECIES_LABEL) as AnimalSpecies[]).map((s) => ({
-            value: s, label: SPECIES_LABEL[s], count: bySpecies[s] ?? 0,
+            value: s, label: t(SPECIES_LABEL[s]), count: bySpecies[s] ?? 0,
           }))}
         />
         <FilterChips
           value={status}
           onChange={setStatus}
-          allLabel="Tüm durumlar"
+          allLabel={t('Tüm durumlar')}
           allCount={forStatus?.length}
           options={(Object.keys(INTAKE_STATUS) as AnimalIntakeStatus[])
             // "Kesildi" yalnızca canlı fişte oluşur.
             .filter((s) => s !== 'slaughtered' || hasSlaughtered)
             .map((s) => ({
               value: s,
-              label: INTAKE_STATUS[s].label,
+              label: t(INTAKE_STATUS[s].label),
               count: byStatus[s] ?? 0,
               color: INTAKE_STATUS[s].color,
             }))}
@@ -91,14 +93,14 @@ export default function AnimalIntakes() {
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Fiş No</Table.Th>
-              <Table.Th>Tür</Table.Th>
-              <Table.Th>Tartım tarihi</Table.Th>
-              <Table.Th>Tedarikçi</Table.Th>
-              <Table.Th ta="right">Ağırlık</Table.Th>
-              <Table.Th ta="right">Toplam maliyet</Table.Th>
-              <Table.Th>Durum</Table.Th>
-              <Table.Th>Lot</Table.Th>
+              <Table.Th>{t('Fiş No')}</Table.Th>
+              <Table.Th>{t('Tür')}</Table.Th>
+              <Table.Th>{t('Tartım tarihi')}</Table.Th>
+              <Table.Th>{t('Tedarikçi')}</Table.Th>
+              <Table.Th ta="right">{t('Ağırlık')}</Table.Th>
+              <Table.Th ta="right">{t('Toplam maliyet')}</Table.Th>
+              <Table.Th>{t('Durum')}</Table.Th>
+              <Table.Th>{t('Lot')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -110,16 +112,16 @@ export default function AnimalIntakes() {
               >
                 <Table.Td>{a.intake_no}</Table.Td>
                 <Table.Td style={{ whiteSpace: 'nowrap' }}>{speciesText(a.species, a.carcass_kind)}</Table.Td>
-                <Table.Td>{new Date(a.weighed_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</Table.Td>
+                <Table.Td>{new Date(a.weighed_at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</Table.Td>
                 <Table.Td>{a.supplier_name}</Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                   {a.mode === 'live'
-                    ? `${qty(a.live_weight_kg)} kg canlı`
-                    : `${qty(a.carcass_weight_kg)} kg karkas`}
+                    ? t('{weight} kg canlı', { weight: qty(a.live_weight_kg) })
+                    : t('{weight} kg karkas', { weight: qty(a.carcass_weight_kg) })}
                 </Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{money(a.total_cost)}</Table.Td>
                 <Table.Td>
-                  <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
+                  <StatusText color={INTAKE_STATUS[a.status].color}>{t(INTAKE_STATUS[a.status].label)}</StatusText>
                 </Table.Td>
                 <Table.Td>
                   {a.lot_no ? <LotLink lotId={a.lot_id} lotNo={a.lot_no} /> : '—'}

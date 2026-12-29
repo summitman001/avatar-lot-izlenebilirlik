@@ -6,6 +6,7 @@ import type {
   CarcassKind, CarcassState, CutType, FatClass, IntakePartKey, PriceBasis,
 } from './api'
 import { num } from './format'
+import { t } from './i18n'
 
 export const INTAKE_MODE_LABEL: Record<AnimalIntakeMode, string> = {
   carcass: 'Kesilmiş (karkas)',
@@ -31,7 +32,7 @@ export const CARCASS_KIND_LABEL: Record<CarcassKind, string> = {
 
 /** "Dana · Kemikli" gibi; koyunda yalnız tür. */
 export function speciesText(species: AnimalSpecies, kind: CarcassKind | null): string {
-  return kind ? `${SPECIES_LABEL[species]} · ${CARCASS_KIND_LABEL[kind]}` : SPECIES_LABEL[species]
+  return kind ? `${t(SPECIES_LABEL[species])} · ${t(CARCASS_KIND_LABEL[kind])}` : t(SPECIES_LABEL[species])
 }
 
 export const PRICE_BASIS_LABEL: Record<PriceBasis, string> = {
@@ -64,12 +65,12 @@ export const AGE_CLASS_LABEL: Record<AnimalSpecies, Record<AgeClass, string>> = 
 
 /** Sığırda yaş sınıfı adı seçilen cinsiyete göre değişir (Erkek: Dana/Tosun, Dişi: Düve/İnek). */
 export function ageClassLabel(species: AnimalSpecies, ageClass: AgeClass, sex?: AnimalSex | '' | null): string {
-  if (species !== 'beef') return AGE_CLASS_LABEL[species][ageClass]
-  if (ageClass === 'young') return AGE_CLASS_LABEL.beef.young
+  if (species !== 'beef') return t(AGE_CLASS_LABEL[species][ageClass])
+  if (ageClass === 'young') return t(AGE_CLASS_LABEL.beef.young)
   if (ageClass === 'yearling') {
-    return sex === 'female' ? 'Düve (12–24 ay)' : sex === 'male' ? 'Dana (12–24 ay)' : 'Dana / Düve (12–24 ay)'
+    return t(sex === 'female' ? 'Düve (12–24 ay)' : sex === 'male' ? 'Dana (12–24 ay)' : 'Dana / Düve (12–24 ay)')
   }
-  return sex === 'female' ? 'İnek (24 aydan büyük)' : sex === 'male' ? 'Tosun (24 aydan büyük)' : 'Tosun / İnek (24 aydan büyük)'
+  return t(sex === 'female' ? 'İnek (24 aydan büyük)' : sex === 'male' ? 'Tosun (24 aydan büyük)' : 'Tosun / İnek (24 aydan büyük)')
 }
 
 export const FAT_CLASS_LABEL: Record<FatClass, string> = {

@@ -5,6 +5,7 @@ import { Anchor, Group, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { apiGet, type List, type Lot, type Recall } from '../lib/api'
+import { t } from '../lib/i18n'
 import { StatusText } from './StatusText'
 
 export const LOT_STATUS: Record<Lot['status'], { label: string; color: string }> = {
@@ -18,7 +19,7 @@ const isHeld = (status: string) => status === 'recalled' || status === 'blocked'
 
 export function LotStatusBadge({ status, size }: { status: Lot['status']; size?: 'xs' | 'sm' }) {
   const s = LOT_STATUS[status] ?? { label: status, color: 'gray' }
-  return <StatusText color={status === 'active' ? 'green' : 'gray'} critical={isHeld(status)} size={size}>{s.label}</StatusText>
+  return <StatusText color={status === 'active' ? 'green' : 'gray'} critical={isHeld(status)} size={size}>{t(s.label)}</StatusText>
 }
 
 // "RCL-2026-001: sebep" → { recallNo, text }. Elle bloklamada numara yoktur.

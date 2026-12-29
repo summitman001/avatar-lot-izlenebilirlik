@@ -1,14 +1,16 @@
 // Form pencerelerinin ortak parçaları. Yerleşim sınıfları (modal-grid, modal-col, modal-side) app.css'te.
 import { Group, SimpleGrid, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
+import { tNode, useI18n } from '../lib/i18n'
 
 // Boşken kırmızı "- Zorunlu", dolunca yeşil tik.
 export function RequiredLabel({ label, filled }: { label: ReactNode; filled: boolean }) {
+  const { t } = useI18n()
   return (
     <span className="req-label">
-      <span>{label}</span>
+      <span>{tNode(label)}</span>
       <span className="req-status" data-filled={filled || undefined}>
-        <span className="req-tag" aria-hidden={filled}>- Zorunlu</span>
+        <span className="req-tag" aria-hidden={filled}>- {t('Zorunlu')}</span>
         <span className="req-check" aria-hidden={!filled}>
           <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
             <circle className="req-check-ring" cx="8" cy="8" r="6.8" />

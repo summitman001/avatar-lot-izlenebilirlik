@@ -7,6 +7,7 @@ import { IconChevronDown, IconX } from '@tabler/icons-react'
 import {
   createContext, forwardRef, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState,
 } from 'react'
+import { getLocale, t, tNode, useI18n } from '../lib/i18n'
 
 const EMPTY_VAL = '(Boş)'
 
@@ -85,7 +86,7 @@ function formatDateTr(iso: string): string {
 function formatMonthTr(ym: string): string {
   const [y, m] = ym.split('-')
   const idx = Number(m) - 1
-  return y && idx >= 0 && idx < 12 ? `${MONTHS_TR[idx]} ${y}` : ym
+  return y && idx >= 0 && idx < 12 ? `${t(MONTHS_TR[idx])} ${y}` : ym
 }
 
 function monthBounds(ym: string): DateFilter {
@@ -109,8 +110,8 @@ function localIsoDate(offsetDays = 0): string {
 function formatDateRangeLabel(df: DateFilter): string {
   if (df.from && df.to && df.from === df.to) return formatDateTr(df.from)
   if (df.from && df.to) return `${formatDateTr(df.from)} – ${formatDateTr(df.to)}`
-  if (df.from) return `${formatDateTr(df.from)} ve sonrası`
-  if (df.to) return `${formatDateTr(df.to)} ve öncesi`
+  if (df.from) return `${formatDateTr(df.from)} ${t('ve sonrası')}`
+  if (df.to) return `${formatDateTr(df.to)} ${t('ve öncesi')}`
   return ''
 }
 
@@ -390,21 +391,21 @@ const TableRoot = forwardRef<HTMLTableElement, FilterableTableProps>(function Ta
   return (
     <TableFilterContext.Provider value={ctxValue}>
       {filterable && activeEntries.length > 0 && (
-        <div className="table-filter-bar no-print" role="region" aria-label="Aktif tablo filtreleri">
+        <div className="table-filter-bar no-print" role="region" aria-label={t('Aktif tablo filtreleri')}>
           {activeEntries.map((entry) => (
             <button
               key={entry.key}
               type="button"
               className="table-filter-chip"
               onClick={entry.onRemove}
-              aria-label={`${headers[entry.col] ?? 'Sütun'}: ${entry.label} filtresini kaldır`}
+              aria-label={`${headers[entry.col] ?? t('Sütun')}: ${entry.label}`}
             >
-              <span>{headers[entry.col] ?? 'Sütun'}: <b>{entry.label}</b></span>
+              <span>{headers[entry.col] ?? t('Sütun')}: <b>{entry.label === EMPTY_VAL ? t(EMPTY_VAL) : entry.label}</b></span>
               <IconX size={12} aria-hidden="true" />
             </button>
           ))}
           <Button size="compact-xs" variant="subtle" onClick={clearAll}>
-            Filtreleri temizle
+            {t('Filtreleri temizle')}
           </Button>
         </div>
       )}
@@ -413,9 +414,9 @@ const TableRoot = forwardRef<HTMLTableElement, FilterableTableProps>(function Ta
       </MantineTable>
       {emptyMatch && (
         <div className="table-filter-empty no-print">
-          <Text size="sm" c="dimmed">Seçilen filtrelere uyan kayıt yok.</Text>
+          <Text size="sm" c="dimmed">{t('Seçilen filtrelere uyan kayıt yok.')}</Text>
           <Button size="compact-xs" variant="subtle" onClick={clearAll}>
-            Filtreleri temizle
+            {t('Filtreleri temizle')}
           </Button>
         </div>
       )}
@@ -440,10 +441,10 @@ function DateFilterPanel({
   const thisMonthYm = today.slice(0, 7)
 
   const presets: { label: string; range: DateFilter }[] = [
-    { label: 'Bugün', range: { from: today, to: today } },
-    { label: 'Son 7 gün', range: { from: localIsoDate(-6), to: today } },
-    { label: 'Son 30 gün', range: { from: localIsoDate(-29), to: today } },
-    { label: 'Bu ay', range: monthBounds(thisMonthYm) },
+    { label: t('Bugün'), range: { from: today, to: today } },
+    { label: t('Son 7 gün'), range: { from: localIsoDate(-6), to: today } },
+    { label: t('Son 30 gün'), range: { from: localIsoDate(-29), to: today } },
+    { label: t('Bu ay'), range: monthBounds(thisMonthYm) },
   ]
 
   const isSameRange = (r: DateFilter) => from === r.from && to === r.to
@@ -471,7 +472,7 @@ function DateFilterPanel({
         <TextInput
           type="date"
           size="xs"
-          label="Başlangıç"
+          label={t('Başlangıç')}
           value={from}
           onChange={(e) => {
             const v = e.currentTarget.value
@@ -482,7 +483,7 @@ function DateFilterPanel({
         <TextInput
           type="date"
           size="xs"
-          label="Bitiş"
+          label={t('Bitiş')}
           value={to}
           onChange={(e) => {
             const v = e.currentTarget.value
@@ -494,7 +495,7 @@ function DateFilterPanel({
 
       {months.length > 0 && (
         <div>
-          <Text size="xs" c="dimmed" mb={4}>Aylar</Text>
+          <Text size="xs" c="dimmed" mb={4}>{t('Aylar')}</Text>
           <div className="th-date-months">
             {months.map((m) => {
               const range = monthBounds(m.ym)
@@ -523,6 +524,8 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
   { children, colSpan, ta, ...rest },
   forwardedRef,
 ) {
+  useI18n()
+  const label = tNode(children)
   const ctx = useContext(TableFilterContext)
   const internalRef = useRef<HTMLTableCellElement>(null)
   const mergedRef = useMergedRef(internalRef, forwardedRef)
@@ -556,9 +559,9 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
 
   const isOpen = canFilter && ctx?.openCol === colIdx
   const options = colMeta?.options ?? []
-  const q = search.trim().toLocaleLowerCase('tr')
+  const q = search.trim().toLocaleLowerCase(getLocale())
   const visibleOptions = q
-    ? options.filter((o) => o.value.toLocaleLowerCase('tr').includes(q))
+    ? options.filter((o) => o.value.toLocaleLowerCase(getLocale()).includes(q))
     : options
   const totalFilterCols = ctx
     ? new Set([
@@ -594,17 +597,17 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
                 if (isOpen) setSearch('')
               }}
             >
-              <span className="th-filter-label">{children}</span>
+              <span className="th-filter-label">{label}</span>
               {activeBadgeCount > 0 && <span className="th-filter-badge">{activeBadgeCount}</span>}
               <IconChevronDown size={13} className="th-filter-arrow" aria-hidden="true" />
             </button>
           </Popover.Target>
           <Popover.Dropdown className="th-filter-dropdown" data-date={colMeta?.isDate || undefined} p="xs">
             <Group justify="space-between" mb={6} gap="xs">
-              <Text size="xs" fw={700} truncate>{children}</Text>
+              <Text size="xs" fw={700} truncate>{label}</Text>
               {activeBadgeCount > 0 && (
                 <Button size="compact-xs" variant="subtle" onClick={() => ctx.clearCol(colIdx)}>
-                  Temizle
+                  {t('Temizle')}
                 </Button>
               )}
             </Group>
@@ -621,7 +624,7 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
                   <TextInput
                     size="xs"
                     mb={6}
-                    placeholder="Seçenek ara..."
+                    placeholder={t('Seçenek ara...')}
                     value={search}
                     onChange={(e) => setSearch(e.currentTarget.value)}
                   />
@@ -629,6 +632,7 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
                 <div className="th-filter-list">
                   {visibleOptions.map((opt) => {
                     const checked = selected.includes(opt.value)
+                    const optLabel = opt.value === EMPTY_VAL ? t(EMPTY_VAL) : opt.value
                     return (
                       <label key={opt.value} className="th-filter-opt">
                         <Checkbox
@@ -636,13 +640,13 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
                           checked={checked}
                           onChange={() => ctx.toggleValue(colIdx, opt.value)}
                         />
-                        <span className="th-filter-opt-text" title={opt.value}>{opt.value}</span>
+                        <span className="th-filter-opt-text" title={optLabel}>{optLabel}</span>
                         <span className="th-filter-opt-count">{opt.count}</span>
                       </label>
                     )
                   })}
                   {visibleOptions.length === 0 && (
-                    <Text size="xs" c="dimmed" py={6} ta="center">Seçenek yok</Text>
+                    <Text size="xs" c="dimmed" py={6} ta="center">{t('Seçenek yok')}</Text>
                   )}
                 </div>
               </>
@@ -650,14 +654,14 @@ const FilterableTh = forwardRef<HTMLTableCellElement, TableThProps>(function Fil
             {totalFilterCols > 1 && (
               <Group justify="flex-end" mt={6} pt={6} style={{ borderTop: '1px solid var(--app-border)' }}>
                 <Button size="compact-xs" variant="subtle" onClick={ctx.clearAll}>
-                  Tüm filtreleri temizle
+                  {t('Tüm filtreleri temizle')}
                 </Button>
               </Group>
             )}
           </Popover.Dropdown>
         </Popover>
       ) : (
-        children
+        label
       )}
     </MantineTable.Th>
   )

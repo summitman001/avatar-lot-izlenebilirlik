@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { CUT_TYPE_OPTIONS } from '../lib/animalIntake'
 import { ApiError, apiPost, apiSend, type CutType, type Item } from '../lib/api'
+import { useI18n } from '../lib/i18n'
 import { FieldRow, ModalFoot, required } from './FormModal'
 
 const TYPE_OPTIONS: { value: Item['item_type']; label: string }[] = [
@@ -29,8 +30,9 @@ export function NewItemModal({ opened, onClose, onCreated, initialName, item }: 
   initialName?: string
   item?: Item
 }) {
+  const { t } = useI18n()
   return (
-    <Modal opened={opened} onClose={onClose} title={item ? 'Ürünü Düzenle' : 'Yeni Ürün'} size={860}>
+    <Modal opened={opened} onClose={onClose} title={item ? t('Ürünü Düzenle') : t('Yeni Ürün')} size={860}>
       <ItemForm opened={opened} item={item} initialName={initialName} onClose={onClose} onSaved={(it) => { onCreated?.(it); onClose() }} />
     </Modal>
   )
@@ -43,6 +45,7 @@ function ItemForm({ opened, item, initialName, onClose, onSaved }: {
   initialName?: string
   onSaved: (item: Item) => void
 }) {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const [code, setCode] = useState(item?.code ?? '')
   const [name, setName] = useState(item?.name ?? initialName ?? '')
@@ -95,41 +98,41 @@ function ItemForm({ opened, item, initialName, onClose, onSaved }: {
 
   return (
     <Stack gap="sm">
-      {save.error && <Alert color="red">{save.error instanceof ApiError ? save.error.message : 'Bilinmeyen hata'}</Alert>}
+      {save.error && <Alert color="red">{save.error instanceof ApiError ? save.error.message : t('Bilinmeyen hata')}</Alert>}
       <div className="modal-grid">
         <div className="modal-col">
-          <TextInput {...required('Kod', !!code.trim())} placeholder="Benzersiz kısa kod, ör. KUZU-BUTUN" value={code} onChange={(e) => setCode(e.currentTarget.value)} />
+          <TextInput {...required('Kod', !!code.trim())} placeholder={t('Benzersiz kısa kod, ör. KUZU-BUTUN')} value={code} onChange={(e) => setCode(e.currentTarget.value)} />
           <TextInput {...required('Ad', !!name.trim())} value={name} onChange={(e) => setName(e.currentTarget.value)} />
           <FieldRow>
-            <Select label="Tür" allowDeselect={false} data={TYPE_OPTIONS} value={itemType} onChange={(v) => v && setItemType(v as Item['item_type'])} />
-            <Select label="Birim (alış ve stok)" allowDeselect={false}
-              data={[{ value: 'kg', label: 'kg' }, { value: 'adet', label: 'adet' }]} value={baseUom}
+            <Select label={t('Tür')} allowDeselect={false} data={TYPE_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))} value={itemType} onChange={(v) => v && setItemType(v as Item['item_type'])} />
+            <Select label={t('Birim (alış ve stok)')} allowDeselect={false}
+              data={[{ value: 'kg', label: 'kg' }, { value: 'adet', label: t('adet') }]} value={baseUom}
               onChange={(v) => v && setBaseUom(v as Item['base_uom'])} />
           </FieldRow>
           {itemType !== 'waste' && (
-            <NumberInput label="Satış fiyatı (isteğe bağlı)" placeholder="Satışta ve alım tahmininde kullanılır"
+            <NumberInput label={t('Satış fiyatı (isteğe bağlı)')} placeholder={t('Satışta ve alım tahmininde kullanılır')}
               min={0} allowNegative={false} decimalScale={4} hideControls value={salePrice} onChange={setSalePrice}
-              rightSection={<Text size="xs" c="dimmed">€/{baseUom}</Text>} rightSectionWidth={52} rightSectionPointerEvents="none" />
+              rightSection={<Text size="xs" c="dimmed">€/{t(baseUom)}</Text>} rightSectionWidth={52} rightSectionPointerEvents="none" />
           )}
         </div>
         <div className="modal-col modal-side">
-          <Text size="xs" fw={600} tt="uppercase" c="dimmed">Stok ve tahmin (isteğe bağlı)</Text>
-          <Select label="Kesim tipi (simge ve tahmin grubu)" placeholder="Seçilmedi" clearable data={CUT_TYPE_OPTIONS}
+          <Text size="xs" fw={600} tt="uppercase" c="dimmed">{t('Stok ve tahmin (isteğe bağlı)')}</Text>
+          <Select label={t('Kesim tipi (simge ve tahmin grubu)')} placeholder={t('Seçilmedi')} clearable data={CUT_TYPE_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
             value={cutType} onChange={(v) => setCutType((v as CutType | null) ?? null)} />
           {HAS_CATEGORY.includes(itemType) && (
-            <Select label="Hammadde kategorisi" placeholder="Yok: dış üretime gönderilemez" clearable
-              data={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+            <Select label={t('Hammadde kategorisi')} placeholder={t('Yok: dış üretime gönderilemez')} clearable
+              data={CATEGORY_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))} value={category} onChange={setCategory} />
           )}
-          <TextInput label="Lot öneki" placeholder="Boşsa kodun ilk parçası (ör. LAMM)" maxLength={20}
+          <TextInput label={t('Lot öneki')} placeholder={t('Boşsa kodun ilk parçası (ör. LAMM)')} maxLength={20}
             value={lotPrefix} onChange={(e) => setLotPrefix(e.currentTarget.value.toUpperCase())} />
-          <Switch mt={4} label="Lot takipli (mal kabulde lot no önerilir)"
+          <Switch mt={4} label={t('Lot takipli (mal kabulde lot no önerilir)')}
             checked={lotTracked} onChange={(e) => setLotTracked(e.currentTarget.checked)} />
         </div>
       </div>
       <ModalFoot>
-        <Button onClick={onClose}>Vazgeç</Button>
+        <Button onClick={onClose}>{t('Vazgeç')}</Button>
         <Button variant="filled" disabled={!code.trim() || !name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
-          {item ? 'Kaydet' : 'Oluştur'}
+          {item ? t('Kaydet') : t('Oluştur')}
         </Button>
       </ModalFoot>
     </Stack>

@@ -1,18 +1,19 @@
 import {
-  ActionIcon, AppShell, Group, Indicator, Kbd, Popover, Select, Text, Tooltip, UnstyledButton,
+  ActionIcon, AppShell, Group, Indicator, Kbd, Menu, Popover, Select, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme, type ComboboxItem, type OptionsFilter,
 } from '@mantine/core'
 import { useHotkeys, useLocalStorage } from '@mantine/hooks'
 import {
-  IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconChevronRight, IconDotsCircleHorizontal, IconFileInvoice,
+  IconAlertTriangle, IconArrowBackUp, IconArrowsExchange, IconBell, IconBox, IconBuildingFactory2, IconChartLine, IconCheck, IconChevronDown, IconChevronRight, IconDotsCircleHorizontal, IconFileInvoice,
   IconLayoutDashboard, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMeat, IconMoon, IconRoute, IconScale, IconSearch, IconShoppingCart, IconStack2,
-  IconRecycle, IconReportAnalytics, IconSettings, IconSun, IconTruckDelivery,
+  IconRecycle, IconReportAnalytics, IconSettings, IconSun, IconTruckDelivery, IconWorld,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink as RouterLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { API_URL, apiGet, type AnomalyAlertSummary } from './lib/api'
+import { apiGet, type AnomalyAlertSummary } from './lib/api'
+import { LANGUAGES, useI18n } from './lib/i18n'
 import ChatPanel from './components/ChatPanel'
 import { BusyHerd, RouteHerd } from './components/HerdLoader'
 import AnimalIntakeDetail from './pages/AnimalIntakeDetail'
@@ -78,18 +79,41 @@ const MORE = [
 const HOME = { path: '/', label: 'Dashboard', icon: IconLayoutDashboard }
 const PAGES = [...SECTIONS.flatMap((s) => s.pages), ...MORE]
 
-function ApiStatus() {
-  const { isSuccess, isError, isLoading } = useQuery({
-    queryKey: ['health'],
-    queryFn: () => apiGet<{ status: string }>('/health'),
-    refetchInterval: 15_000,
-  })
-  const label = isLoading ? 'API kontrol ediliyor' : isSuccess ? 'API bağlı' : 'API erişilemiyor'
+function LanguageSwitcher() {
+  const { lang, setLang, t } = useI18n()
+  const active = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0]
   return (
-    <Group gap={8} wrap="nowrap" title={`API: ${API_URL}`} role="status" aria-label={label}>
-      <span className="status-dot" data-state={isSuccess ? 'ok' : isError ? 'error' : 'wait'} />
-      <Text size="sm" fw={500} c={isError ? 'red' : 'dimmed'} visibleFrom="md">{label}</Text>
-    </Group>
+    <Menu position="bottom-end" radius="md" shadow="md" width={180} withinPortal>
+      <Menu.Target>
+        <UnstyledButton
+          className="lang-btn"
+          aria-haspopup="menu"
+          aria-label={`${t('Dil')}: ${active.native}`}
+        >
+          <IconWorld size={17} stroke={1.8} aria-hidden />
+          <span className="lang-code">{active.short}</span>
+          <Text span size="sm" fw={500} visibleFrom="md" lang={active.code}>{active.native}</Text>
+          <IconChevronDown size={14} stroke={1.8} aria-hidden />
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown aria-label={t('Dil seçin')}>
+        {LANGUAGES.map((opt) => {
+          const checked = opt.code === lang
+          return (
+            <Menu.Item
+              key={opt.code}
+              role="menuitemradio"
+              aria-checked={checked}
+              onClick={() => setLang(opt.code)}
+              leftSection={<span className="lang-item-code">{opt.short}</span>}
+              rightSection={checked ? <IconCheck size={15} stroke={2.2} aria-hidden /> : null}
+            >
+              <span lang={opt.code}>{opt.native}</span>
+            </Menu.Item>
+          )
+        })}
+      </Menu.Dropdown>
+    </Menu>
   )
 }
 
@@ -103,11 +127,12 @@ function useAlertSummary() {
 }
 
 function AlertsBell() {
+  const { t } = useI18n()
   const critical = useAlertSummary().data?.critical ?? 0
   return (
-    <Tooltip label={critical ? `${critical} kritik uyarı` : 'Uyarılar'}>
+    <Tooltip label={critical ? t('{n} kritik uyarı', { n: critical }) : t('Uyarılar')}>
       <Indicator label={critical} size={18} color="red" offset={4} disabled={!critical}>
-        <ActionIcon component={RouterLink} to="/uyarilar" size={36} aria-label="Uyarılar">
+        <ActionIcon component={RouterLink} to="/uyarilar" size={36} aria-label={t('Uyarılar')}>
           <IconBell size={18} />
         </ActionIcon>
       </Indicator>
@@ -115,17 +140,17 @@ function AlertsBell() {
   )
 }
 
-// Türkçe büyük/küçük harf: "izl" aramasının "İzlenebilirlik"i bulması için.
-const trLower = (s: string) => s.toLocaleLowerCase('tr')
-const menuFilter: OptionsFilter = ({ options, search }) =>
-  (options as ComboboxItem[]).filter((o) => trLower(o.label).includes(trLower(search.trim())))
-
-// Sayfaya atla (Ctrl/⌘+K). Seçim tutulmaz; seçilen sayfaya gidilir, kutu boşalır.
+// Yerel duyarlı küçük harf: Türkçe "izl" aramasının "İzlenebilirlik"i bulması için.
 function PageSearch() {
+  const { t, locale } = useI18n()
   const navigate = useNavigate()
   const ref = useRef<HTMLInputElement>(null)
   const [search, setSearch] = useState('')
   useHotkeys([['mod+K', () => ref.current?.focus()]])
+  const menuFilter: OptionsFilter = ({ options, search: q }) => {
+    const needle = q.trim().toLocaleLowerCase(locale)
+    return (options as ComboboxItem[]).filter((o) => o.label.toLocaleLowerCase(locale).includes(needle))
+  }
   return (
     <Select
       ref={ref}
@@ -139,11 +164,11 @@ function PageSearch() {
       searchValue={search}
       onSearchChange={setSearch}
       onChange={(path) => { if (path) { navigate(path); setSearch(''); ref.current?.blur() } }}
-      data={[HOME, ...PAGES].map((m) => ({ value: m.path, label: m.label }))}
+      data={[HOME, ...PAGES].map((m) => ({ value: m.path, label: t(m.label) }))}
       filter={menuFilter}
-      nothingFoundMessage="Sayfa bulunamadı"
-      placeholder="Sayfa ara"
-      aria-label="Sayfa ara"
+      nothingFoundMessage={t('Sayfa bulunamadı')}
+      placeholder={t('Sayfa ara')}
+      aria-label={t('Sayfa ara')}
       leftSection={<IconSearch size={16} />}
       rightSection={<Kbd size="xs">Ctrl K</Kbd>}
       rightSectionWidth={64}
@@ -175,12 +200,13 @@ const SCHEMES = [
 ] as const
 
 function ThemeSwitch({ expanded }: { expanded: boolean }) {
+  const { t } = useI18n()
   const { setColorScheme } = useMantineColorScheme()
   const current = useComputedColorScheme('light')
   return (
     <>
       {SCHEMES.map(({ value, label, icon: Icon }) => (
-        <Tooltip key={value} label={label} position="right" disabled={expanded}>
+        <Tooltip key={value} label={t(label)} position="right" disabled={expanded}>
           <UnstyledButton
             className="rail-link theme-btn"
             data-active={current === value || undefined}
@@ -190,7 +216,7 @@ function ThemeSwitch({ expanded }: { expanded: boolean }) {
             }}
           >
             <Icon size={20} stroke={1.7} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </UnstyledButton>
         </Tooltip>
       ))}
@@ -202,11 +228,12 @@ function ThemeSwitch({ expanded }: { expanded: boolean }) {
 function RailLink({ page: { path, label, icon: Icon }, expanded, count = 0, onClick }: {
   page: typeof HOME; expanded: boolean; count?: number; onClick?: () => void
 }) {
+  const { t } = useI18n()
   return (
-    <Tooltip label={label} position="right" disabled={expanded}>
+    <Tooltip label={t(label)} position="right" disabled={expanded}>
       <RouterLink to={path} end={path === '/'} className="rail-link" onClick={onClick}>
         <Icon size={20} stroke={1.7} />
-        <span>{label}</span>
+        <span>{t(label)}</span>
         {count > 0 && <span className="rail-count">{count}</span>}
       </RouterLink>
     </Tooltip>
@@ -214,12 +241,13 @@ function RailLink({ page: { path, label, icon: Icon }, expanded, count = 0, onCl
 }
 
 function NavRail({ expanded }: { expanded: boolean }) {
+  const { t } = useI18n()
   return (
-    <nav className="app-rail app-rail-main" aria-label="Ana menü">
+    <nav className="app-rail app-rail-main" aria-label={t('Ana menü')}>
       <RailLink page={HOME} expanded={expanded} />
       {SECTIONS.map(({ title, pages }) => (
-        <div key={title} className="rail-group" role="group" aria-label={title}>
-          <span className="rail-title" aria-hidden><span>{title}</span></span>
+        <div key={title} className="rail-group" role="group" aria-label={t(title)}>
+          <span className="rail-title" aria-hidden><span>{t(title)}</span></span>
           {pages.map((p) => <RailLink key={p.path} page={p} expanded={expanded} />)}
         </div>
       ))}
@@ -229,12 +257,13 @@ function NavRail({ expanded }: { expanded: boolean }) {
 
 // Az kullanılan sayfalar: menünün sağına açılan küçük pencere. Kritik uyarı sayısı kapalıyken de düğmede görünür.
 function NavMore({ expanded }: { expanded: boolean }) {
+  const { t } = useI18n()
   const { pathname } = useLocation()
   const [opened, setOpened] = useState(false)
   const critical = useAlertSummary().data?.critical ?? 0
   return (
     <Popover opened={opened} onChange={setOpened} position="right-end" offset={18} width={208} radius="md" shadow="md" trapFocus returnFocus>
-      <Tooltip label="Dahası" position="right" disabled={expanded || opened}>
+      <Tooltip label={t('Dahası')} position="right" disabled={expanded || opened}>
         <Popover.Target>
           <UnstyledButton
             className="rail-link"
@@ -243,14 +272,14 @@ function NavMore({ expanded }: { expanded: boolean }) {
             onClick={() => setOpened((o) => !o)}
           >
             <IconDotsCircleHorizontal size={20} stroke={1.7} />
-            <span>Dahası</span>
+            <span>{t('Dahası')}</span>
             {critical > 0 && <span className="rail-count">{critical}</span>}
             <IconChevronRight className="rail-chevron" size={16} stroke={1.7} />
           </UnstyledButton>
         </Popover.Target>
       </Tooltip>
       <Popover.Dropdown className="rail-more">
-        <nav className="app-rail" aria-label="Dahası">
+        <nav className="app-rail" aria-label={t('Dahası')}>
           {MORE.map((p) => (
             <RailLink key={p.path} page={p} expanded count={p.path === '/uyarilar' ? critical : 0} onClick={() => setOpened(false)} />
           ))}
@@ -262,12 +291,13 @@ function NavMore({ expanded }: { expanded: boolean }) {
 
 // Kenar çubuğunun tepesi: işaret + ad, sağ köşede daraltma düğmesi. Dar halde yalnızca düğme kalır.
 function NavHead({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
-  const label = expanded ? 'Menüyü daralt' : 'Menüyü genişlet'
+  const { t } = useI18n()
+  const label = t(expanded ? 'Menüyü daralt' : 'Menüyü genişlet')
   return (
     <div className="app-nav-head">
-      <RouterLink to="/" className="app-brand" aria-label="Lot İzlenebilirlik: Dashboard">
+      <RouterLink to="/" className="app-brand" aria-label={`${t('Lot İzlenebilirlik')}: ${t('Dashboard')}`}>
         <span className="app-brand-mark"><IconMeat size={16} stroke={1.8} /></span>
-        Lot İzlenebilirlik
+        {t('Lot İzlenebilirlik')}
       </RouterLink>
       <Tooltip label={label} position="right">
         <ActionIcon className="app-nav-toggle" size={36} aria-label={label} aria-expanded={expanded} onClick={onToggle}>
@@ -303,8 +333,8 @@ export default function App() {
           <div>
             <PageSearch />
           </div>
-          <Group gap="lg" wrap="nowrap" justify="flex-end">
-            <ApiStatus />
+          <Group gap="sm" wrap="nowrap" justify="flex-end">
+            <LanguageSwitcher />
             <AlertsBell />
           </Group>
         </div>

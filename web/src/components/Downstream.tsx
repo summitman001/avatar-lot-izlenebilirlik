@@ -6,6 +6,7 @@ import { ApiError, apiPost, type DownstreamDistribution } from '../lib/api'
 import { qty } from '../lib/format'
 import { uuidv7 } from '../lib/uuid7'
 import { FieldRow, ModalFoot, required } from './FormModal'
+import { useI18n } from '../lib/i18n'
 
 // İkinci kademe dağıtım (Görev 3): YALNIZCA kaydedilmişse kesin olarak gösterilir. Kayıt yoksa
 // "Bilinmiyor"; kayıtlı kısım alıcı ve miktarla listelenir, kalan için sunucunun notu gösterilir.
@@ -15,6 +16,7 @@ export function DownstreamCell({ known, note, entries, onAdd }: {
   entries: DownstreamDistribution[]
   onAdd?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <Group gap={6} wrap="nowrap" align="flex-start">
       {known ? (
@@ -28,12 +30,12 @@ export function DownstreamCell({ known, note, entries, onAdd }: {
         </Stack>
       ) : (
         <Tooltip label={note}>
-          <Badge color="gray" variant="outline">Bilinmiyor</Badge>
+          <Badge color="gray" variant="outline">{t('Bilinmiyor')}</Badge>
         </Tooltip>
       )}
       {onAdd && (
-        <Tooltip label="İkinci kademe dağıtım kaydet">
-          <ActionIcon size="sm" aria-label="İkinci kademe dağıtım kaydet" onClick={onAdd}>
+        <Tooltip label={t('İkinci kademe dağıtım kaydet')}>
+          <ActionIcon size="sm" aria-label={t('İkinci kademe dağıtım kaydet')} onClick={onAdd}>
             <IconPlus size={14} />
           </ActionIcon>
         </Tooltip>
@@ -54,6 +56,7 @@ export function DownstreamModal({ target, onClose, onSaved }: {
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useI18n()
   const [recipient, setRecipient] = useState('')
   const [phone, setPhone] = useState('')
   const [qty, setQty] = useState<number | ''>('')
@@ -67,19 +70,19 @@ export function DownstreamModal({ target, onClose, onSaved }: {
     onSuccess: onSaved,
   })
   return (
-    <Modal opened onClose={onClose} title={`İkinci kademe dağıtım: ${target.customerName} · ${target.lotNo}`} size={640}>
+    <Modal opened onClose={onClose} title={t('İkinci kademe dağıtım: {customer} · {lot}', { customer: target.customerName, lot: target.lotNo })} size={640}>
       <Stack gap="sm">
-        {save.error && <Alert color="red">{save.error instanceof ApiError ? save.error.message : 'Kaydedilemedi'}</Alert>}
-        <Text size="xs" c="dimmed">Müşterinin bu lottan kendi alıcısına dağıttığı miktar. Toplam, müşteriye giden net miktarı aşamaz.</Text>
+        {save.error && <Alert color="red">{save.error instanceof ApiError ? save.error.message : t('Kaydedilemedi')}</Alert>}
+        <Text size="xs" c="dimmed">{t('Müşterinin bu lottan kendi alıcısına dağıttığı miktar. Toplam, müşteriye giden net miktarı aşamaz.')}</Text>
         <FieldRow>
-          <TextInput {...required('Alıcı', !!recipient)} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
-          <TextInput label="Telefon (isteğe bağlı)" value={phone} onChange={(e) => setPhone(e.currentTarget.value)} />
-          <NumberInput {...required('Miktar', qty !== '' && qty > 0)} min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
-          <TextInput {...required('Dağıtım tarihi', !!date)} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+          <TextInput {...required(t('Alıcı'), !!recipient)} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
+          <TextInput label={t('Telefon (isteğe bağlı)')} value={phone} onChange={(e) => setPhone(e.currentTarget.value)} />
+          <NumberInput {...required(t('Miktar'), qty !== '' && qty > 0)} min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(typeof v === 'number' ? v : '')} />
+          <TextInput {...required(t('Dağıtım tarihi'), !!date)} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
         </FieldRow>
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant="filled" loading={save.isPending} disabled={!recipient || qty === '' || qty <= 0 || !date} onClick={() => save.mutate()}>Kaydet</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
+          <Button variant="filled" loading={save.isPending} disabled={!recipient || qty === '' || qty <= 0 || !date} onClick={() => save.mutate()}>{t('Kaydet')}</Button>
         </ModalFoot>
       </Stack>
     </Modal>

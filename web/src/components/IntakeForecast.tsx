@@ -24,6 +24,7 @@ import { CarcassDiagram } from './CarcassDiagram'
 import { InlineSvg } from './InlineSvg'
 import { StatusText } from './StatusText'
 import HerdLoader from './HerdLoader'
+import { useI18n } from '../lib/i18n'
 
 const LAMB_ICON: Partial<Record<IntakePartKey, string>> = {
   but: butIcon, kol: kolIcon, sirt: sirtIcon, kaburga: kaburgaIcon, gerdan: gerdanIcon, kiyma: kiymaIcon, fire: fireIcon,
@@ -41,6 +42,7 @@ export function useIntakeForecast(intake: AnimalIntake) {
 }
 
 export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
+  const { t } = useI18n()
   // Şema ile tablo aynı parçayı birlikte vurgular.
   const [active, setActive] = useState<string | null>(null)
   const icons = intake.species === 'beef' ? BEEF_ICON : LAMB_ICON
@@ -50,7 +52,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
   if (isLoading) {
     return (
       <Card withBorder>
-        <HerdLoader compact label="Parçalama tahmini hesaplanıyor" />
+        <HerdLoader compact label={t('Parçalama tahmini hesaplanıyor')} />
       </Card>
     )
   }
@@ -58,14 +60,14 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
   if (error) {
     if (error instanceof ApiError && error.status === 503) {
       return (
-        <Alert color="gold" title="Parçalama Tahmini">
-          Tahmin servisi şu an kullanılamıyor; fiş işlemleri çalışmaya devam eder.
+        <Alert color="gold" title={t('Parçalama Tahmini')}>
+          {t('Tahmin servisi şu an kullanılamıyor; fiş işlemleri çalışmaya devam eder.')}
         </Alert>
       )
     }
     return (
-      <Alert color="red" title="Parçalama Tahmini">
-        {error instanceof ApiError ? error.message : 'Tahmin yüklenemedi'}
+      <Alert color="red" title={t('Parçalama Tahmini')}>
+        {error instanceof ApiError ? error.message : t('Tahmin yüklenemedi')}
       </Alert>
     )
   }
@@ -82,27 +84,38 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
     <Card withBorder className="forecast-card">
       <Group justify="space-between" align="flex-start" mb="sm" gap="sm" wrap="wrap">
         <div>
-          <Text fw={600} size="lg">Parçalama Tahmini</Text>
+          <Text fw={600} size="lg">{t('Parçalama Tahmini')}</Text>
           <Text size="xs" c="dimmed">
-            Kapsam %{scalePct(f.model.coverage)} · {f.model.name} v{f.model.version}
+            {t('Kapsam %{coverage} · {name} v{version}', {
+              coverage: scalePct(f.model.coverage),
+              name: f.model.name,
+              version: f.model.version,
+            })}
           </Text>
         </div>
         <Group gap="xs" wrap="wrap">
           {f.model.synthetic && (
-            <StatusText>Sentetik veriyle eğitilmiş model</StatusText>
+            <StatusText>{t('Sentetik veriyle eğitilmiş model')}</StatusText>
           )}
           <StatusText color="brand">
-            Bu tedarikçiden {f.supplier_history.cutting} kapalı {intake.species === 'beef' ? 'dana' : 'koyun'} kesimi
+            {intake.species === 'beef'
+              ? t('Bu tedarikçiden {count} kapalı dana kesimi', { count: f.supplier_history.cutting })
+              : t('Bu tedarikçiden {count} kapalı koyun kesimi', { count: f.supplier_history.cutting })}
           </StatusText>
           {f.unknown_fields.length > 0 && (
-            <StatusText color="gold">{formatUnknownFieldsHint(f.unknown_fields)}</StatusText>
+            <StatusText color="gold">{t(formatUnknownFieldsHint(f.unknown_fields))}</StatusText>
           )}
         </Group>
       </Group>
 
       {isLivePreSlaughter && f.dressing_ratio && (
         <Alert color="brand" variant="light" mb="md">
-          Tahmini karkas {num(f.carcass.low, 1, 1)}–{num(f.carcass.high, 1, 1)} kg (randıman %{scalePct(f.dressing_ratio.low)}–{scalePct(f.dressing_ratio.high)})
+          {t('Tahmini karkas {low}–{high} kg (randıman %{rLow}–%{rHigh})', {
+            low: num(f.carcass.low, 1, 1),
+            high: num(f.carcass.high, 1, 1),
+            rLow: scalePct(f.dressing_ratio.low),
+            rHigh: scalePct(f.dressing_ratio.high),
+          })}
         </Alert>
       )}
 
@@ -119,9 +132,9 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
             <Text size="sm" c="dimmed">
               {intake.species === 'beef'
                 ? (intake.carcass_kind === 'boneless'
-                  ? 'Kemiksiz karkastan parça başına beklenen et (kg)'
-                  : 'Kemikli karkas alışından parçalanacak net et ve kemik/fire beklentisi (kg)')
-                : 'Kemikli parçalama beklentisi — kemikli parçalar, kemiksiz kıyma ve fire (kg)'}
+                  ? t('Kemiksiz karkastan parça başına beklenen et (kg)')
+                  : t('Kemikli karkas alışından parçalanacak net et ve kemik/fire beklentisi (kg)'))
+                : t('Kemikli parçalama beklentisi — kemikli parçalar, kemiksiz kıyma ve fire (kg)')}
             </Text>
           </div>
           <CarcassDiagram species={intake.species} parts={f.parts} active={active} onActive={setActive} />
@@ -133,7 +146,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                 <Group key={k} gap="sm" wrap="nowrap">
                   {icons[k] && <InlineSvg svg={icons[k]} size={30} />}
                   <div>
-                    <Text fw={700} lh={1.2}>{PART_LABEL[k]}</Text>
+                    <Text fw={700} lh={1.2}>{t(PART_LABEL[k])}</Text>
                     <Text size="sm" c="dimmed">{num(p.kg_low, 1, 1)}–{num(p.kg_high, 1, 1)} kg</Text>
                   </div>
                 </Group>
@@ -144,45 +157,54 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
 
         <div className="forecast-totals">
           <div>
-            <Text size="sm" c="dimmed">Toplam maliyet</Text>
+            <Text size="sm" c="dimmed">{t('Toplam maliyet')}</Text>
             <Text fz={26} fw={700}>{money(f.totals.total_cost)}</Text>
           </div>
           <div>
-            <Text size="sm" c="dimmed">Karkas kg maliyeti</Text>
+            <Text size="sm" c="dimmed">{t('Karkas kg maliyeti')}</Text>
             {isLivePreSlaughter ? (
               <>
                 <Text fz={20} fw={700}>
                   {unitCost(f.totals.effective_cost_per_kg.low)} – {unitCost(f.totals.effective_cost_per_kg.high)}
                 </Text>
-                <Text size="sm" c="dimmed">Orta: {unitCost(f.totals.effective_cost_per_kg.mid)}/kg</Text>
+                <Text size="sm" c="dimmed">{t('Orta: {cost}/kg', { cost: unitCost(f.totals.effective_cost_per_kg.mid) })}</Text>
               </>
             ) : (
               <>
                 <Text fz={26} fw={700}>{unitCost(f.totals.effective_cost_per_kg.mid)}</Text>
                 {f.inputs.carcass_state === 'hot' && f.inputs.carcass_weight_kg && f.inputs.carcass_weight_cold_kg && (
                   <Text size="sm" c="dimmed">
-                    {num(f.inputs.carcass_weight_kg)} kg sıcak → {num(f.inputs.carcass_weight_cold_kg, 1, 3)} kg soğuk (-%2 soğuma firesi)
+                    {t('{hot} kg sıcak → {cold} kg soğuk (-%2 soğuma firesi)', {
+                      hot: num(f.inputs.carcass_weight_kg),
+                      cold: num(f.inputs.carcass_weight_cold_kg, 1, 3),
+                    })}
                   </Text>
                 )}
               </>
             )}
           </div>
           <div>
-            <Text size="sm" c="dimmed">Beklenen ciro</Text>
+            <Text size="sm" c="dimmed">{t('Beklenen ciro')}</Text>
             <Text fz={26} fw={700}>{money(f.totals.revenue.mid)}</Text>
             <Text size="sm" c="dimmed">
-              En kötü {money(f.totals.revenue.low)} – en iyi {money(f.totals.revenue.high)}
+              {t('En kötü {low} – en iyi {high}', {
+                low: money(f.totals.revenue.low),
+                high: money(f.totals.revenue.high),
+              })}
             </Text>
           </div>
           <div>
-            <Text size="sm" c="dimmed">Beklenen brüt kâr</Text>
+            <Text size="sm" c="dimmed">{t('Beklenen brüt kâr')}</Text>
             <Text fz={26} fw={700} c={profitMid >= 0 ? undefined : 'red'}>{money(f.totals.profit.mid)}</Text>
             <Text size="sm" c="dimmed">
-              En kötü {money(f.totals.profit.low)} – en iyi {money(f.totals.profit.high)}
+              {t('En kötü {low} – en iyi {high}', {
+                low: money(f.totals.profit.low),
+                high: money(f.totals.profit.high),
+              })}
             </Text>
           </div>
           <div>
-            <Text size="sm" c="dimmed">Marj</Text>
+            <Text size="sm" c="dimmed">{t('Marj')}</Text>
             <Text fz={26} fw={700}>{pct(f.totals.margin_pct_mid)}</Text>
           </div>
         </div>
@@ -193,11 +215,11 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
           <Table striped highlightOnHover withTableBorder>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Parça</Table.Th>
-                <Table.Th ta="right">Aralık (kg)</Table.Th>
-                <Table.Th ta="right">Orta (kg)</Table.Th>
-                <Table.Th ta="right">Satış €/kg</Table.Th>
-                <Table.Th ta="right">Maliyet €/kg</Table.Th>
+                <Table.Th>{t('Parça')}</Table.Th>
+                <Table.Th ta="right">{t('Aralık (kg)')}</Table.Th>
+                <Table.Th ta="right">{t('Orta (kg)')}</Table.Th>
+                <Table.Th ta="right">{t('Satış €/kg')}</Table.Th>
+                <Table.Th ta="right">{t('Maliyet €/kg')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -212,9 +234,9 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {intake.species === 'lamb' && <InlineSvg svg={icons[p.part]!} size={20} className="forecast-icon" />}
                     {isWastePart(p.part) ? (
-                      <Text span c="red" fw={500}>{PART_LABEL[p.part] ?? p.item_name}</Text>
+                      <Text span c="red" fw={500}>{PART_LABEL[p.part] ? t(PART_LABEL[p.part]) : p.item_name}</Text>
                     ) : (
-                      PART_LABEL[p.part] ?? p.item_name
+                      PART_LABEL[p.part] ? t(PART_LABEL[p.part]) : p.item_name
                     )}
                   </Table.Td>
                   <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>

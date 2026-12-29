@@ -5,6 +5,7 @@ import lamb from '../assets/carcass/lamb.json'
 import { SPECIES_LABEL } from '../lib/animalIntake'
 import type { AnimalSpecies, CarcassRegionKey, ForecastPart } from '../lib/api'
 import { num } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 const SCHEMA = { lamb, beef }
 
@@ -31,6 +32,7 @@ export function CarcassDiagram({
   active?: string | null
   onActive?: (part: CarcassRegionKey | null) => void
 }) {
+  const { t } = useI18n()
   const schema = SCHEMA[species]
   const dark = useComputedColorScheme('light') === 'dark'
   const shades = dark ? DARK_SHADES : LIGHT_SHADES
@@ -46,10 +48,10 @@ export function CarcassDiagram({
       data-species={species}
       viewBox={schema.viewBox.join(' ')}
       role="img"
-      aria-label={`${SPECIES_LABEL[species]} parça şeması. ${schema.regions
+      aria-label={`${t(SPECIES_LABEL[species])} ${t('parça şeması')}. ${schema.regions
         .map((r) => {
           const p = byKey.get(r.id)
-          return `${r.label}: ${p ? `${rangeLabel(p)} kg` : '—'}`
+          return `${t(r.label)}: ${p ? `${rangeLabel(p)} kg` : '—'}`
         })
         .join(', ')}`}
     >
@@ -70,7 +72,7 @@ export function CarcassDiagram({
             onMouseLeave={() => onActive?.(null)}
           >
             <path d={r.d} />
-            <text className="carcass-name" x={x} y={y - 3}>{r.label}</text>
+            <text className="carcass-name" x={x} y={y - 3}>{t(r.label)}</text>
             <text className="carcass-kg" x={x} y={y + 14}>{part ? rangeLabel(part) : '—'}</text>
           </g>
         )
