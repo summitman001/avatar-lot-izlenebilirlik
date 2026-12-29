@@ -131,6 +131,63 @@ export const OFF_DIAGRAM_PARTS: Record<AnimalSpecies, IntakePartKey[]> = {
 
 export const isWastePart = (part: IntakePartKey) => part === 'fire' || part === 'kemik_fire'
 
+export interface OffalForecastItem {
+  key: string
+  label: string
+  kgLow: string
+  kgMid: string
+  kgHigh: string
+  salePrice: string
+}
+
+interface OffalSpec {
+  key: string
+  label: string
+  low: number
+  mid: number
+  high: number
+  salePrice: string
+}
+
+// Karkas dışı sakatat tahminleri: oranlar karkas ağırlığına göredir, şemada ve karkas toplamında yer almaz.
+const OFFAL_SPECS: Record<AnimalSpecies, OffalSpec[]> = {
+  lamb: [
+    { key: 'karaciger', label: 'Karaciğer', low: 0.028, mid: 0.032, high: 0.036, salePrice: '14.5000' },
+    { key: 'yurek', label: 'Yürek', low: 0.008, mid: 0.009, high: 0.010, salePrice: '9.5000' },
+    { key: 'bobrek', label: 'Böbrek', low: 0.005, mid: 0.006, high: 0.007, salePrice: '11.0000' },
+    { key: 'iskembe', label: 'İşkembe', low: 0.040, mid: 0.045, high: 0.050, salePrice: '7.5000' },
+    { key: 'kelle', label: 'Kelle', low: 0.058, mid: 0.065, high: 0.072, salePrice: '6.5000' },
+    { key: 'paca', label: 'Paça', low: 0.025, mid: 0.028, high: 0.031, salePrice: '6.0000' },
+    { key: 'bagirsak', label: 'Bağırsak', low: 0.026, mid: 0.030, high: 0.034, salePrice: '12.0000' },
+  ],
+  beef: [
+    { key: 'karaciger', label: 'Karaciğer', low: 0.019, mid: 0.022, high: 0.025, salePrice: '11.5000' },
+    { key: 'yurek', label: 'Yürek', low: 0.007, mid: 0.008, high: 0.009, salePrice: '8.5000' },
+    { key: 'bobrek', label: 'Böbrek', low: 0.0045, mid: 0.005, high: 0.0055, salePrice: '7.5000' },
+    { key: 'iskembe', label: 'İşkembe', low: 0.032, mid: 0.036, high: 0.040, salePrice: '7.0000' },
+    { key: 'dil', label: 'Dana Dili', low: 0.006, mid: 0.007, high: 0.008, salePrice: '15.5000' },
+    { key: 'kelle', label: 'Kelle', low: 0.038, mid: 0.042, high: 0.046, salePrice: '5.5000' },
+    { key: 'paca', label: 'Paça', low: 0.018, mid: 0.020, high: 0.022, salePrice: '5.0000' },
+  ],
+}
+
+export function estimateOffalParts(
+  species: AnimalSpecies,
+  carcass: { low: string; mid: string; high: string },
+): OffalForecastItem[] {
+  const cLow = Math.max(0, Number(carcass.low) || 0)
+  const cMid = Math.max(0, Number(carcass.mid) || 0)
+  const cHigh = Math.max(0, Number(carcass.high) || 0)
+  return OFFAL_SPECS[species].map((s) => ({
+    key: s.key,
+    label: s.label,
+    kgLow: (cLow * s.low).toFixed(3),
+    kgMid: (cMid * s.mid).toFixed(3),
+    kgHigh: (cHigh * s.high).toFixed(3),
+    salePrice: s.salePrice,
+  }))
+}
+
 const UNKNOWN_FIELD_LABEL: Record<string, string> = {
   sex: 'cinsiyet',
   age_class: 'yaş sınıfı',
