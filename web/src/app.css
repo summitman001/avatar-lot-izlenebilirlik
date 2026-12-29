@@ -1119,6 +1119,22 @@ a.mantine-Card-root:hover {
   background: var(--mantine-color-default-hover);
 }
 
+.forecast-section-row > th {
+  background: var(--app-th-bg) !important;
+  color: var(--app-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-top: 2px solid var(--app-border-strong) !important;
+  border-bottom: 1px solid var(--app-border-strong) !important;
+  padding-block: 10px;
+}
+
+.forecast-section-row:hover {
+  background: var(--app-th-bg) !important;
+}
+
 .forecast-icon {
   vertical-align: middle;
   margin-right: 10px;
@@ -2736,4 +2752,351 @@ tr[hidden] {
 
 @page report-landscape {
   size: A4 landscape;
+}
+
+/* --- Otomatik İleti penceresi (native <dialog>) ve bildirim tostu (popover="manual") --- */
+.auto-notify-dialog {
+  width: min(820px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(88dvh, 860px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.28);
+  overflow: hidden;
+}
+
+.auto-notify-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.auto-notify-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.auto-notify-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(14 13 11 / 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.auto-notify-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.auto-notify-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--app-ink);
+}
+
+.auto-notify-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms;
+}
+
+.auto-notify-close:hover:not(:disabled) {
+  background: var(--side-hover);
+  color: var(--app-ink);
+}
+
+.auto-notify-close:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+}
+
+.auto-notify-close:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.auto-notify-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.auto-notify-foot {
+  flex: none;
+  padding: 0 22px 18px;
+}
+
+.auto-notify-foot .modal-foot {
+  margin-top: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-border);
+}
+
+.auto-notify-channel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms, box-shadow 140ms;
+}
+
+.auto-notify-channel:hover {
+  border-color: var(--app-ink);
+}
+
+.auto-notify-channel[data-active] {
+  border-color: var(--app-ink);
+  background: color-mix(in srgb, var(--app-ink) 4%, var(--mantine-color-body));
+  box-shadow: 0 0 0 1px var(--app-ink);
+}
+
+[data-mantine-color-scheme='dark'] .auto-notify-channel[data-active] {
+  background: color-mix(in srgb, var(--mantine-color-dark-0) 8%, var(--mantine-color-body));
+}
+
+.auto-notify-channel-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--app-bg);
+  color: var(--app-ink);
+}
+
+.auto-notify-channel[data-active] .auto-notify-channel-icon {
+  background: var(--page-action-bg);
+  color: var(--page-action-fg);
+}
+
+.auto-notify-channel-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.auto-notify-channel-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--app-ink);
+}
+
+.auto-notify-channel-sub {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.auto-notify-recipients {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-bg);
+  overflow: hidden;
+}
+
+.auto-notify-recipient {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--mantine-color-body);
+  opacity: 0.65;
+  transition: opacity 140ms, background-color 140ms;
+}
+
+.auto-notify-recipient + .auto-notify-recipient {
+  border-top: 1px solid var(--app-border);
+}
+
+.auto-notify-recipient[data-selected] {
+  opacity: 1;
+}
+
+.auto-notify-recipient-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auto-notify-remove {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+}
+
+.auto-notify-remove:hover {
+  background: var(--mantine-color-red-light);
+  color: var(--mantine-color-red-text);
+}
+
+.auto-notify-remove:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+}
+
+.auto-notify-section {
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-bg);
+}
+
+/* Kalıcı bildirim tostu (popover="manual") */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.notify-toast-region {
+  position: fixed;
+  inset: auto 24px 24px auto;
+  z-index: 400;
+  pointer-events: none;
+}
+
+.notify-toast {
+  position: fixed;
+  inset: auto 24px 24px auto;
+  margin: 0;
+  padding: 14px 16px;
+  max-width: min(420px, calc(100vw - 32px));
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--mantine-color-body);
+  color: var(--app-ink);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.22);
+  pointer-events: auto;
+  align-items: flex-start;
+  gap: 12px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  transition-behavior: allow-discrete;
+}
+
+.notify-toast:is(:popover-open, .\:popover-open) {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .notify-toast:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.notify-toast-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-color-green-light);
+  color: var(--mantine-color-green-text);
+}
+
+.notify-toast-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notify-toast-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--app-ink);
+}
+
+.notify-toast-detail {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+  overflow-wrap: anywhere;
+}
+
+.notify-toast-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+}
+
+.notify-toast-close:hover {
+  background: var(--side-hover);
+  color: var(--app-ink);
+}
+
+.notify-toast-close:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .auto-notify-head,
+  .auto-notify-body {
+    padding-inline: 14px;
+  }
+  .auto-notify-foot {
+    padding-inline: 14px;
+  }
+  .notify-toast {
+    inset: auto 12px 12px 12px;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notify-toast,
+  .auto-notify-channel,
+  .auto-notify-recipient,
+  .auto-notify-close {
+    transition: none;
+  }
 }

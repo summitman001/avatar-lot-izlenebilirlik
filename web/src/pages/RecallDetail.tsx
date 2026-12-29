@@ -1,12 +1,13 @@
 import { Alert, Anchor, Badge, Button, Card, Select, Stack, Text } from '@mantine/core'
 import { Table } from '../components/Table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { IconDownload } from '@tabler/icons-react'
+import { useRef, useState } from 'react'
+import { IconDownload, IconSend } from '@tabler/icons-react'
 import { Link, useParams } from 'react-router-dom'
 import { DownstreamCell, DownstreamModal, type DownstreamTarget } from '../components/Downstream'
 import { PageHeader } from '../components/Page'
 import { LotLink } from '../components/LotLink'
+import { RecallAutoNotifyModal, RecallNotifyToast, type AutoNotifyResult } from '../components/RecallAutoNotifyModal'
 import { API_URL, ApiError, apiGet, apiPatch, apiPost, type Recall } from '../lib/api'
 import { qty } from '../lib/format'
 import { StatusText } from '../components/StatusText'
@@ -27,6 +28,9 @@ export default function RecallDetail() {
   const qc = useQueryClient()
   const [closeError, setCloseError] = useState<string | null>(null)
   const [downstreamTarget, setDownstreamTarget] = useState<DownstreamTarget | null>(null)
+  const [autoNotifyOpen, setAutoNotifyOpen] = useState(false)
+  const [notifyResult, setNotifyResult] = useState<AutoNotifyResult | null>(null)
+  const autoNotifyBtnRef = useRef<HTMLButtonElement>(null)
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['recall', id],
@@ -65,6 +69,10 @@ export default function RecallDetail() {
           <Button component="a" href={`${API_URL}/recalls/${id}/contact-list?format=csv`}
             leftSection={<IconDownload size={16} />}>
             {t('İletişim Listesi (CSV)')}
+          </Button>
+          <Button ref={autoNotifyBtnRef} leftSection={<IconSend size={16} />}
+            onClick={() => setAutoNotifyOpen(true)}>
+            {t('Otomatik İleti')}
           </Button>
           {recall.status === 'open' ? (
             <Button loading={closeRecall.isPending} onClick={() => closeRecall.mutate()}>{t('Kapat')}</Button>
@@ -142,6 +150,20 @@ export default function RecallDetail() {
         <DownstreamModal target={downstreamTarget} onClose={() => setDownstreamTarget(null)}
           onSaved={() => { setDownstreamTarget(null); invalidate() }} />
       )}
+      <RecallAutoNotifyModal
+        opened={autoNotifyOpen}
+        recall={recall}
+        onClose={() => setAutoNotifyOpen(false)}
+        onSent={(res) => {
+          setAutoNotifyOpen(false)
+          setNotifyResult(res)
+        }}
+      />
+      <RecallNotifyToast
+        result={notifyResult}
+        onDismiss={() => setNotifyResult(null)}
+        returnFocusRef={autoNotifyBtnRef}
+      />
     </Stack>
   )
 }

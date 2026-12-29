@@ -13,7 +13,7 @@ import kiymaIcon from '../assets/cuts/kiyma.svg?raw'
 import kolIcon from '../assets/cuts/kol.svg?raw'
 import sirtIcon from '../assets/cuts/sirt.svg?raw'
 import {
-  OFF_DIAGRAM_PARTS, PART_LABEL, formatUnknownFieldsHint, isWastePart, scalePct, speciesText,
+  OFF_DIAGRAM_PARTS, PART_LABEL, estimateOffalParts, formatUnknownFieldsHint, isWastePart, scalePct, speciesText,
 } from '../lib/animalIntake'
 import {
   ApiError, apiGet,
@@ -74,6 +74,7 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
 
   const f = data!
   const partByKey = new Map<string, ForecastPart>(f.parts.map((p) => [p.part, p]))
+  const offalParts = estimateOffalParts(intake.species, f.carcass)
   const profitMid = Number(f.totals.profit.mid)
   const isLivePreSlaughter = f.inputs.weight_basis === 'live' && f.dressing_ratio != null
   const SYNTHETIC_PREFIX = 'Model sentetik veriyle'
@@ -211,51 +212,80 @@ export function IntakeForecast({ intake }: { intake: AnimalIntake }) {
       </Paper>
 
       <Stack gap="md">
-        <Table.ScrollContainer minWidth={560}>
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('Parça')}</Table.Th>
-                <Table.Th ta="right">{t('Aralık (kg)')}</Table.Th>
-                <Table.Th ta="right">{t('Orta (kg)')}</Table.Th>
-                <Table.Th ta="right">{t('Satış €/kg')}</Table.Th>
-                <Table.Th ta="right">{t('Maliyet €/kg')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {f.parts.map((p) => (
-                <Table.Tr
-                  key={p.part}
-                  className="forecast-row"
-                  data-active={active === p.part || undefined}
-                  onMouseEnter={() => setActive(p.part)}
-                  onMouseLeave={() => setActive(null)}
-                >
-                  <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    {intake.species === 'lamb' && <InlineSvg svg={icons[p.part]!} size={20} className="forecast-icon" />}
-                    {isWastePart(p.part) ? (
-                      <Text span c="red" fw={500}>{PART_LABEL[p.part] ? t(PART_LABEL[p.part]) : p.item_name}</Text>
-                    ) : (
-                      PART_LABEL[p.part] ? t(PART_LABEL[p.part]) : p.item_name
-                    )}
-                  </Table.Td>
-                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    {num(p.kg_low, 3, 3)} – {num(p.kg_high, 3, 3)} kg
-                  </Table.Td>
-                  <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    {num(p.kg_mid, 3, 3)} kg
-                  </Table.Td>
-                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    {isWastePart(p.part) ? '—' : unitCost(p.sale_price)}
-                  </Table.Td>
-                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    {isWastePart(p.part) ? '—' : unitCost(p.cost_per_kg)}
-                  </Table.Td>
+        <div tabIndex={0} role="region" aria-label={t('Parçalama tablosu')}>
+          <Table.ScrollContainer minWidth={560}>
+            <Table striped highlightOnHover withTableBorder>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('Parça')}</Table.Th>
+                  <Table.Th ta="right">{t('Aralık (kg)')}</Table.Th>
+                  <Table.Th ta="right">{t('Orta (kg)')}</Table.Th>
+                  <Table.Th ta="right">{t('Satış €/kg')}</Table.Th>
+                  <Table.Th ta="right">{t('Maliyet €/kg')}</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+              </Table.Thead>
+              <Table.Tbody>
+                {f.parts.map((p) => (
+                  <Table.Tr
+                    key={p.part}
+                    className="forecast-row"
+                    data-active={active === p.part || undefined}
+                    onMouseEnter={() => setActive(p.part)}
+                    onMouseLeave={() => setActive(null)}
+                  >
+                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                      {intake.species === 'lamb' && <InlineSvg svg={icons[p.part]!} size={20} className="forecast-icon" />}
+                      {isWastePart(p.part) ? (
+                        <Text span c="red" fw={500}>{PART_LABEL[p.part] ? t(PART_LABEL[p.part]) : p.item_name}</Text>
+                      ) : (
+                        PART_LABEL[p.part] ? t(PART_LABEL[p.part]) : p.item_name
+                      )}
+                    </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {num(p.kg_low, 3, 3)} – {num(p.kg_high, 3, 3)} kg
+                    </Table.Td>
+                    <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {num(p.kg_mid, 3, 3)} kg
+                    </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {isWastePart(p.part) ? '—' : unitCost(p.sale_price)}
+                    </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {isWastePart(p.part) ? '—' : unitCost(p.cost_per_kg)}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+                <Table.Tr className="forecast-section-row">
+                  <Table.Th colSpan={5} scope="colgroup">
+                    <Group justify="space-between" align="center" gap="xs" wrap="wrap">
+                      <span>{t('Sakatat')}</span>
+                      <Text span size="xs" fw={500} tt="none" c="dimmed" style={{ letterSpacing: 'normal' }}>
+                        {t('Karkas dışı tahmini yan ürünler')}
+                      </Text>
+                    </Group>
+                  </Table.Th>
+                </Table.Tr>
+                {offalParts.map((o) => (
+                  <Table.Tr key={`offal-${o.key}`} className="forecast-offal-row">
+                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{t(o.label)}</Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {num(o.kgLow, 3, 3)} – {num(o.kgHigh, 3, 3)} kg
+                    </Table.Td>
+                    <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {num(o.kgMid, 3, 3)} kg
+                    </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {unitCost(o.salePrice)}
+                    </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      —
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </div>
 
         {footnoteWarnings.length > 0 && (
           <Stack gap={4}>
