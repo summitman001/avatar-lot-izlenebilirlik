@@ -10,6 +10,7 @@ import { apiGet, type Item, type List, type Supplier, type Warehouse } from '../
 import { csvNumber, csvText, downloadCsv, toCsv, type CsvCell } from '../../lib/csv'
 import { money, pct, qty, unitCost } from '../../lib/format'
 import HerdLoader from '../HerdLoader'
+import { getLocale, useI18n } from '../../lib/i18n'
 
 export type ColumnKind = 'text' | 'date' | 'money' | 'unit' | 'kg' | 'qty' | 'pct'
 export interface Column<T> {
@@ -21,7 +22,7 @@ export interface Column<T> {
 }
 
 // "2026-12-19" saat dilimine çevrilmeden yazılır; zaman damgası yerel güne göre gösterilir.
-const showDate = (v: string) => (v.length > 10 ? new Date(v).toLocaleDateString('tr-TR') : v.split('-').reverse().join('.'))
+const showDate = (v: string) => (v.length > 10 ? new Date(v).toLocaleDateString(getLocale()) : v.split('-').reverse().join('.'))
 const DISPLAY: Record<ColumnKind, (v: CsvCell) => string> = {
   text: (v) => (v == null || v === '' ? '—' : String(v)),
   date: (v) => (v ? showDate(String(v)) : '—'),
@@ -36,19 +37,20 @@ const CSV_UNIT: Partial<Record<ColumnKind, string>> = { money: ' (€)', unit: '
 export function ReportTable<T>({ title, filename, columns, rows, rowKey, loading }: {
   title: string; filename: string; columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; loading?: boolean
 }) {
+  const { t } = useI18n()
   const exportCsv = () => downloadCsv(`${filename}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([
-    columns.map((c) => csvText(c.label + (CSV_UNIT[c.kind ?? 'text'] ?? ''))),
+    columns.map((c) => csvText(t(c.label) + (CSV_UNIT[c.kind ?? 'text'] ?? ''))),
     ...rows.map((r) => columns.map((c) => csvCell(c.kind ?? 'text', c.get(r)))),
   ]))
   return (
     <Card withBorder className="report-table">
       <Group justify="space-between" mb="sm">
-        <Text fw={600}>{title} <Text span c="dimmed" size="sm">({rows.length} kayıt)</Text></Text>
+        <Text fw={600}>{t(title)} <Text span c="dimmed" size="sm">({t('{count} kayıt', { count: rows.length })})</Text></Text>
         <Group gap="xs" className="no-print">
           <Button size="xs" leftSection={<IconDownload size={14} />} disabled={!rows.length} onClick={exportCsv}>
-            CSV indir
+            {t('CSV indir')}
           </Button>
-          <Button size="xs" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>Yazdır</Button>
+          <Button size="xs" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>{t('Yazdır')}</Button>
         </Group>
       </Group>
       {loading ? <HerdLoader compact /> : (
@@ -56,7 +58,7 @@ export function ReportTable<T>({ title, filename, columns, rows, rowKey, loading
           <Table fz="sm" striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                {columns.map((c) => <Table.Th key={c.label} ta={NUMERIC(c.kind ?? 'text') ? 'right' : undefined}>{c.label}</Table.Th>)}
+                {columns.map((c) => <Table.Th key={c.label} ta={NUMERIC(c.kind ?? 'text') ? 'right' : undefined}>{t(c.label)}</Table.Th>)}
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -74,7 +76,7 @@ export function ReportTable<T>({ title, filename, columns, rows, rowKey, loading
                 </Table.Tr>
               ))}
               {rows.length === 0 && (
-                <Table.Tr><Table.Td colSpan={columns.length}><Text c="dimmed" size="sm">Bu filtrelerle kayıt yok</Text></Table.Td></Table.Tr>
+                <Table.Tr><Table.Td colSpan={columns.length}><Text c="dimmed" size="sm">{t('Bu filtrelerle kayıt yok')}</Text></Table.Td></Table.Tr>
               )}
             </Table.Tbody>
           </Table>
@@ -97,31 +99,35 @@ export function useFilters() {
 }
 
 export function DateRange({ filters }: { filters: ReturnType<typeof useFilters> }) {
+  const { t } = useI18n()
   return (
     <>
-      <TextInput type="date" label="Başlangıç" w={160} {...filters.text('from')} />
-      <TextInput type="date" label="Bitiş" w={160} {...filters.text('to')} />
+      <TextInput type="date" label={t('Başlangıç')} w={160} {...filters.text('from')} />
+      <TextInput type="date" label={t('Bitiş')} w={160} {...filters.text('to')} />
     </>
   )
 }
 
 export function SupplierSelect({ supplierType, ...props }: { supplierType?: string } & SelectProps) {
+  const { t } = useI18n()
   const q = useQuery({
     queryKey: ['suppliers', supplierType ?? 'all'],
     queryFn: () => apiGet<List<Supplier>>('/suppliers', { supplier_type: supplierType }),
   })
-  return <Select w={220} searchable placeholder="Tümü" data={q.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []} {...props} />
+  return <Select w={220} searchable placeholder={t('Tümü')} data={q.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []} {...props} />
 }
 
 export function ItemSelect({ itemType, ...props }: { itemType: Item['item_type'] } & SelectProps) {
+  const { t } = useI18n()
   const q = useQuery({
     queryKey: ['items', 'type', itemType],
     queryFn: () => apiGet<List<Item>>('/items', { item_type: itemType, is_active: 'true' }),
   })
-  return <Select w={240} searchable placeholder="Tümü" data={q.data?.items.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` })) ?? []} {...props} />
+  return <Select w={240} searchable placeholder={t('Tümü')} data={q.data?.items.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` })) ?? []} {...props} />
 }
 
 export function WarehouseSelect(props: SelectProps) {
+  const { t } = useI18n()
   const q = useQuery({ queryKey: ['warehouses'], queryFn: () => apiGet<List<Warehouse>>('/warehouses') })
-  return <Select w={200} placeholder="Tümü" data={q.data?.items.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })) ?? []} {...props} />
+  return <Select w={200} placeholder={t('Tümü')} data={q.data?.items.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })) ?? []} {...props} />
 }

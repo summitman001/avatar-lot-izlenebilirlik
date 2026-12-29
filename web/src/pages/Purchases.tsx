@@ -15,15 +15,17 @@ import {
   type LotNoSuggestion, type PurchaseReceiptListItem, type Supplier, type Warehouse,
 } from '../lib/api'
 import { money } from '../lib/format'
+import { t as tr, useI18n } from '../lib/i18n'
 import { sumLineTotals } from '../lib/animalIntake'
 import { ModalFoot, RequiredLabel, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : tr('Bilinmeyen hata')
 }
 
 export default function Purchases() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [supplierId, setSupplierId] = useState<string | null>(null)
   const [onlyMismatch, setOnlyMismatch] = useState<string | null>(null)
@@ -50,14 +52,14 @@ export default function Purchases() {
   return (
     <>
       <PageHeader eyebrow="Tedarikçiden gelen hammadde ve malzeme belgeleri" title="Alışlar"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Alış</Button>} />
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>{t('Yeni Alış')}</Button>} />
       <Group justify="space-between" mb="md">
         <FilterChips value={onlyMismatch} onChange={setOnlyMismatch} allCount={receipts?.length}
           options={[
             { value: 'true', label: 'Uyuşmazlıklı', count: mismatches, color: 'red' },
             { value: 'false', label: 'Uyuşmazlıksız', count: receipts && receipts.length - (mismatches ?? 0), color: 'brand' },
           ]} />
-        <Select radius="xl" w={240} placeholder="Tedarikçi" clearable searchable
+        <Select radius="xl" w={240} placeholder={t('Tedarikçi')} clearable searchable
           data={suppliers.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []}
           value={supplierId} onChange={setSupplierId} />
       </Group>
@@ -87,8 +89,8 @@ export default function Purchases() {
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{money(r.total_amount)}</Table.Td>
                 <Table.Td>
                   {r.has_mismatch && (
-                    <Tooltip label="En az bir satırda hesaplanan tutar beyan edilenden farklı">
-                      <Badge color="red" variant="filled">Tutar uyuşmazlığı</Badge>
+                    <Tooltip label={t('En az bir satırda hesaplanan tutar beyan edilenden farklı')}>
+                      <Badge color="red" variant="filled">{t('Tutar uyuşmazlığı')}</Badge>
                     </Tooltip>
                   )}
                 </Table.Td>
@@ -123,6 +125,7 @@ function emptyLine(): LineForm {
 }
 
 function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [supplierId, setSupplierId] = useState<string | null>(null)
@@ -200,21 +203,21 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
   }
 
   return (
-    <Modal opened={opened} onClose={() => { reset(); onClose() }} title="Yeni Alış" size={1120}>
+    <Modal opened={opened} onClose={() => { reset(); onClose() }} title={t('Yeni Alış')} size={1120}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
         <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="sm">
           <Select
             {...required('Tedarikçi', !!supplierId)}
-            placeholder="Tedarikçi seçin"
+            placeholder={t('Tedarikçi seçin')}
             searchable
             data={suppliers.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []}
             value={supplierId}
             onChange={setSupplierId}
           />
           <TextInput type="date" {...required('Tarih', !!receivedAt)} value={receivedAt} onChange={(e) => setReceivedAt(e.currentTarget.value)} />
-          <TextInput label="Fatura No (isteğe bağlı)" value={invoiceNo} onChange={(e) => setInvoiceNo(e.currentTarget.value)} />
-          <TextInput label="Belge No (isteğe bağlı)" placeholder="Boşsa otomatik (AF-YYYY-NNN)" value={docNo} onChange={(e) => setDocNo(e.currentTarget.value)} />
+          <TextInput label={t('Fatura No (isteğe bağlı)')} value={invoiceNo} onChange={(e) => setInvoiceNo(e.currentTarget.value)} />
+          <TextInput label={t('Belge No (isteğe bağlı)')} placeholder={t('Boşsa otomatik (AF-YYYY-NNN)')} value={docNo} onChange={(e) => setDocNo(e.currentTarget.value)} />
         </SimpleGrid>
 
         <Text size="sm" fw={500}><RequiredLabel label="Satırlar" filled={linesValid} /></Text>
@@ -235,26 +238,26 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
               {lines.map((l) => (
                 <Table.Tr key={l.key}>
                   <Table.Td>
-                    <TextInput placeholder="Ürünle önerilir" value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value, lotSuggested: false })} w={150} />
+                    <TextInput placeholder={t('Ürünle önerilir')} value={l.lotNo} onChange={(e) => updateLine(l.key, { lotNo: e.currentTarget.value, lotSuggested: false })} w={150} />
                   </Table.Td>
                   <Table.Td>
-                    <Select placeholder="Ürün" searchable data={itemOptions} value={l.itemId} onChange={(v) => pickItem(l.key, v)} w={190}
-                      nothingFoundMessage="Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin" />
-                    <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>+ Yeni ürün</Button>
+                    <Select placeholder={t('Ürün')} searchable data={itemOptions} value={l.itemId} onChange={(v) => pickItem(l.key, v)} w={190}
+                      nothingFoundMessage={t('Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin')} />
+                    <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>{t('+ Yeni ürün')}</Button>
                   </Table.Td>
                   <Table.Td>
-                    <Select placeholder="Depo" data={warehouseOptions} value={l.warehouseId} onChange={(v) => updateLine(l.key, { warehouseId: v })} w={150} />
+                    <Select placeholder={t('Depo')} data={warehouseOptions} value={l.warehouseId} onChange={(v) => updateLine(l.key, { warehouseId: v })} w={150} />
                   </Table.Td>
                   <Table.Td>
                     <NumberInput min={0} decimalScale={3} value={l.qty} onChange={(v) => updateLine(l.key, { qty: v as number })} w={130} ml="auto" hideControls
-                      rightSection={<Text size="xs" c="dimmed">{uomOf(l.itemId) ?? ''}</Text>} rightSectionPointerEvents="none" />
+                      rightSection={<Text size="xs" c="dimmed">{uomOf(l.itemId) ? t(uomOf(l.itemId)!) : ''}</Text>} rightSectionPointerEvents="none" />
                   </Table.Td>
                   <Table.Td>
                     <NumberInput min={0} decimalScale={4} value={l.unitPrice} onChange={(v) => updateLine(l.key, { unitPrice: v as number })} w={140} ml="auto" hideControls
-                      rightSection={<Text size="xs" c="dimmed">€/{uomOf(l.itemId) ?? 'birim'}</Text>} rightSectionWidth={56} rightSectionPointerEvents="none" />
+                      rightSection={<Text size="xs" c="dimmed">€/{uomOf(l.itemId) ? t(uomOf(l.itemId)!) : t('birim')}</Text>} rightSectionWidth={56} rightSectionPointerEvents="none" />
                   </Table.Td>
                   <Table.Td>
-                    <NumberInput min={0} decimalScale={4} placeholder="İsteğe bağlı" value={l.declaredLineTotal} onChange={(v) => updateLine(l.key, { declaredLineTotal: v as number })} w={120} ml="auto" hideControls />
+                    <NumberInput min={0} decimalScale={4} placeholder={t('İsteğe bağlı')} value={l.declaredLineTotal} onChange={(v) => updateLine(l.key, { declaredLineTotal: v as number })} w={120} ml="auto" hideControls />
                   </Table.Td>
                   <Table.Td>
                     <ActionIcon color="red" variant="subtle" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
@@ -269,13 +272,13 @@ function NewReceiptModal({ opened, onClose }: { opened: boolean; onClose: () => 
         <NewItemModal opened={newItemForLine !== null} onClose={() => setNewItemForLine(null)}
           onCreated={(it) => { if (newItemForLine !== null) pickItem(newItemForLine, it.id, it) }} />
         <Button size="compact-sm" variant="subtle" style={{ alignSelf: 'flex-start' }} leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, emptyLine()])}>
-          Satır Ekle
+          {t('Satır Ekle')}
         </Button>
 
-        <ModalFoot summary={`Toplam alış: ${money(sumLineTotals(lines))}`}>
-          <Button onClick={() => { reset(); onClose() }}>Vazgeç</Button>
+        <ModalFoot summary={t('Toplam alış: {amount}', { amount: money(sumLineTotals(lines)) })}>
+          <Button onClick={() => { reset(); onClose() }}>{t('Vazgeç')}</Button>
           <Button variant="filled" loading={create.isPending} disabled={!canSubmit} onClick={() => create.mutate()}>
-            Oluştur
+            {t('Oluştur')}
           </Button>
         </ModalFoot>
       </Stack>

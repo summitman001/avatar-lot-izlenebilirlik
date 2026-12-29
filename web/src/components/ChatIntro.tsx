@@ -3,6 +3,7 @@ import {
   IconAlertTriangle, IconChecklist, IconFileInvoice, IconHistory, IconMessageCircle, IconPackage, IconPhone, IconSearch, IconShieldLock, IconUserOff, IconUsers,
 } from '@tabler/icons-react'
 import StepGuide, { type Step } from './StepGuide'
+import { useI18n } from '../lib/i18n'
 
 const STEPS: Step[] = [
   {
@@ -41,5 +42,22 @@ const STEPS: Step[] = [
 ]
 
 export default function ChatIntro({ onDone }: { onDone: () => void }) {
-  return <StepGuide steps={STEPS} onDone={onDone} />
+  const { t } = useI18n()
+  const localizedSteps: Step[] = [
+    {
+      ...STEPS[0],
+      art: STEPS[0].art,
+    },
+    {
+      ...STEPS[1],
+      art: (
+        <div className="intro-art intro-demo" aria-hidden>
+          <p className="chat-msg" data-role="user">{t('2 kg fire gir, bozulmuş')}</p>
+          <p className="chat-msg chat-typing" data-role="assistant"><i /><i /><i /></p>
+          <p className="chat-msg" data-role="assistant"><span>{t('Fire kaydı')}</span><span>{t('KZ-014, 2 kg, bozulma')}</span><span>{t('Onayla')}</span></p>
+        </div>
+      ),
+    },
+  ]
+  return <StepGuide steps={localizedSteps} onDone={onDone} />
 }

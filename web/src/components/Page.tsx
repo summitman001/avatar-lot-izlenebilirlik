@@ -5,6 +5,7 @@ import { IconChartBar, IconChartLine, type TablerIcon } from '@tabler/icons-reac
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { num } from '../lib/format'
+import { tNode, useI18n } from '../lib/i18n'
 import PageGuide from './PageGuide'
 
 // Özet kartları filtreden bağımsız, bu limitle çekilen listeden hesaplanır (backend MaxLimit).
@@ -14,15 +15,16 @@ export const SUMMARY_LIMIT = 1000
 export function PageHeader({ eyebrow, title, badges, actions, mb = 'lg' }: {
   eyebrow?: ReactNode; title: ReactNode; badges?: ReactNode; actions?: ReactNode; mb?: MantineSpacing
 }) {
+  useI18n()
   return (
     <Group justify="space-between" align="flex-end" mb={mb} gap="md">
       <div>
-        {eyebrow && <Text size="sm" c="dimmed" mb={2}>{eyebrow}</Text>}
+        {eyebrow && <Text size="sm" c="dimmed" mb={2}>{tNode(eyebrow)}</Text>}
         <Group gap="sm">
           {/* Düğme başlıktan ayrı satıra düşmesin. */}
           <Group gap={6} wrap="nowrap">
             <PageGuide />
-            <Title order={1} fz={30} lh={1.15}>{title}</Title>
+            <Title order={1} fz={30} lh={1.15}>{tNode(title)}</Title>
           </Group>
           {badges}
         </Group>
@@ -145,7 +147,8 @@ export function StatCard({
     setHoverShare(false)
   }
 
-  const periodLabel = period ?? (hasSeries ? 'Son 30 gün' : undefined)
+  const { t } = useI18n()
+  const periodLabel = period ? t(period) : (hasSeries ? t('Son 30 gün') : undefined)
 
   // Alt grafik hesaplamaları
   let seriesCoords: { x: number; y: number; xPct: number; yPct: number }[] = []
@@ -213,23 +216,23 @@ export function StatCard({
         <div className="sc-head-left">
           {to ? (
             <Link to={to} className="sc-trigger">
-              <span className="sc-title">{label}</span>
+              <span className="sc-title">{t(label)}</span>
             </Link>
           ) : onClick ? (
             <button type="button" className="sc-trigger" aria-pressed={active} onClick={onClick}>
-              <span className="sc-title">{label}</span>
+              <span className="sc-title">{t(label)}</span>
             </button>
           ) : (
-            <span className="sc-title">{label}</span>
+            <span className="sc-title">{t(label)}</span>
           )}
           {hasSeries && (
-            <div className="sc-toggle" role="group" aria-label={`${label} grafik türü`}>
+            <div className="sc-toggle" role="group" aria-label={`${t(label)} ${t('grafik türü')}`}>
               <button
                 type="button"
                 className="sc-toggle-btn"
                 data-active={chartMode === 'line' || undefined}
                 aria-pressed={chartMode === 'line'}
-                title="Çizgi grafik"
+                title={t('Çizgi grafik')}
                 onClick={(e) => { e.stopPropagation(); setChartMode('line') }}
               >
                 <IconChartLine size={13} stroke={1.9} />
@@ -239,7 +242,7 @@ export function StatCard({
                 className="sc-toggle-btn"
                 data-active={chartMode === 'bar' || undefined}
                 aria-pressed={chartMode === 'bar'}
-                title="Çubuk grafik"
+                title={t('Çubuk grafik')}
                 onClick={(e) => { e.stopPropagation(); setChartMode('bar') }}
               >
                 <IconChartBar size={13} stroke={1.9} />
@@ -378,10 +381,11 @@ export function StatCard({
 
 // capped: özet listesi SUMMARY_LIMIT'e takıldı, rakamlar son kayıtlarla sınırlı.
 export function StatGrid({ children, capped, cols = 4 }: { children: ReactNode; capped?: boolean; cols?: 3 | 4 }) {
+  const { t } = useI18n()
   return (
     <section className="stat-grid-wrap">
       <div className="stat-grid" data-cols={cols}>{children}</div>
-      {capped && <Text size="xs" c="dimmed" mt={6}>Özet son {SUMMARY_LIMIT} kayda göre.</Text>}
+      {capped && <Text size="xs" c="dimmed" mt={6}>{t('Özet son {n} kayda göre.', { n: SUMMARY_LIMIT })}</Text>}
     </section>
   )
 }
@@ -392,11 +396,12 @@ export interface ChipOption { value: string; label: string; count?: number; colo
 export function FilterChips({ value, onChange, options, allCount, allLabel = 'Tümü' }: {
   value: string | null; onChange: (v: string | null) => void; options: ChipOption[]; allCount?: number; allLabel?: string
 }) {
+  const { t } = useI18n()
   const chip = (v: string | null, label: string, count?: number, color?: string) => (
     <UnstyledButton key={v ?? ''} className="filter-chip" data-active={value === v || undefined}
       aria-pressed={value === v} onClick={() => onChange(v)}>
       {color && <span className="chip-dot" style={{ background: `var(--mantine-color-${color}-filled)` }} />}
-      {label}
+      {t(label)}
       {count != null && <span className="chip-count">{count}</span>}
     </UnstyledButton>
   )

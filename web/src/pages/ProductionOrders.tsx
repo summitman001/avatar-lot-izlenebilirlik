@@ -12,6 +12,7 @@ import { warningLabel } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
 import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
+import { useI18n } from '../lib/i18n'
 
 export const STATUS: Record<ProductionOrder['status'], { label: string; color: string }> = {
   draft: { label: 'Taslak', color: 'gray' },
@@ -21,6 +22,7 @@ export const STATUS: Record<ProductionOrder['status'], { label: string; color: s
 }
 
 export default function ProductionOrders() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const { data, isLoading, error } = useQuery({
     queryKey: ['production-orders'],
@@ -35,7 +37,7 @@ export default function ProductionOrders() {
   return (
     <>
       <PageHeader eyebrow="Hammaddeyi dış üreticiye gönder, mamulü teslim al, maliyeti kapat" title="Dış Üretim"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Sipariş</Button>} />
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>{t('Yeni Sipariş')}</Button>} />
       <Group mb="md">
         <FilterChips value={status} onChange={setStatus} allCount={data?.items.length}
           options={(Object.keys(STATUS) as ProductionOrder['status'][]).map((s) => (
@@ -66,8 +68,8 @@ export default function ProductionOrders() {
                     <div><StatusText color="gold" size="xs">{o.warnings.map(warningLabel).join(', ')}</StatusText></div>
                   )}
                 </Table.Td>
-                <Table.Td ta="right">{qty(o.planned_qty, 'adet')}</Table.Td>
-                <Table.Td ta="right">{qty(o.received_qty, 'adet')}</Table.Td>
+                <Table.Td ta="right">{qty(o.planned_qty, t('adet'))}</Table.Td>
+                <Table.Td ta="right">{qty(o.received_qty, t('adet'))}</Table.Td>
                 <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{unitCost(o.ekp_unit)}</Table.Td>
               </Table.Tr>
             ))}
@@ -80,6 +82,7 @@ export default function ProductionOrders() {
 }
 
 function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [productItemId, setProductItemId] = useState<string | null>(null)
@@ -120,11 +123,11 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
       onClose()
       navigate(`/dis-uretim/${order.id}`)
     },
-    onError: (e) => setFormError(e instanceof ApiError ? e.message : 'Bilinmeyen hata'),
+    onError: (e) => setFormError(e instanceof ApiError ? e.message : t('Bilinmeyen hata')),
   })
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni Dış Üretim Siparişi" size={960}>
+    <Modal opened={opened} onClose={onClose} title={t('Yeni Dış Üretim Siparişi')} size={960}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
         <div className="modal-grid">
@@ -132,7 +135,7 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
             <FieldRow>
               <Select
                 {...required('Mamul', !!productItemId)}
-                placeholder="Ürün seçin"
+                placeholder={t('Ürün seçin')}
                 data={products.data?.items.map((i) => ({ value: i.id, label: `${i.name} (${i.code})` })) ?? []}
                 value={productItemId}
                 onChange={setProductItemId}
@@ -140,14 +143,14 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
               <NumberInput {...required('Planlanan adet', Number(plannedQty) > 0)} min={0} decimalScale={3} hideControls value={plannedQty} onChange={(v) => setPlannedQty(v as number)} />
               <Select
                 {...required('Dış üretici', !!producerSupplierId)}
-                placeholder="Tedarikçi seçin"
+                placeholder={t('Tedarikçi seçin')}
                 data={producers.data?.items.map((s) => ({ value: s.id, label: s.name })) ?? []}
                 value={producerSupplierId}
                 onChange={setProducerSupplierId}
               />
               <Select
                 {...required('Dış üretici deposu', !!externalWarehouseId)}
-                placeholder="Depo seçin"
+                placeholder={t('Depo seçin')}
                 data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
                 value={externalWarehouseId}
                 onChange={setExternalWarehouseId}
@@ -157,19 +160,19 @@ function NewOrderModal({ opened, onClose }: { opened: boolean; onClose: () => vo
               min={0} decimalScale={4} hideControls value={serviceUnitPrice} onChange={(v) => setServiceUnitPrice(v as number)} />
           </div>
           <div className="modal-col modal-side">
-            <Text size="xs" fw={600} tt="uppercase" c="dimmed">İsteğe bağlı</Text>
-            <TextInput label="Sipariş No" placeholder="Boşsa otomatik (URT-YYYY-NNN)" value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} />
-            <NumberInput label="Satış fiyatı / VKP (€/adet)" min={0} decimalScale={4} hideControls value={salePrice} onChange={(v) => setSalePrice(v as number)} />
+            <Text size="xs" fw={600} tt="uppercase" c="dimmed">{t('İsteğe bağlı')}</Text>
+            <TextInput label={t('Sipariş No')} placeholder={t('Boşsa otomatik (URT-YYYY-NNN)')} value={orderNo} onChange={(e) => setOrderNo(e.currentTarget.value)} />
+            <NumberInput label={t('Satış fiyatı / VKP (€/adet)')} min={0} decimalScale={4} hideControls value={salePrice} onChange={(v) => setSalePrice(v as number)} />
           </div>
         </div>
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
           <Button variant="filled"
             loading={create.isPending}
             disabled={!productItemId || !producerSupplierId || !externalWarehouseId || !(Number(plannedQty) > 0) || serviceUnitPrice === ''}
             onClick={() => create.mutate()}
           >
-            Oluştur
+            {t('Oluştur')}
           </Button>
         </ModalFoot>
       </Stack>

@@ -12,9 +12,10 @@ import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
 import { ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
+import { t, useI18n } from '../lib/i18n'
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 // Miktar 3 ondalıklı (DECIMAL(14,3)): binde birlik tamsayıda kayan nokta hatası olmadan çıkarılır.
@@ -27,6 +28,7 @@ const REVIEW_BADGE = {
 } as const
 
 export default function SalesOrderDetail() {
+  const { t, locale } = useI18n()
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const orderQuery = useQuery({
@@ -45,23 +47,23 @@ export default function SalesOrderDetail() {
   return (
     <Stack>
       <PageHeader mb="xs" title={order.order_no}
-        eyebrow={<><Anchor component={Link} to="/satis-sevkiyat" size="sm">Satış / Sevkiyat</Anchor> · {order.customer_name} — {new Date(order.sold_at).toLocaleString('tr-TR')}</>}
+        eyebrow={<><Anchor component={Link} to="/satis-sevkiyat" size="sm">{t('Satış / Sevkiyat')}</Anchor> · {order.customer_name} — {new Date(order.sold_at).toLocaleString(locale)}</>}
         badges={<>
-          {recallViolation && <Badge color="red" variant="filled">Geri çağırma ihlali</Badge>}
-          {negativeStock && <Badge color="red" variant="filled">Eksi stok (çevrimdışı)</Badge>}
+          {recallViolation && <Badge color="red" variant="filled">{t('Geri çağırma ihlali')}</Badge>}
+          {negativeStock && <Badge color="red" variant="filled">{t('Eksi stok (çevrimdışı)')}</Badge>}
           {order.review_status && (
-            <StatusText color={REVIEW_BADGE[order.review_status].color}>{REVIEW_BADGE[order.review_status].label}</StatusText>
+            <StatusText color={REVIEW_BADGE[order.review_status].color}>{t(REVIEW_BADGE[order.review_status].label)}</StatusText>
           )}
         </>} />
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Satış Satırları</Text>
+        <Text fw={600} mb="sm">{t('Satış Satırları')}</Text>
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Lot</Table.Th><Table.Th>Ürün</Table.Th>
-              <Table.Th ta="right">Miktar</Table.Th><Table.Th ta="right">Birim Fiyat</Table.Th>
-              <Table.Th ta="right">Tutar</Table.Th><Table.Th>Stok Hareketi</Table.Th><Table.Th></Table.Th>
+              <Table.Th>{t('Lot')}</Table.Th><Table.Th>{t('Ürün')}</Table.Th>
+              <Table.Th ta="right">{t('Miktar')}</Table.Th><Table.Th ta="right">{t('Birim Fiyat')}</Table.Th>
+              <Table.Th ta="right">{t('Tutar')}</Table.Th><Table.Th>{t('Stok Hareketi')}</Table.Th><Table.Th></Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -71,9 +73,9 @@ export default function SalesOrderDetail() {
                 <Table.Tr key={l.id}>
                   <Table.Td>
                     <LotLink lotId={l.lot_id} lotNo={l.lot_no} />
-                    {l.recall_violation && <Badge color="red" variant="filled" ml="xs">Bloke lot satışı</Badge>}
-                    {l.negative_stock_violation && <Badge color="red" variant="filled" ml="xs">Stok yetersizken satıldı</Badge>}
-                    {milli(l.returned_qty) > 0 && <Text span size="xs" c="dimmed" ml="xs">İade: {qty(l.returned_qty)}</Text>}
+                    {l.recall_violation && <Badge color="red" variant="filled" ml="xs">{t('Bloke lot satışı')}</Badge>}
+                    {l.negative_stock_violation && <Badge color="red" variant="filled" ml="xs">{t('Stok yetersizken satıldı')}</Badge>}
+                    {milli(l.returned_qty) > 0 && <Text span size="xs" c="dimmed" ml="xs">{t('İade: {qty}', { qty: qty(l.returned_qty) })}</Text>}
                   </Table.Td>
                   <Table.Td>{l.item_name}</Table.Td>
                   <Table.Td ta="right">{qty(l.qty)}</Table.Td>
@@ -82,8 +84,8 @@ export default function SalesOrderDetail() {
                   <Table.Td><Text size="xs" c="dimmed">{l.stock_movement_id ?? '—'}</Text></Table.Td>
                   <Table.Td>
                     {left > 0 && (
-                      <Button size="compact-sm" variant="subtle" leftSection={<IconArrowBackUp size={14} />} onClick={() => { setReturnLine({ id: l.id, label: `${l.lot_no} (satılan ${qty(l.qty)}, iade edilebilir ${qty((left / 1000).toFixed(3))})`, customerId: order.customer_id }); openReturn() }}>
-                        İade Al
+                      <Button size="compact-sm" variant="subtle" leftSection={<IconArrowBackUp size={14} />} onClick={() => { setReturnLine({ id: l.id, label: t('{lotNo} (satılan {sold}, iade edilebilir {left})', { lotNo: l.lot_no, sold: qty(l.qty), left: qty((left / 1000).toFixed(3)) }), customerId: order.customer_id }); openReturn() }}>
+                        {t('İade Al')}
                       </Button>
                     )}
                   </Table.Td>
@@ -91,7 +93,7 @@ export default function SalesOrderDetail() {
               )
             })}
             <Table.Tr>
-              <Table.Td colSpan={4} fw={700}>Toplam</Table.Td>
+              <Table.Td colSpan={4} fw={700}>{t('Toplam')}</Table.Td>
               <Table.Td ta="right" fw={700}>{money(order.total_amount)}</Table.Td>
               <Table.Td /><Table.Td />
             </Table.Tr>
@@ -101,16 +103,16 @@ export default function SalesOrderDetail() {
 
       {order.shipments && order.shipments.length > 0 && (
         <Card withBorder>
-          <Text fw={600} mb="sm">Sevkiyatlar</Text>
+          <Text fw={600} mb="sm">{t('Sevkiyatlar')}</Text>
           <Table>
             <Table.Thead>
-              <Table.Tr><Table.Th>Sevkiyat No</Table.Th><Table.Th>Tarih</Table.Th><Table.Th>Lot / Miktar</Table.Th></Table.Tr>
+              <Table.Tr><Table.Th>{t('Sevkiyat No')}</Table.Th><Table.Th>{t('Tarih')}</Table.Th><Table.Th>{t('Lot / Miktar')}</Table.Th></Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {order.shipments.map((sh) => (
                 <Table.Tr key={sh.id}>
                   <Table.Td>{sh.shipment_no}</Table.Td>
-                  <Table.Td>{new Date(sh.shipped_at).toLocaleString('tr-TR')}</Table.Td>
+                  <Table.Td>{new Date(sh.shipped_at).toLocaleString(locale)}</Table.Td>
                   <Table.Td>
                     {sh.lines?.map((l) => (
                       <Text key={l.id} size="sm"><LotLink lotId={l.lot_id} lotNo={l.lot_no} />: {qty(l.qty)}</Text>
@@ -139,6 +141,7 @@ function ReturnModal({ opened, onClose, salesLine, onDone }: {
   salesLine: { id: string; label: string; customerId: string } | null
   onDone: () => void
 }) {
+  const { t } = useI18n()
   const [qty, setQty] = useState<number | ''>('')
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -163,15 +166,15 @@ function ReturnModal({ opened, onClose, salesLine, onDone }: {
   })
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Müşteri İadesi" size={640}>
+    <Modal opened={opened} onClose={onClose} title={t('Müşteri İadesi')} size={640}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
-        <Text size="xs" c="dimmed">Satış satırı: {salesLine?.label}</Text>
-        <NumberInput {...required('İade miktarı', Number(qty) > 0)} min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(v as number)} />
-        <Textarea {...required('Sebep', !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+        <Text size="xs" c="dimmed">{t('Satış satırı: {label}', { label: salesLine?.label ?? '' })}</Text>
+        <NumberInput {...required(t('İade miktarı'), Number(qty) > 0)} min={0} decimalScale={3} hideControls value={qty} onChange={(v) => setQty(v as number)} />
+        <Textarea {...required(t('Sebep'), !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant="filled" loading={create.isPending} disabled={!(Number(qty) > 0) || !reason} onClick={() => create.mutate()}>İadeyi Kaydet</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
+          <Button variant="filled" loading={create.isPending} disabled={!(Number(qty) > 0) || !reason} onClick={() => create.mutate()}>{t('İadeyi Kaydet')}</Button>
         </ModalFoot>
       </Stack>
     </Modal>

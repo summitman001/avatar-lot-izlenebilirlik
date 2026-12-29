@@ -7,6 +7,7 @@ import { ANIMAL_TYPE_OPTIONS, animalTypeLabel } from '../../lib/messages'
 import { LotLink } from '../LotLink'
 import { StatCard, StatGrid } from '../Page'
 import { DateRange, ItemSelect, ReportTable, SupplierSelect, useFilters, type Column } from './ReportTable'
+import { useI18n } from '../../lib/i18n'
 
 const COLUMNS: Column<YieldComparisonRow>[] = [
   { label: 'Emir', get: (r) => r.order_no, to: (r) => `/parcalama/${r.cutting_order_id}` },
@@ -30,6 +31,8 @@ const COLUMNS: Column<YieldComparisonRow>[] = [
 ]
 
 export default function YieldComparison() {
+  const { t } = useI18n()
+  const animalTypeOptions = ANIMAL_TYPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))
   const filters = useFilters()
   const q = useQuery({
     queryKey: ['reports', 'yield-comparison', filters.params],
@@ -40,18 +43,18 @@ export default function YieldComparison() {
     <Stack>
       <Group align="flex-end" className="no-print">
         <DateRange filters={filters} />
-        <Select label="Hayvan türü" w={180} placeholder="Tümü" data={ANIMAL_TYPE_OPTIONS} {...filters.select('animal_type')} />
-        <ItemSelect label="Giriş ürünü" itemType="raw" {...filters.select('item_id')} />
-        <SupplierSelect label="Tedarikçi" {...filters.select('supplier_id')} />
+        <Select label={t('Hayvan türü')} w={180} placeholder={t('Tümü')} data={animalTypeOptions} {...filters.select('animal_type')} />
+        <ItemSelect label={t('Giriş ürünü')} itemType="raw" {...filters.select('item_id')} />
+        <SupplierSelect label={t('Tedarikçi')} {...filters.select('supplier_id')} />
       </Group>
       {q.error && <Alert color="red">{q.error.message}</Alert>}
       <StatGrid>
-        <StatCard label="Kapanmış emir" value={s?.order_count ?? '—'} />
-        <StatCard label="Ortalama verim" value={pct(s?.avg_yield_pct)} />
-        <StatCard label="En düşük / en yüksek" value={`${pct(s?.min_yield_pct)} / ${pct(s?.max_yield_pct)}`} />
-        <StatCard label="Ortalama fire" value={pct(s?.avg_fire_pct)} />
+        <StatCard label={t('Kapanmış emir')} value={s?.order_count ?? '—'} />
+        <StatCard label={t('Ortalama verim')} value={pct(s?.avg_yield_pct)} />
+        <StatCard label={t('En düşük / en yüksek')} value={`${pct(s?.min_yield_pct)} / ${pct(s?.max_yield_pct)}`} />
+        <StatCard label={t('Ortalama fire')} value={pct(s?.avg_fire_pct)} />
       </StatGrid>
-      <ReportTable title="Verim Karşılaştırması" filename="verim-karsilastirmasi" columns={COLUMNS}
+      <ReportTable title={t('Verim Karşılaştırması')} filename="verim-karsilastirmasi" columns={COLUMNS}
         rows={q.data?.items ?? []} rowKey={(r) => r.cutting_order_id} loading={q.isLoading} />
     </Stack>
   )

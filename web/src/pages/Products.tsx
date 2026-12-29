@@ -9,6 +9,7 @@ import { FilterChips, PageHeader, SUMMARY_LIMIT, countBy } from '../components/P
 import { CUT_TYPE_LABEL } from '../lib/animalIntake'
 import { apiGet, type Item, type List } from '../lib/api'
 import { num, unitCost } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 import HerdLoader from '../components/HerdLoader'
 
 export const TYPE_LABEL: Record<Item['item_type'], string> = {
@@ -23,6 +24,7 @@ const TYPE_COLOR: Record<Item['item_type'], string> = {
 }
 
 export default function Products() {
+  const { t } = useI18n()
   const [q, setQ] = useState('')
   const [type, setType] = useState<string | null>(null)
   const [debouncedQ] = useDebouncedValue(q, 300)
@@ -43,14 +45,14 @@ export default function Products() {
   return (
     <>
       <PageHeader eyebrow="Hammadde, mamul ve parçaların ana kaydı" title="Ürünler"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Yeni Ürün</Button>} />
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>{t('Yeni Ürün')}</Button>} />
       <NewItemModal opened={opened} onClose={close} />
       <NewItemModal opened={editItem !== null} item={editItem ?? undefined} onClose={() => setEditItem(null)} />
       <Group justify="space-between" mb="md">
         <FilterChips value={type} onChange={setType} allCount={items?.length}
-          options={(Object.keys(TYPE_LABEL) as Item['item_type'][]).map((t) => (
-            { value: t, label: TYPE_LABEL[t], count: byType[t] ?? 0, color: TYPE_COLOR[t] }))} />
-        <TextInput radius="xl" w={260} leftSection={<IconSearch size={16} />} placeholder="Kod veya ad ara"
+          options={(Object.keys(TYPE_LABEL) as Item['item_type'][]).map((k) => (
+            { value: k, label: TYPE_LABEL[k], count: byType[k] ?? 0, color: TYPE_COLOR[k] }))} />
+        <TextInput radius="xl" w={260} leftSection={<IconSearch size={16} />} placeholder={t('Kod veya ad ara')}
           value={q} onChange={(e) => setQ(e.currentTarget.value)} />
       </Group>
       {error && <Alert color="red">{error.message}</Alert>}
@@ -77,21 +79,21 @@ export default function Products() {
               <Table.Tr key={it.id}>
                 <Table.Td>{it.code}</Table.Td>
                 <Table.Td>{it.name}</Table.Td>
-                <Table.Td>{TYPE_LABEL[it.item_type]}</Table.Td>
-                <Table.Td>{it.cut_type ? CUT_TYPE_LABEL[it.cut_type] : '—'}</Table.Td>
-                <Table.Td>{it.base_uom}</Table.Td>
-                <Table.Td>{it.lot_prefix ?? '—'}{it.lot_tracked === false && <Text span size="xs" c="dimmed"> (takipsiz)</Text>}</Table.Td>
+                <Table.Td>{t(TYPE_LABEL[it.item_type])}</Table.Td>
+                <Table.Td>{it.cut_type ? t(CUT_TYPE_LABEL[it.cut_type]) : '—'}</Table.Td>
+                <Table.Td>{t(it.base_uom)}</Table.Td>
+                <Table.Td>{it.lot_prefix ?? '—'}{it.lot_tracked === false && <Text span size="xs" c="dimmed"> ({t('takipsiz')})</Text>}</Table.Td>
                 {/* Decimal'ler string olarak gösterilir; Number'a çevrilmez. */}
                 <Table.Td ta="right">{num(it.unit_weight_kg)}</Table.Td>
                 <Table.Td ta="right">{unitCost(it.default_sale_price)}</Table.Td>
                 <Table.Td ta="right">{it.shelf_life_days ?? '—'}</Table.Td>
                 <Table.Td>
                   <Text span size="sm" fw={600} c={it.is_active ? 'green' : 'dimmed'}>
-                    {it.is_active ? 'Aktif' : 'Pasif'}
+                    {it.is_active ? t('Aktif') : t('Pasif')}
                   </Text>
                 </Table.Td>
                 <Table.Td ta="right">
-                  <Button size="xs" variant="subtle" onClick={() => setEditItem(it)}>Düzenle</Button>
+                  <Button size="xs" variant="subtle" onClick={() => setEditItem(it)}>{t('Düzenle')}</Button>
                 </Table.Td>
               </Table.Tr>
             ))}

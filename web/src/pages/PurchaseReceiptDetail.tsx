@@ -7,22 +7,25 @@ import { LotLink } from '../components/LotLink'
 import { LotReason, LotStatusBadge } from '../components/LotStatus'
 import { ApiError, apiGet, type PurchaseReceiptDetail } from '../lib/api'
 import { money, qty, unitCost } from '../lib/format'
+import { t as tr, useI18n } from '../lib/i18n'
 import HerdLoader from '../components/HerdLoader'
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : tr('Bilinmeyen hata')
 }
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  const { t } = useI18n()
   return (
     <div>
-      <Text size="xs" c="dimmed">{label}</Text>
+      <Text size="xs" c="dimmed">{t(label)}</Text>
       <Text fw={600}>{value}</Text>
     </div>
   )
 }
 
 export default function PurchaseReceiptDetailPage() {
+  const { t, locale } = useI18n()
   const { id = '' } = useParams()
   const { data, isLoading, error } = useQuery({
     queryKey: ['purchase-receipt', id],
@@ -36,8 +39,8 @@ export default function PurchaseReceiptDetailPage() {
   return (
     <Stack>
       <PageHeader mb="xs" title={r.doc_no}
-        eyebrow={<><Anchor component={Link} to="/alislar" size="sm">Alışlar</Anchor> · {r.supplier_name} — {r.received_at}</>}
-        badges={r.has_mismatch && <Badge color="red" variant="filled">Tutar uyuşmazlığı</Badge>} />
+        eyebrow={<><Anchor component={Link} to="/alislar" size="sm">{t('Alışlar')}</Anchor> · {r.supplier_name} — {r.received_at}</>}
+        badges={r.has_mismatch && <Badge color="red" variant="filled">{t('Tutar uyuşmazlığı')}</Badge>} />
 
       <Card withBorder>
         <SimpleGrid cols={{ base: 2, md: 4 }}>
@@ -49,7 +52,7 @@ export default function PurchaseReceiptDetailPage() {
       </Card>
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Satırlar</Text>
+        <Text fw={600} mb="sm">{t('Satırlar')}</Text>
         <Table>
           <Table.Thead>
             <Table.Tr>
@@ -78,14 +81,13 @@ export default function PurchaseReceiptDetailPage() {
         </Table>
         {r.has_mismatch && (
           <Alert color="red" mt="sm">
-            Kırmızı işaretli satırlarda hesaplanan tutar (miktar × birim fiyat) belgede beyan edilen
-            tutardan farklı. Hangisinin doğru olduğu ayrıca araştırılmalıdır (bkz. docs/assumptions.md).
+            {t('Kırmızı işaretli satırlarda hesaplanan tutar (miktar × birim fiyat) belgede beyan edilen tutardan farklı. Hangisinin doğru olduğu ayrıca araştırılmalıdır (bkz. docs/assumptions.md).')}
           </Alert>
         )}
       </Card>
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Oluşan Lotlar</Text>
+        <Text fw={600} mb="sm">{t('Oluşan Lotlar')}</Text>
         <Table>
           <Table.Thead>
             <Table.Tr>
@@ -114,7 +116,7 @@ export default function PurchaseReceiptDetailPage() {
       </Card>
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Stok Hareketleri</Text>
+        <Text fw={600} mb="sm">{t('Stok Hareketleri')}</Text>
         <Table>
           <Table.Thead>
             <Table.Tr>
@@ -130,7 +132,7 @@ export default function PurchaseReceiptDetailPage() {
                 <Table.Td><LotLink lotId={m.lot_id} lotNo={m.lot_no} /></Table.Td>
                 <Table.Td ta="right">{qty(m.qty)}</Table.Td>
                 <Table.Td ta="right">{unitCost(m.unit_cost)}</Table.Td>
-                <Table.Td>{new Date(m.created_at).toLocaleString('tr-TR')}</Table.Td>
+                <Table.Td>{new Date(m.created_at).toLocaleString(locale)}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

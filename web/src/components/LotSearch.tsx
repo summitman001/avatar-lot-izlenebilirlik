@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiGet, type List, type Lot } from '../lib/api'
 import { qty } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 import { LotStatusBadge } from './LotStatus'
 
 
@@ -15,6 +16,7 @@ export function LotSearch({ status, initialQuery = '', onSelect, ...rest }: {
   initialQuery?: string
   onSelect: (lot: Lot) => void
 } & Pick<AutocompleteProps, 'size' | 'radius' | 'mb' | 'label' | 'required' | 'withAsterisk'>) {
+  const { t } = useI18n()
   const [q, setQ] = useState(initialQuery)
   const [debouncedQ] = useDebouncedValue(q, 250)
   const { data, isFetched } = useQuery({
@@ -29,7 +31,7 @@ export function LotSearch({ status, initialQuery = '', onSelect, ...rest }: {
       <Autocomplete
         {...rest}
         leftSection={<IconSearch size={16} />}
-        placeholder="Lot no veya ürün adı yazın ya da listeden seçin"
+        placeholder={t('Lot no veya ürün adı yazın ya da listeden seçin')}
         value={q}
         onChange={setQ}
         data={lots.map((l) => l.lot_no)}
@@ -52,7 +54,7 @@ export function LotSearch({ status, initialQuery = '', onSelect, ...rest }: {
           )
         }}
       />
-      {isFetched && lots.length === 0 && debouncedQ && <Text c="dimmed" size="sm" mt={4}>Bu aramayla eşleşen lot yok</Text>}
+      {isFetched && lots.length === 0 && debouncedQ && <Text c="dimmed" size="sm" mt={4}>{t('Bu aramayla eşleşen lot yok')}</Text>}
     </>
   )
 }

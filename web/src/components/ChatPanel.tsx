@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { apiPost, type ApiError, type ChatAction as Action, type ChatAnswer, type ChatLink, type ChatMessage } from '../lib/api'
+import { useI18n } from '../lib/i18n'
 import { uuidv7 } from '../lib/uuid7'
 import ChatAction, { actionNote, type ActionState } from './ChatAction'
 import ChatIntro from './ChatIntro'
@@ -21,6 +22,7 @@ const forModel = (all: Entry[]): ChatMessage[] => all.map(({ role, content }, i)
 })
 
 export default function ChatPanel() {
+  const { t, locale } = useI18n()
   const [open, setOpen] = useState<boolean>() // false: açılıp kapatıldı, odak düğmeye döner
   const [introSeen, setIntroSeen] = useLocalStorage({ key: 'lot-chat-intro-3', defaultValue: false, getInitialValueInEffect: false })
   const [chats, setChats] = useLocalStorage<Chat[]>({ key: 'lot-chats', defaultValue: [], getInitialValueInEffect: false }) // en yeni başta
@@ -54,8 +56,8 @@ export default function ChatPanel() {
 
   if (!open) {
     return (
-      <Tooltip label="Asistan" position="left">
-        <UnstyledButton className="chat-btn no-print" aria-label="Asistan" aria-haspopup="dialog" autoFocus={open === false} onClick={() => setOpen(true)}>
+      <Tooltip label={t('Asistan')} position="left">
+        <UnstyledButton className="chat-btn no-print" aria-label={t('Asistan')} aria-haspopup="dialog" autoFocus={open === false} onClick={() => setOpen(true)}>
           <IconMessageCircle size={26} stroke={1.8} />
         </UnstyledButton>
       </Tooltip>
@@ -88,49 +90,49 @@ export default function ChatPanel() {
   return (
     <dialog open className="chat-panel no-print" aria-labelledby="chat-title" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
       <header className="chat-head">
-        <Text id="chat-title" component="h2" fw={700} mr="auto">{history ? 'Geçmiş konuşmalar' : 'Asistan'}</Text>
+        <Text id="chat-title" component="h2" fw={700} mr="auto">{t(history ? 'Geçmiş konuşmalar' : 'Asistan')}</Text>
         {introSeen && (history || messages.length > 0) && (
-          <Tooltip label="Yeni sohbet">
-            <ActionIcon color="gray" aria-label="Yeni sohbet" disabled={send.isPending} onClick={() => openChat(uuidv7())}>
+          <Tooltip label={t('Yeni sohbet')}>
+            <ActionIcon color="gray" aria-label={t('Yeni sohbet')} disabled={send.isPending} onClick={() => openChat(uuidv7())}>
               <IconPlus size={18} />
             </ActionIcon>
           </Tooltip>
         )}
         {introSeen && (
-          <Tooltip label="Geçmiş konuşmalar">
+          <Tooltip label={t('Geçmiş konuşmalar')}>
             <ActionIcon
-              ref={historyButton} color="gray" variant={history ? 'light' : undefined} aria-label="Geçmiş konuşmalar" aria-pressed={history}
+              ref={historyButton} color="gray" variant={history ? 'light' : undefined} aria-label={t('Geçmiş konuşmalar')} aria-pressed={history}
               disabled={send.isPending} onClick={() => setHistory(!history)}
             >
               <IconHistory size={18} />
             </ActionIcon>
           </Tooltip>
         )}
-        <ActionIcon color="gray" aria-label="Asistanı kapat" onClick={() => setOpen(false)}>
+        <ActionIcon color="gray" aria-label={t('Asistanı kapat')} onClick={() => setOpen(false)}>
           <IconX size={18} />
         </ActionIcon>
       </header>
 
       {!introSeen ? <ChatIntro onDone={() => setIntroSeen(true)} /> : history ? (
         <ul className="chat-list">
-          {chats.length === 0 && <li className="chat-empty">Henüz konuşma yok.</li>}
+          {chats.length === 0 && <li className="chat-empty">{t('Henüz konuşma yok.')}</li>}
           {chats.map((c) => (
             <li key={c.id}>
               <UnstyledButton className="chat-list-item" aria-current={c.id === chatId || undefined} onClick={() => openChat(c.id)}>
                 <span>{c.messages[0].content}</span>
                 <time dateTime={new Date(c.at).toISOString()}>
-                  {new Date(c.at).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {new Date(c.at).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </time>
               </UnstyledButton>
-              <ActionIcon color="gray" aria-label={`Konuşmayı sil: ${c.messages[0].content.slice(0, 60)}`} onClick={() => removeChat(c.id)}>
+              <ActionIcon color="gray" aria-label={`${t('Konuşmayı sil')}: ${c.messages[0].content.slice(0, 60)}`} onClick={() => removeChat(c.id)}>
                 <IconTrash size={16} />
               </ActionIcon>
             </li>
           ))}
         </ul>
       ) : (<>
-      <div ref={log} className="chat-log" role="log" aria-label="Sohbet" tabIndex={0}>
-        {shown.length === 0 && !send.error && <p className="chat-empty">Nasıl yardımcı olabilirim?</p>}
+      <div ref={log} className="chat-log" role="log" aria-label={t('Sohbet')} tabIndex={0}>
+        {shown.length === 0 && !send.error && <p className="chat-empty">{t('Nasıl yardımcı olabilirim?')}</p>}
         {shown.map((m, i) => (
           // Kimlik dosyası düz yazı ister; yine de kalın işareti koyan modellerin ** işaretleri gösterilmez.
           <Fragment key={i}>
@@ -143,10 +145,10 @@ export default function ChatPanel() {
             )}
           </Fragment>
         ))}
-        {send.isPending && <p className="chat-msg chat-typing" data-role="assistant" aria-label="Yanıt yazılıyor"><i /><i /><i /></p>}
+        {send.isPending && <p className="chat-msg chat-typing" data-role="assistant" aria-label={t('Yanıt yazılıyor')}><i /><i /><i /></p>}
         {send.error && (
           <p className="chat-error" role="alert">
-            {send.error.message}{send.error.status === 409 && <>. <Link to="/ayarlar">Ayarlar</Link></>}
+            {send.error.message}{send.error.status === 409 && <>. <Link to="/ayarlar">{t('Ayarlar')}</Link></>}
           </p>
         )}
       </div>
@@ -154,10 +156,10 @@ export default function ChatPanel() {
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <Textarea
           flex={1} autoFocus autosize minRows={1} maxRows={5} maxLength={4000} radius="lg" size="md"
-          aria-label="Mesaj" placeholder="Mesaj yazın" enterKeyHint="send"
+          aria-label={t('Mesaj')} placeholder={t('Mesaj yazın')} enterKeyHint="send"
           value={draft} onChange={(e) => setDraft(e.currentTarget.value)} onKeyDown={onKeyDown}
         />
-        <ActionIcon type="submit" variant="filled" size={42} aria-label="Gönder" loading={send.isPending} disabled={!draft.trim()}>
+        <ActionIcon type="submit" variant="filled" size={42} aria-label={t('Gönder')} loading={send.isPending} disabled={!draft.trim()}>
           <IconArrowUp size={20} />
         </ActionIcon>
       </form>

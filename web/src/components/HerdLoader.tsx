@@ -2,6 +2,7 @@
 // HerdLoader sayfa içindeki beklemeler, RouteHerd sayfa geçişleri, BusyHerd uzun süren kayıt işlemleri içindir.
 import { useIsFetching, useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState, type CSSProperties } from 'react'
+import { useI18n } from '../lib/i18n'
 import './herd.css'
 
 // Sayfa geçişinde sürünün en az görüneceği süre. Yerelde sayfalar anında geldiği için olmasa hiç görünmez.
@@ -86,6 +87,7 @@ const HERD = [
 const SMALL_HERD = row(['cow', 'sheep', 'calf'], 0)
 
 export default function HerdLoader({ compact, label = 'Yükleniyor' }: { compact?: boolean; label?: string }) {
+  const { t } = useI18n()
   return (
     <div className="herd" data-compact={compact || undefined} role="status">
       <div className="herd-stage" aria-hidden>
@@ -99,7 +101,7 @@ export default function HerdLoader({ compact, label = 'Yükleniyor' }: { compact
         })}
       </div>
       <p className="herd-label">
-        {label}
+        {t(label)}
         <span className="herd-dots" aria-hidden><i>.</i><i>.</i><i>.</i></span>
       </p>
     </div>

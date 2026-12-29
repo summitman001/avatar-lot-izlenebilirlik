@@ -18,11 +18,12 @@ import {
 import { qty, unitCost } from '../lib/format'
 import { processLabel } from '../lib/messages'
 import { DownstreamCell } from '../components/Downstream'
+import { t, useI18n } from '../lib/i18n'
 
 const NOWRAP = { whiteSpace: 'nowrap' } as const
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 const STATUS_COLOR: Record<string, string> = { active: 'brand', blocked: 'gold', recalled: 'red', consumed: 'gray' }
@@ -30,6 +31,7 @@ const STATUS_COLOR: Record<string, string> = { active: 'brand', blocked: 'gold',
 // GenealogyTree: react-flow yerine basit bir hiyerarşik görünüm -- düğümler seviyeye (negatif=yukarı
 // hammadde, 0=kök, pozitif=aşağı mamul) göre satırlara dizilir; kenarlar altta miktar + işlem tipiyle listelenir.
 function GenealogyTree({ data, onSelect, selectedLotId }: { data: GenealogyResponse; onSelect: (id: string) => void; selectedLotId: string }) {
+  const { t } = useI18n()
   const byLevel = new Map<number, typeof data.nodes>()
   for (const n of data.nodes) {
     const list = byLevel.get(n.level) ?? []
@@ -45,7 +47,7 @@ function GenealogyTree({ data, onSelect, selectedLotId }: { data: GenealogyRespo
         {levels.map((level) => (
           <Group key={level} gap="xs" wrap="wrap">
             <Text size="xs" c="dimmed" w={110}>
-              {level < 0 ? `Yukarı (${level})` : level === 0 ? 'Kök lot' : `Aşağı (+${level})`}
+              {level < 0 ? t('Yukarı ({level})', { level }) : level === 0 ? t('Kök lot') : t('Aşağı (+{level})', { level })}
             </Text>
             {byLevel.get(level)!.map((n) => (
               <Tooltip key={n.lot_id} label={n.item_name}>
@@ -65,7 +67,7 @@ function GenealogyTree({ data, onSelect, selectedLotId }: { data: GenealogyRespo
       {data.edges.length > 0 && (
         <Table mt="md" fz="xs">
           <Table.Thead>
-            <Table.Tr><Table.Th>Kaynak lot</Table.Th><Table.Th>Hedef lot</Table.Th><Table.Th ta="right">Miktar</Table.Th><Table.Th>İşlem</Table.Th></Table.Tr>
+            <Table.Tr><Table.Th>{t('Kaynak lot')}</Table.Th><Table.Th>{t('Hedef lot')}</Table.Th><Table.Th ta="right">{t('Miktar')}</Table.Th><Table.Th>{t('İşlem')}</Table.Th></Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {data.edges.map((e, i) => (
@@ -84,15 +86,16 @@ function GenealogyTree({ data, onSelect, selectedLotId }: { data: GenealogyRespo
 }
 
 function ForwardPanel({ data }: { data: TraceForwardResponse }) {
+  const { t, locale } = useI18n()
   return (
     <Stack>
       <Card withBorder>
-        <Text fw={600} mb="sm">Etkilenen Lotlar ({data.summary.affected_lot_count})</Text>
+        <Text fw={600} mb="sm">{t('Etkilenen Lotlar ({count})', { count: data.summary.affected_lot_count })}</Text>
         <Table striped>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Lot</Table.Th><Table.Th>Ürün</Table.Th><Table.Th ta="right">Derinlik</Table.Th>
-              <Table.Th ta="right">Stokta kalan</Table.Th><Table.Th ta="right">İade edilen</Table.Th><Table.Th>Durum</Table.Th>
+              <Table.Th>{t('Lot')}</Table.Th><Table.Th>{t('Ürün')}</Table.Th><Table.Th ta="right">{t('Derinlik')}</Table.Th>
+              <Table.Th ta="right">{t('Stokta kalan')}</Table.Th><Table.Th ta="right">{t('İade edilen')}</Table.Th><Table.Th>{t('Durum')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -111,12 +114,12 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
       </Card>
 
       <Card withBorder>
-        <Text fw={600} mb="sm">Müşteri Dağılımı</Text>
+        <Text fw={600} mb="sm">{t('Müşteri Dağılımı')}</Text>
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Müşteri</Table.Th><Table.Th ta="right">Sevk edilen</Table.Th>
-              <Table.Th ta="right">İade edilen</Table.Th><Table.Th>İkinci kademe dağıtım</Table.Th>
+              <Table.Th>{t('Müşteri')}</Table.Th><Table.Th ta="right">{t('Sevk edilen')}</Table.Th>
+              <Table.Th ta="right">{t('İade edilen')}</Table.Th><Table.Th>{t('İkinci kademe dağıtım')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -131,7 +134,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
               </Table.Tr>
             ))}
             {data.summary.customers.length === 0 && (
-              <Table.Tr><Table.Td colSpan={4}><Text c="dimmed" size="sm">Henüz satış/sevkiyat kaydı yok</Text></Table.Td></Table.Tr>
+              <Table.Tr><Table.Td colSpan={4}><Text c="dimmed" size="sm">{t('Henüz satış/sevkiyat kaydı yok')}</Text></Table.Td></Table.Tr>
             )}
           </Table.Tbody>
         </Table>
@@ -139,11 +142,11 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
 
       {data.nodes.filter((n) => n.sales.length > 0 || n.shipments.length > 0).map((n) => (
         <Card withBorder key={n.lot_id}>
-          <Text fw={600} mb="sm"><LotLink lotId={n.lot_id} lotNo={n.lot_no} /> — Sevkiyat ve Satışlar</Text>
+          <Text fw={600} mb="sm"><LotLink lotId={n.lot_id} lotNo={n.lot_no} /> — {t('Sevkiyat ve Satışlar')}</Text>
           {n.shipments.length > 0 && (
             <Table fz="sm" mb={n.sales.length > 0 ? 'md' : undefined}>
               <Table.Thead>
-                <Table.Tr><Table.Th>İrsaliye No</Table.Th><Table.Th>Müşteri</Table.Th><Table.Th ta="right">Miktar</Table.Th><Table.Th>Sevk tarihi</Table.Th></Table.Tr>
+                <Table.Tr><Table.Th>{t('İrsaliye No')}</Table.Th><Table.Th>{t('Müşteri')}</Table.Th><Table.Th ta="right">{t('Miktar')}</Table.Th><Table.Th>{t('Sevk tarihi')}</Table.Th></Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {n.shipments.map((s, i) => (
@@ -151,7 +154,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
                     <Table.Td>{s.shipment_no}</Table.Td>
                     <Table.Td>{s.customer_name}</Table.Td>
                     <Table.Td ta="right">{qty(s.qty, n.uom)}</Table.Td>
-                    <Table.Td>{new Date(s.shipped_at).toLocaleDateString('tr-TR')}</Table.Td>
+                    <Table.Td>{new Date(s.shipped_at).toLocaleDateString(locale)}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>
@@ -159,7 +162,7 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
           )}
           {n.sales.length > 0 && <Table fz="sm">
             <Table.Thead>
-              <Table.Tr><Table.Th>Sipariş</Table.Th><Table.Th>Müşteri</Table.Th><Table.Th ta="right">Miktar</Table.Th><Table.Th>Tarih</Table.Th><Table.Th></Table.Th></Table.Tr>
+              <Table.Tr><Table.Th>{t('Sipariş')}</Table.Th><Table.Th>{t('Müşteri')}</Table.Th><Table.Th ta="right">{t('Miktar')}</Table.Th><Table.Th>{t('Tarih')}</Table.Th><Table.Th></Table.Th></Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {n.sales.map((s, i) => (
@@ -167,8 +170,8 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
                   <Table.Td>{s.order_no}</Table.Td>
                   <Table.Td>{s.customer_name}</Table.Td>
                   <Table.Td ta="right">{qty(s.qty)}</Table.Td>
-                  <Table.Td>{new Date(s.sold_at).toLocaleDateString('tr-TR')}</Table.Td>
-                  <Table.Td>{s.recall_violation && <Badge color="red" variant="filled">Bloke lot satışı</Badge>}</Table.Td>
+                  <Table.Td>{new Date(s.sold_at).toLocaleDateString(locale)}</Table.Td>
+                  <Table.Td>{s.recall_violation && <Badge color="red" variant="filled">{t('Bloke lot satışı')}</Badge>}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -180,17 +183,18 @@ function ForwardPanel({ data }: { data: TraceForwardResponse }) {
 }
 
 function BackwardPanel({ data }: { data: TraceBackwardResponse }) {
+  const { t } = useI18n()
   return (
     <Card withBorder>
       <Text fw={600} mb="sm">
-        Hammadde Lotları ({data.summary.raw_lot_count}) — {data.summary.supplier_count} tedarikçi
+        {t('Hammadde Lotları ({raw}) — {suppliers} tedarikçi', { raw: data.summary.raw_lot_count, suppliers: data.summary.supplier_count })}
       </Text>
       <Table striped>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>Lot</Table.Th><Table.Th>Ürün</Table.Th><Table.Th>Tedarikçi</Table.Th><Table.Th>İletişim</Table.Th>
-            <Table.Th>Alış Fatura No</Table.Th><Table.Th>Alış Belge No</Table.Th>
-            <Table.Th ta="right">Kullanılan miktar</Table.Th><Table.Th>Parti tarihi</Table.Th><Table.Th>İşlem / Sipariş</Table.Th>
+            <Table.Th>{t('Lot')}</Table.Th><Table.Th>{t('Ürün')}</Table.Th><Table.Th>{t('Tedarikçi')}</Table.Th><Table.Th>{t('İletişim')}</Table.Th>
+            <Table.Th>{t('Alış Fatura No')}</Table.Th><Table.Th>{t('Alış Belge No')}</Table.Th>
+            <Table.Th ta="right">{t('Kullanılan miktar')}</Table.Th><Table.Th>{t('Parti tarihi')}</Table.Th><Table.Th>{t('İşlem / Sipariş')}</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -208,7 +212,7 @@ function BackwardPanel({ data }: { data: TraceBackwardResponse }) {
             </Table.Tr>
           ))}
           {data.nodes.length === 0 && (
-            <Table.Tr><Table.Td colSpan={9}><Text c="dimmed" size="sm">Hammadde kaydı yok</Text></Table.Td></Table.Tr>
+            <Table.Tr><Table.Td colSpan={9}><Text c="dimmed" size="sm">{t('Hammadde kaydı yok')}</Text></Table.Td></Table.Tr>
           )}
         </Table.Tbody>
       </Table>
@@ -219,6 +223,7 @@ function BackwardPanel({ data }: { data: TraceBackwardResponse }) {
 // Açılışta en yeni lotlar listelenir (sunucu sırası); yazdıkça 300 ms gecikmeyle lot no / ürün adına göre
 // süzülür, buton gerekmez. Satıra tıklayınca o lotun izlemesi açılır.
 function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect: (id: string) => void }) {
+  const { t } = useI18n()
   const [q, setQ] = useState(initialQuery)
   const [debouncedQ] = useDebouncedValue(q.trim(), 300)
   const { data, isLoading, isFetching, error } = useQuery({
@@ -230,8 +235,8 @@ function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect:
     <Stack gap="sm">
       <div>
         <TextInput radius="xl" size="md" leftSection={<IconSearch size={16} />} rightSection={isFetching ? <Loader size="xs" /> : null}
-          placeholder="Lot no veya ürün adı yazın" aria-label="Lot ara" value={q} onChange={(e) => setQ(e.currentTarget.value)} />
-        <Text size="xs" c="dimmed" mt={4} ml="md">Örnek: ET-2026-001</Text>
+          placeholder={t('Lot no veya ürün adı yazın')} aria-label={t('Lot ara')} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
+        <Text size="xs" c="dimmed" mt={4} ml="md">{t('Örnek: ET-2026-001')}</Text>
       </div>
       {error && <Alert color="red">{err(error)}</Alert>}
       {isLoading && <HerdLoader compact />}
@@ -239,7 +244,7 @@ function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect:
         <Table striped highlightOnHover withTableBorder>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Lot no</Table.Th><Table.Th>Ürün</Table.Th><Table.Th>Durum</Table.Th><Table.Th ta="right">Kalan miktar</Table.Th>
+              <Table.Th>{t('Lot no')}</Table.Th><Table.Th>{t('Ürün')}</Table.Th><Table.Th>{t('Durum')}</Table.Th><Table.Th ta="right">{t('Kalan miktar')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -252,7 +257,7 @@ function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect:
               </Table.Tr>
             ))}
             {data.items.length === 0 && (
-              <Table.Tr><Table.Td colSpan={4}><Text c="dimmed" size="sm">Bu aramayla eşleşen lot yok</Text></Table.Td></Table.Tr>
+              <Table.Tr><Table.Td colSpan={4}><Text c="dimmed" size="sm">{t('Bu aramayla eşleşen lot yok')}</Text></Table.Td></Table.Tr>
             )}
           </Table.Tbody>
         </Table>
@@ -264,22 +269,23 @@ function LotPicker({ initialQuery, onSelect }: { initialQuery: string; onSelect:
 // Seçili lotun özeti (lot detayı): durum, miktar, maliyet; bloke/geri çağrılmışsa sebebin tam metni ve
 // ilgili geri çağırma kaydına link.
 function LotInfoCard({ lotId }: { lotId: string }) {
+  const { t } = useI18n()
   const { data: lot } = useQuery({ queryKey: ['lot', lotId], queryFn: () => apiGet<Lot>(`/lots/${lotId}`) })
   if (!lot) return null
   const reason = lot.blocked_reason ? splitReason(lot.blocked_reason) : null
   return (
     <Card withBorder>
       <SimpleGrid cols={{ base: 2, md: 5 }}>
-        <div><Text size="xs" c="dimmed">Ürün</Text><Text fw={600}>{lot.item_name}</Text></div>
-        <div><Text size="xs" c="dimmed">Durum</Text><LotStatusBadge status={lot.status} /></div>
-        <div><Text size="xs" c="dimmed">İlk miktar</Text><Text fw={600}>{qty(lot.initial_qty, lot.uom)}</Text></div>
-        <div><Text size="xs" c="dimmed">Eldeki miktar</Text><Text fw={600}>{qty(lot.qty_on_hand ?? '0', lot.uom)}</Text></div>
-        <div><Text size="xs" c="dimmed">Birim maliyet</Text><Text fw={600}>{unitCost(lot.unit_cost)}</Text></div>
+        <div><Text size="xs" c="dimmed">{t('Ürün')}</Text><Text fw={600}>{lot.item_name}</Text></div>
+        <div><Text size="xs" c="dimmed">{t('Durum')}</Text><LotStatusBadge status={lot.status} /></div>
+        <div><Text size="xs" c="dimmed">{t('İlk miktar')}</Text><Text fw={600}>{qty(lot.initial_qty, lot.uom)}</Text></div>
+        <div><Text size="xs" c="dimmed">{t('Eldeki miktar')}</Text><Text fw={600}>{qty(lot.qty_on_hand ?? '0', lot.uom)}</Text></div>
+        <div><Text size="xs" c="dimmed">{t('Birim maliyet')}</Text><Text fw={600}>{unitCost(lot.unit_cost)}</Text></div>
       </SimpleGrid>
       {reason && isLotHeld(lot.status) && (
-        <Alert color="red" variant="light" mt="md" title={`${LOT_STATUS[lot.status].label}: satışa ve sevke kapalı`}>
-          {reason.recallNo && <Text size="sm" mb={4}>Geri çağırma kaydı: <RecallLink recallNo={reason.recallNo} /></Text>}
-          <Text size="sm">Sebep: {reason.text}</Text>
+        <Alert color="red" variant="light" mt="md" title={t('{status}: satışa ve sevke kapalı', { status: t(LOT_STATUS[lot.status].label) })}>
+          {reason.recallNo && <Text size="sm" mb={4}>{t('Geri çağırma kaydı:')} <RecallLink recallNo={reason.recallNo} /></Text>}
+          <Text size="sm">{t('Sebep: {text}', { text: reason.text })}</Text>
         </Alert>
       )}
     </Card>
@@ -287,6 +293,7 @@ function LotInfoCard({ lotId }: { lotId: string }) {
 }
 
 export default function Traceability() {
+  const { t } = useI18n()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const selectedLotId = params.get('lot_id') ?? ''
@@ -326,7 +333,7 @@ export default function Traceability() {
 
   return (
     <Stack>
-      <PageHeader mb="xs" eyebrow="Bir lotun nereden geldiğini ve nereye gittiğini izle" title="İzlenebilirlik" />
+      <PageHeader mb="xs" eyebrow={t('Bir lotun nereden geldiğini ve nereye gittiğini izle')} title={t('İzlenebilirlik')} />
       {!selectedLotId && <LotPicker initialQuery={params.get('q') ?? ''} onSelect={select} />}
 
       {selectedLotId && (
@@ -334,8 +341,8 @@ export default function Traceability() {
           <Group justify="space-between">
             <Title order={4}>{genealogyQuery.data?.root_lot_no ?? '…'}</Title>
             <Group>
-              <Button onClick={() => setParams({})}>Aramaya dön</Button>
-              <Button color="red" onClick={openRecall}>Bu lottan geri çağırma başlat</Button>
+              <Button onClick={() => setParams({})}>{t('Aramaya dön')}</Button>
+              <Button color="red" onClick={openRecall}>{t('Bu lottan geri çağırma başlat')}</Button>
             </Group>
           </Group>
 
@@ -347,8 +354,8 @@ export default function Traceability() {
 
           <Tabs defaultValue="forward">
             <Tabs.List>
-              <Tabs.Tab value="forward">İleri İzleme</Tabs.Tab>
-              <Tabs.Tab value="backward">Geri İzleme</Tabs.Tab>
+              <Tabs.Tab value="forward">{t('İleri İzleme')}</Tabs.Tab>
+              <Tabs.Tab value="backward">{t('Geri İzleme')}</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="forward" pt="md">
               {forwardQuery.isLoading && <HerdLoader compact />}
@@ -362,15 +369,15 @@ export default function Traceability() {
         </>
       )}
 
-      <Modal opened={recallOpened} onClose={closeRecall} title="Geri Çağırma Başlat" size={640}>
+      <Modal opened={recallOpened} onClose={closeRecall} title={t('Geri Çağırma Başlat')} size={640}>
         <Stack gap="sm">
           {recallError && <Alert color="red">{recallError}</Alert>}
-          <Text size="xs" c="dimmed">Kök lot: {genealogyQuery.data?.root_lot_no}</Text>
-          <Textarea {...required('Sebep', !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+          <Text size="xs" c="dimmed">{t('Kök lot: {lotNo}', { lotNo: genealogyQuery.data?.root_lot_no ?? '' })}</Text>
+          <Textarea {...required(t('Sebep'), !!reason)} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
           <ModalFoot>
-            <Button onClick={closeRecall}>Vazgeç</Button>
+            <Button onClick={closeRecall}>{t('Vazgeç')}</Button>
             <Button variant="filled" color="red" loading={createRecall.isPending} disabled={!reason} onClick={() => createRecall.mutate()}>
-              Başlat
+              {t('Başlat')}
             </Button>
           </ModalFoot>
         </Stack>

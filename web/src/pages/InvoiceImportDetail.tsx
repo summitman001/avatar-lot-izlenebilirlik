@@ -19,9 +19,10 @@ import {
 } from '../lib/api'
 import { FieldRow, ModalFoot, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
+import { t, useI18n } from '../lib/i18n'
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 function confidenceColor(c: number): string {
@@ -33,10 +34,11 @@ function confidenceColor(c: number): string {
 // ConfidenceBadge: her alanin yaninda "oneri" etiketi + guven gostergesi (yuksek/orta/dusuk renk
 // kodu, bkz. docs/invoice-ocr.md). Hicbir alan "dogru" diye sunulmaz.
 function ConfidenceBadge({ field }: { field: OcrField }) {
+  const { t } = useI18n()
   return (
-    <Tooltip label={field.source_text ? `Okunan: "${field.source_text}"` : 'Okunamadı'} multiline w={260}>
+    <Tooltip label={field.source_text ? t('Okunan: "{text}"', { text: field.source_text }) : t('Okunamadı')} multiline w={260}>
       <StatusText size="xs" color={confidenceColor(field.confidence)}>
-        öneri %{Math.round(field.confidence * 100)}
+        {t('öneri %{pct}', { pct: Math.round(field.confidence * 100) })}
       </StatusText>
     </Tooltip>
   )
@@ -72,6 +74,7 @@ let nextKey = 1
 const certainId = (c?: MatchCandidate[]) => (c?.[0]?.score === 1 ? c[0].id : null)
 
 export default function InvoiceImportDetailPage() {
+  const { t } = useI18n()
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -190,20 +193,20 @@ export default function InvoiceImportDetailPage() {
   return (
     <Stack>
       <Alert color="brand" variant="filled">
-        Bunlar OCR önerileridir. Onaylamadan hiçbir kayıt oluşturulmaz.
+        {t('Bunlar OCR önerileridir. Onaylamadan hiçbir kayıt oluşturulmaz.')}
       </Alert>
       <PageHeader mb="xs" title={r.file_name}
-        eyebrow={<><Anchor component={Link} to="/fatura-okuma" size="sm">Fatura Okuma</Anchor> · OCR önerisi</>}
+        eyebrow={<><Anchor component={Link} to="/fatura-okuma" size="sm">{t('Fatura Okuma')}</Anchor> · {t('OCR önerisi')}</>}
         badges={<>
-          <StatusText color={confidenceColor(r.overall_confidence)}>Güven %{Math.round(r.overall_confidence * 100)}</StatusText>
+          <StatusText color={confidenceColor(r.overall_confidence)}>{t('Güven %{pct}', { pct: Math.round(r.overall_confidence * 100) })}</StatusText>
           <StatusText color={r.status === 'confirmed' ? 'brand' : r.status === 'discarded' ? 'gray' : 'gold'}>
-            {r.status === 'confirmed' ? 'Onaylandı' : r.status === 'discarded' ? 'İptal edildi' : 'Öneri bekliyor'}
+            {r.status === 'confirmed' ? t('Onaylandı') : r.status === 'discarded' ? t('İptal edildi') : t('Öneri bekliyor')}
           </StatusText>
         </>} />
 
       {formError && <Alert color="red">{formError}</Alert>}
       {r.ocr.warnings.length > 0 && (
-        <Alert color="gold" title="Belge düzeyinde uyarılar">
+        <Alert color="gold" title={t('Belge düzeyinde uyarılar')}>
           {r.ocr.warnings.map(ocrWarning).join(' · ')}
         </Alert>
       )}
@@ -212,7 +215,7 @@ export default function InvoiceImportDetailPage() {
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Card withBorder p={0} style={{ overflow: 'hidden' }}>
             {r.content_type === 'application/pdf' ? (
-              <Text p="md" c="dimmed">PDF önizlemesi desteklenmiyor — dosyayı indirerek kontrol edin.</Text>
+              <Text p="md" c="dimmed">{t('PDF önizlemesi desteklenmiyor — dosyayı indirerek kontrol edin.')}</Text>
             ) : (
               <Image src={apiFileURL(`/invoice-imports/${id}/file`)} fit="contain" fallbackSrc="" />
             )}
@@ -224,11 +227,11 @@ export default function InvoiceImportDetailPage() {
             <Group grow mb="sm" align="flex-start">
               <div>
                 <Group gap="xs" mb={4}>
-                  <Text size="sm" fw={500}>Tedarikçi</Text>
+                  <Text size="sm" fw={500}>{t('Tedarikçi')}</Text>
                   <ConfidenceBadge field={r.ocr.supplier_name} />
                 </Group>
                 <Select
-                  placeholder={r.ocr.supplier_name.value ?? 'Tedarikçi seçin'}
+                  placeholder={r.ocr.supplier_name.value ?? t('Tedarikçi seçin')}
                   searchable clearable disabled={readOnly}
                   data={supplierOptions}
                   value={supplierId}
@@ -245,42 +248,42 @@ export default function InvoiceImportDetailPage() {
                   </Group>
                 )}
                 {!readOnly && (
-                  <Button variant="subtle" size="compact-xs" mt={4} onClick={openNewSupplier}>+ Yeni tedarikçi</Button>
+                  <Button variant="subtle" size="compact-xs" mt={4} onClick={openNewSupplier}>{t('+ Yeni tedarikçi')}</Button>
                 )}
               </div>
               <TextInput
-                label="Fatura No" disabled={readOnly}
+                label={t('Fatura No')} disabled={readOnly}
                 value={invoiceNo} onChange={(e) => setInvoiceNo(e.currentTarget.value)}
                 rightSection={<ConfidenceBadge field={r.ocr.document_no} />} rightSectionWidth={90}
                 styles={{ input: lowConfidenceStyle(r.ocr.document_no) }}
               />
             </Group>
             <TextInput
-              type="date" label="Tarih" required disabled={readOnly} w={220}
+              type="date" label={t('Tarih')} required disabled={readOnly} w={220}
               value={receivedAt} onChange={(e) => setReceivedAt(e.currentTarget.value)}
               styles={{ input: lowConfidenceStyle(r.ocr.document_date) }}
             />
             <Text component="div" size="xs" c="dimmed" mt={4}>
-              Para birimi (öneri): {r.ocr.currency.value ?? '—'} <ConfidenceBadge field={r.ocr.currency} />
-              {' '}— sistem tüm tutarları € olarak kaydeder.
+              {t('Para birimi (öneri): {currency}', { currency: r.ocr.currency.value ?? '—' })} <ConfidenceBadge field={r.ocr.currency} />
+              {' '}{t('— sistem tüm tutarları € olarak kaydeder.')}
             </Text>
           </Card>
         </Grid.Col>
 
         <Grid.Col span={12}>
           <Card withBorder mb="sm">
-            <Text fw={500} mb="xs">Satırlar</Text>
+            <Text fw={500} mb="xs">{t('Satırlar')}</Text>
             <Table.ScrollContainer minWidth={1180} type="native">
             <Table filterable={false}>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Lot No</Table.Th>
-                  <Table.Th>Ürün</Table.Th>
-                  <Table.Th>Depo</Table.Th>
-                  <Table.Th ta="right">Miktar (ürünün birimiyle)</Table.Th>
-                  <Table.Th ta="right">Birim Fiyat</Table.Th>
-                  <Table.Th ta="right">Beyan Edilen Tutar</Table.Th>
-                  <Table.Th>SKT</Table.Th>
+                  <Table.Th>{t('Lot No')}</Table.Th>
+                  <Table.Th>{t('Ürün')}</Table.Th>
+                  <Table.Th>{t('Depo')}</Table.Th>
+                  <Table.Th ta="right">{t('Miktar (ürünün birimiyle)')}</Table.Th>
+                  <Table.Th ta="right">{t('Birim Fiyat')}</Table.Th>
+                  <Table.Th ta="right">{t('Beyan Edilen Tutar')}</Table.Th>
+                  <Table.Th>{t('SKT')}</Table.Th>
                   {!readOnly && <Table.Th></Table.Th>}
                 </Table.Tr>
               </Table.Thead>
@@ -300,9 +303,9 @@ export default function InvoiceImportDetailPage() {
                       </Table.Td>
                       <Table.Td>
                         <Select
-                          placeholder={l.ocrName?.value ?? 'Ürün'} searchable disabled={readOnly}
+                          placeholder={l.ocrName?.value ?? t('Ürün')} searchable disabled={readOnly}
                           data={itemOptions} value={l.itemId} onChange={(v) => updateLine(l.key, { itemId: v })}
-                          nothingFoundMessage="Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin"
+                          nothingFoundMessage={t('Bu ürün kayıtlı değil, + Yeni ürün ile ekleyin')}
                           w={180} styles={{ input: lowConfidenceStyle(l.ocrName) }}
                         />
                         {l.candidates.length > 0 && (
@@ -316,11 +319,11 @@ export default function InvoiceImportDetailPage() {
                           </Group>
                         )}
                         {!readOnly && (
-                          <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>+ Yeni ürün</Button>
+                          <Button variant="subtle" size="compact-xs" onClick={() => setNewItemForLine(l.key)}>{t('+ Yeni ürün')}</Button>
                         )}
                       </Table.Td>
                       <Table.Td>
-                        <Select placeholder="Depo" disabled={readOnly} data={warehouseOptions}
+                        <Select placeholder={t('Depo')} disabled={readOnly} data={warehouseOptions}
                           value={l.warehouseId} onChange={(v) => updateLine(l.key, { warehouseId: v })} w={140} />
                       </Table.Td>
                       <Table.Td>
@@ -332,14 +335,14 @@ export default function InvoiceImportDetailPage() {
                       <Table.Td>
                         <NumberInput disabled={readOnly} min={0} decimalScale={4} value={l.unitPrice}
                           onChange={(v) => updateLine(l.key, { unitPrice: String(v) })} w={140} ml="auto" hideControls
-                          rightSection={<Text size="xs" c="dimmed">€/{uomOf(l.itemId) ?? 'birim'}</Text>} rightSectionWidth={56} rightSectionPointerEvents="none"
+                          rightSection={<Text size="xs" c="dimmed">€/{uomOf(l.itemId) ?? t('birim')}</Text>} rightSectionWidth={56} rightSectionPointerEvents="none"
                           styles={{ input: lowConfidenceStyle(l.ocrPrice) }} />
                       </Table.Td>
                       <Table.Td>
                         <NumberInput disabled={readOnly} min={0} decimalScale={4} value={l.declaredLineTotal}
                           onChange={(v) => updateLine(l.key, { declaredLineTotal: String(v) })} w={120} ml="auto"
                           styles={{ input: mismatch ? { borderColor: 'var(--mantine-color-red-6)', borderWidth: 2 } : lowConfidenceStyle(l.ocrTotal) }} />
-                        {mismatch && <Text size="xs" c="red">miktar×fiyat ≠ tutar</Text>}
+                        {mismatch && <Text size="xs" c="red">{t('miktar×fiyat ≠ tutar')}</Text>}
                       </Table.Td>
                       <Table.Td>
                         <TextInput type="date" disabled={readOnly} value={l.expiryDate}
@@ -347,7 +350,7 @@ export default function InvoiceImportDetailPage() {
                       </Table.Td>
                       {!readOnly && (
                         <Table.Td>
-                          <ActionIcon color="red" variant="subtle" disabled={lines.length === 1} aria-label="Satırı sil"
+                          <ActionIcon color="red" variant="subtle" disabled={lines.length === 1} aria-label={t('Satırı sil')}
                             onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><IconX size={16} /></ActionIcon>
                         </Table.Td>
                       )}
@@ -362,45 +365,45 @@ export default function InvoiceImportDetailPage() {
                 key: nextKey++, lotNo: '', itemId: null, warehouseId: null, qty: '', unitPrice: '', declaredLineTotal: '',
                 expiryDate: '', candidates: [], warnings: [],
               }])}>
-                Satır Ekle
+                {t('Satır Ekle')}
               </Button>
             )}
           </Card>
 
           <Card withBorder mb="sm">
             <Button variant="subtle" size="xs" onClick={toggleRaw}>
-              {rawOpened ? 'Ham OCR metnini gizle' : 'Ham OCR metnini göster'}
+              {rawOpened ? t('Ham OCR metnini gizle') : t('Ham OCR metnini göster')}
             </Button>
             {rawOpened && (
               <Text component="pre" size="xs" mt="sm" style={{ whiteSpace: 'pre-wrap' }}>
-                {r.ocr.raw_text || '(metin okunamadı)'}
+                {r.ocr.raw_text || t('(metin okunamadı)')}
               </Text>
             )}
           </Card>
 
           {r.status === 'discarded' && (
             <Group justify="flex-end">
-              <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
+              <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>{t('Belgeyi sil')}</Button>
             </Group>
           )}
           {!readOnly && (
             <Group justify="flex-end">
-              <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>Belgeyi sil</Button>
-              <Button loading={discard.isPending} onClick={() => discard.mutate()}>Vazgeç</Button>
+              <Button color="red" variant="subtle" leftSection={<IconTrash size={16} />} loading={remove.isPending} onClick={() => remove.mutate()}>{t('Belgeyi sil')}</Button>
+              <Button loading={discard.isPending} onClick={() => discard.mutate()}>{t('Vazgeç')}</Button>
               <Button variant="filled" loading={confirm.isPending} disabled={!canConfirm} onClick={() => confirm.mutate()}>
-                Onayla ve alış fişi oluştur
+                {t('Onayla ve alış fişi oluştur')}
               </Button>
             </Group>
           )}
           {r.status === 'confirmed' && r.purchase_receipt_id && (
             <Group justify="flex-end">
-              <Button onClick={() => navigate(`/alislar/${r.purchase_receipt_id}`)}>Alış Fişini Gör</Button>
+              <Button onClick={() => navigate(`/alislar/${r.purchase_receipt_id}`)}>{t('Alış Fişini Gör')}</Button>
             </Group>
           )}
         </Grid.Col>
       </Grid>
 
-      <Modal opened={newSupplierOpened} onClose={closeNewSupplier} title="Yeni Tedarikçi" size={640}>
+      <Modal opened={newSupplierOpened} onClose={closeNewSupplier} title={t('Yeni Tedarikçi')} size={640}>
         <NewSupplierForm onClose={closeNewSupplier} onSubmit={(b) => createSupplier.mutate(b)} loading={createSupplier.isPending} />
       </Modal>
       <NewItemModal opened={newItemForLine !== null} onClose={() => setNewItemForLine(null)}
@@ -411,17 +414,18 @@ export default function InvoiceImportDetailPage() {
 }
 
 function NewSupplierForm({ onClose, onSubmit, loading }: { onClose: () => void; onSubmit: (b: { code: string; name: string }) => void; loading: boolean }) {
+  const { t } = useI18n()
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   return (
     <Stack gap="sm">
       <FieldRow>
-        <TextInput {...required('Kod', !!code)} value={code} onChange={(e) => setCode(e.currentTarget.value)} />
-        <TextInput {...required('Ad', !!name)} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+        <TextInput {...required(t('Kod'), !!code)} value={code} onChange={(e) => setCode(e.currentTarget.value)} />
+        <TextInput {...required(t('Ad'), !!name)} value={name} onChange={(e) => setName(e.currentTarget.value)} />
       </FieldRow>
       <ModalFoot>
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" disabled={!code || !name} loading={loading} onClick={() => onSubmit({ code, name })}>Oluştur</Button>
+        <Button onClick={onClose}>{t('Vazgeç')}</Button>
+        <Button variant="filled" disabled={!code || !name} loading={loading} onClick={() => onSubmit({ code, name })}>{t('Oluştur')}</Button>
       </ModalFoot>
     </Stack>
   )

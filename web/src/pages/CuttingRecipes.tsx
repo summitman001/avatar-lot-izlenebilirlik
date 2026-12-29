@@ -12,8 +12,10 @@ import { pct } from '../lib/format'
 import { ANIMAL_TYPE_OPTIONS, animalTypeLabel } from '../lib/messages'
 import { ModalFoot, RequiredLabel, required } from '../components/FormModal'
 import HerdLoader from '../components/HerdLoader'
+import { useI18n } from '../lib/i18n'
 
 export default function CuttingRecipes() {
+  const { t } = useI18n()
   const { data, isLoading, error } = useQuery({
     queryKey: ['cutting-recipes'],
     queryFn: () => apiGet<List<CuttingRecipe>>('/cutting-recipes'),
@@ -22,9 +24,9 @@ export default function CuttingRecipes() {
 
   return (
     <>
-      <PageHeader eyebrow={<><Anchor component={Link} to="/parcalama" size="sm">Parçalama</Anchor> · Hangi hayvandan hangi parçanın ne oranda çıkacağı</>}
+      <PageHeader eyebrow={<><Anchor component={Link} to="/parcalama" size="sm">{t('Parçalama')}</Anchor> · {t('Hangi hayvandan hangi parçanın ne oranda çıkacağı')}</>}
         title="Parçalama Reçeteleri"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Yeni Reçete</Button>} />
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>{t('Yeni Reçete')}</Button>} />
       {error && <Alert color="red">{error.message}</Alert>}
       {isLoading && <HerdLoader />}
       {data && (
@@ -45,14 +47,14 @@ export default function CuttingRecipes() {
                 <Table.Td>{r.name}</Table.Td>
                 <Table.Td>{animalTypeLabel(r.animal_type)}</Table.Td>
                 <Table.Td ta="right">{r.lines.length}</Table.Td>
-                <Table.Td ta="right"><Button size="xs" variant="subtle">Düzenle</Button></Table.Td>
+                <Table.Td ta="right"><Button size="xs" variant="subtle">{t('Düzenle')}</Button></Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       )}
       <Modal opened={editing !== null} onClose={() => setEditing(null)} size={1040}
-        title={editing === 'new' ? 'Yeni Reçete' : `Reçeteyi Düzenle — ${editing?.code ?? ''}`}>
+        title={editing === 'new' ? t('Yeni Reçete') : t('Reçeteyi Düzenle — {code}', { code: editing?.code ?? '' })}>
         {editing && <RecipeForm recipe={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       </Modal>
     </>
@@ -74,6 +76,7 @@ const emptyLine = (): LineForm => ({ key: nextKey++, partItemId: null, pct: '', 
 const PART_TYPES: Item['item_type'][] = ['cut_part', 'by_product', 'waste']
 
 function RecipeForm({ recipe, onClose }: { recipe?: CuttingRecipe; onClose: () => void }) {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const [code, setCode] = useState(recipe?.code ?? '')
   const [name, setName] = useState(recipe?.name ?? '')
@@ -91,8 +94,9 @@ function RecipeForm({ recipe, onClose }: { recipe?: CuttingRecipe; onClose: () =
   const itemOptions = (items.data?.items ?? [])
     .filter((i) => (i.is_active && PART_TYPES.includes(i.item_type)) || used.has(i.id))
     .map((i) => ({ value: i.id, label: `${i.name} (${i.code})` }))
+  const translatedAnimalTypes = ANIMAL_TYPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))
   const typeOptions = animalType && !ANIMAL_TYPE_OPTIONS.some((o) => o.value === animalType)
-    ? [...ANIMAL_TYPE_OPTIONS, { value: animalType, label: animalType }] : ANIMAL_TYPE_OPTIONS
+    ? [...translatedAnimalTypes, { value: animalType, label: animalType }] : translatedAnimalTypes
 
   const update = (key: number, patch: Partial<LineForm>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
@@ -162,8 +166,8 @@ function RecipeForm({ recipe, onClose }: { recipe?: CuttingRecipe; onClose: () =
             {lines.map((l) => (
               <Table.Tr key={l.key}>
                 <Table.Td>
-                  <Select placeholder="Parça seçin" searchable data={itemOptions} value={l.partItemId} onChange={(v) => pickPart(l, v)} w={300}
-                    error={l.partItemId && ids.filter((x) => x === l.partItemId).length > 1 ? 'Aynı parça iki kez' : undefined} />
+                  <Select placeholder={t('Parça seçin')} searchable data={itemOptions} value={l.partItemId} onChange={(v) => pickPart(l, v)} w={300}
+                    error={l.partItemId && ids.filter((x) => x === l.partItemId).length > 1 ? t('Aynı parça iki kez') : undefined} />
                 </Table.Td>
                 <Table.Td>
                   <NumberInput min={0} max={100} decimalScale={2} hideControls w={110} ml="auto" value={l.pct}
@@ -176,15 +180,15 @@ function RecipeForm({ recipe, onClose }: { recipe?: CuttingRecipe; onClose: () =
                     rightSection={<Text size="xs" c="dimmed">€/kg</Text>} rightSectionWidth={44} rightSectionPointerEvents="none" />
                 </Table.Td>
                 <Table.Td>
-                  <Checkbox aria-label="Yan ürün" checked={l.byProduct}
+                  <Checkbox aria-label={t('Yan ürün')} checked={l.byProduct}
                     onChange={(e) => update(l.key, { byProduct: e.currentTarget.checked, waste: e.currentTarget.checked ? false : l.waste })} />
                 </Table.Td>
                 <Table.Td>
-                  <Checkbox aria-label="Fire" checked={l.waste}
+                  <Checkbox aria-label={t('Fire')} checked={l.waste}
                     onChange={(e) => update(l.key, { waste: e.currentTarget.checked, byProduct: e.currentTarget.checked ? false : l.byProduct })} />
                 </Table.Td>
                 <Table.Td>
-                  <ActionIcon color="red" variant="subtle" aria-label="Satırı sil" disabled={lines.length === 1}
+                  <ActionIcon color="red" variant="subtle" aria-label={t('Satırı sil')} disabled={lines.length === 1}
                     onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                     <IconTrash size={16} />
                   </ActionIcon>
@@ -195,18 +199,18 @@ function RecipeForm({ recipe, onClose }: { recipe?: CuttingRecipe; onClose: () =
         </Table>
       </Table.ScrollContainer>
       <Button size="compact-sm" variant="subtle" style={{ alignSelf: 'flex-start' }} leftSection={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, emptyLine()])}>
-        Parça ekle
+        {t('Parça ekle')}
       </Button>
       <Text size="xs" c="dimmed">
-        Fire satırı stoğa girmez ve maliyet almaz. Yan ürün, satış değeri kadar maliyet alır; kalan maliyet ana parçalara dağıtılır.
+        {t('Fire satırı stoğa girmez ve maliyet almaz. Yan ürün, satış değeri kadar maliyet alır; kalan maliyet ana parçalara dağıtılır.')}
       </Text>
       <ModalFoot summary={(
         <Text span inherit c={totalOk ? undefined : 'red'}>
-          Oranlar toplamı: {pct(totalPct.toFixed(2))}{totalOk ? '' : ' (%100 olmalı)'}
+          {t('Oranlar toplamı: {pct}', { pct: pct(totalPct.toFixed(2)) })}{totalOk ? '' : ` ${t('(%100 olmalı)')}`}
         </Text>
       )}>
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="filled" loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>{recipe ? 'Kaydet' : 'Oluştur'}</Button>
+        <Button onClick={onClose}>{t('Vazgeç')}</Button>
+        <Button variant="filled" loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>{recipe ? t('Kaydet') : t('Oluştur')}</Button>
       </ModalFoot>
     </Stack>
   )

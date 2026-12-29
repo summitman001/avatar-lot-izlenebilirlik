@@ -23,9 +23,10 @@ import {
 import { money } from '../lib/format'
 import { ModalFoot, RequiredLabel } from './FormModal'
 import { InlineSvg } from './InlineSvg'
+import { t, useI18n } from '../lib/i18n'
 
 function errMsg(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 // Ondalık karşılaştırması için sondaki gereksiz sıfırları normalize eder ("11.5000" == "11.5").
@@ -45,12 +46,13 @@ export function NewAnimalIntakeModal({
   onClose: () => void
   intake?: AnimalIntake
 }) {
+  const { t } = useI18n()
   const isEdit = !!intake
   return (
     <Modal
       opened={opened}
       onClose={onClose}
-      title={isEdit ? `Fişi Düzenle (${intake.intake_no})` : 'Yeni Hayvan Alımı'}
+      title={isEdit ? t('Fişi Düzenle ({no})', { no: intake.intake_no }) : t('Yeni Hayvan Alımı')}
       size={1040}
       // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
       transitionProps={{ transition: 'fade' }}
@@ -69,6 +71,7 @@ function AnimalIntakeForm({
   onClose: () => void
   intake?: AnimalIntake
 }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const qc = useQueryClient()
   // Yaş ve yağlılık seçenekleri dar ekranda yan yana sığmaz.
@@ -258,7 +261,11 @@ function AnimalIntakeForm({
   })
 
   const supplierOptions = suppliers.data?.items.map((s) => ({ value: s.id, label: `${s.name} (${s.code})` })) ?? []
-  const unitLabel = priceBasis === 'per_head' ? '€/baş' : mode === 'live' ? '€/kg canlı' : '€/kg karkas'
+  const unitLabel = priceBasis === 'per_head'
+    ? t('€/baş')
+    : mode === 'live'
+      ? t('€/kg canlı')
+      : t('€/kg karkas')
   const supplierFilled = !!supplierId
   const weighedFilled = !!weighedAt
   const weightValid = mode === 'live' ? liveWeightKg !== '' && Number(liveWeightKg) > 0 : carcassWeightKg !== '' && Number(carcassWeightKg) > 0
@@ -272,8 +279,8 @@ function AnimalIntakeForm({
       {isEdit && !canEditBase && (
         <Text size="xs" c="dimmed">
           {intake.lot_id
-            ? 'Lot oluştuğu için yalnızca gözlemler ve not değiştirilebilir.'
-            : 'Teslim alındığı için yalnızca maliyetler, lot no, gözlemler ve not değiştirilebilir.'}
+            ? t('Lot oluştuğu için yalnızca gözlemler ve not değiştirilebilir.')
+            : t('Teslim alındığı için yalnızca maliyetler, lot no, gözlemler ve not değiştirilebilir.')}
         </Text>
       )}
 
@@ -281,29 +288,29 @@ function AnimalIntakeForm({
         <div className="modal-col">
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
             <div>
-              <Text size="sm" fw={500} mb={4}>Hayvan türü</Text>
+              <Text size="sm" fw={500} mb={4}>{t('Hayvan türü')}</Text>
               <SegmentedControl
                 fullWidth
                 disabled={!canEditBase}
                 value={species}
                 onChange={(v) => setSpecies(v as AnimalSpecies)}
                 data={[
-                  { value: 'lamb', label: SPECIES_LABEL.lamb },
-                  { value: 'beef', label: SPECIES_LABEL.beef },
+                  { value: 'lamb', label: t(SPECIES_LABEL.lamb) },
+                  { value: 'beef', label: t(SPECIES_LABEL.beef) },
                 ]}
               />
             </div>
             {species === 'beef' && (
               <div>
-                <Text size="sm" fw={500} mb={4}>Karkas tipi</Text>
+                <Text size="sm" fw={500} mb={4}>{t('Karkas tipi')}</Text>
                 <SegmentedControl
                   fullWidth
                   disabled={!canEditBase}
                   value={carcassKind}
                   onChange={(v) => setCarcassKind(v as CarcassKind)}
                   data={[
-                    { value: 'bone_in', label: CARCASS_KIND_LABEL.bone_in },
-                    { value: 'boneless', label: CARCASS_KIND_LABEL.boneless },
+                    { value: 'bone_in', label: t(CARCASS_KIND_LABEL.bone_in) },
+                    { value: 'boneless', label: t(CARCASS_KIND_LABEL.boneless) },
                   ]}
                 />
               </div>
@@ -312,8 +319,8 @@ function AnimalIntakeForm({
 
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
             <Select
-              label={<RequiredLabel label="Tedarikçi" filled={supplierFilled} />}
-              placeholder="Hayvan tedarikçisi seçin"
+              label={<RequiredLabel label={t('Tedarikçi')} filled={supplierFilled} />}
+              placeholder={t('Hayvan tedarikçisi seçin')}
               required
               withAsterisk={false}
               searchable
@@ -321,10 +328,10 @@ function AnimalIntakeForm({
               data={supplierOptions}
               value={supplierId}
               onChange={setSupplierId}
-              nothingFoundMessage="Hayvan (livestock) tedarikçisi yok"
+              nothingFoundMessage={t('Hayvan (livestock) tedarikçisi yok')}
             />
             <TextInput
-              label="Fatura No"
+              label={t('Fatura No')}
               placeholder="HY-F-0105"
               maxLength={60}
               disabled={!canEditBase}
@@ -335,8 +342,8 @@ function AnimalIntakeForm({
 
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
             <TextInput
-              label="Faturadaki Lot No"
-              placeholder={species === 'beef' ? 'Boşsa otomatik (DN-YYYY-NNN)' : 'Boşsa otomatik (KZ-YYYY-NNN)'}
+              label={t('Faturadaki Lot No')}
+              placeholder={species === 'beef' ? t('Boşsa otomatik (DN-YYYY-NNN)') : t('Boşsa otomatik (KZ-YYYY-NNN)')}
               maxLength={40}
               disabled={!canEditCosts}
               value={manualLotNo}
@@ -344,7 +351,7 @@ function AnimalIntakeForm({
             />
             <TextInput
               type="datetime-local"
-              label={<RequiredLabel label="Tartım zamanı" filled={weighedFilled} />}
+              label={<RequiredLabel label={t('Tartım zamanı')} filled={weighedFilled} />}
               required
               withAsterisk={false}
               disabled={!canEditBase}
@@ -357,7 +364,7 @@ function AnimalIntakeForm({
             <>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                 <NumberInput
-                  label={<RequiredLabel label="Karkas ağırlığı (kg)" filled={weightValid} />}
+                  label={<RequiredLabel label={t('Karkas ağırlığı (kg)')} filled={weightValid} />}
                   required
                   withAsterisk={false}
                   min={0}
@@ -370,9 +377,9 @@ function AnimalIntakeForm({
                 />
                 <div>
                   <Group justify="space-between" mb={4} gap="xs" wrap="nowrap">
-                    <Text size="sm" fw={500}>Karkas durumu</Text>
+                    <Text size="sm" fw={500}>{t('Karkas durumu')}</Text>
                     {carcassState === 'hot' && (
-                      <Text size="xs" c="dimmed">%2 soğuma firesi</Text>
+                      <Text size="xs" c="dimmed">{t('%2 soğuma firesi')}</Text>
                     )}
                   </Group>
                   <SegmentedControl
@@ -381,8 +388,8 @@ function AnimalIntakeForm({
                     value={carcassState}
                     onChange={(v) => setCarcassState(v as CarcassState)}
                     data={[
-                      { value: 'cold', label: CARCASS_STATE_LABEL.cold },
-                      { value: 'hot', label: CARCASS_STATE_LABEL.hot },
+                      { value: 'cold', label: t(CARCASS_STATE_LABEL.cold) },
+                      { value: 'hot', label: t(CARCASS_STATE_LABEL.hot) },
                     ]}
                   />
                 </div>
@@ -390,20 +397,20 @@ function AnimalIntakeForm({
 
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                 <div>
-                  <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
+                  <Text size="sm" fw={500} mb={4}>{t('Fiyat esası')}</Text>
                   <SegmentedControl
                     fullWidth
                     disabled={!canEditBase}
                     value={priceBasis}
                     onChange={(v) => setPriceBasis(v as PriceBasis)}
                     data={[
-                      { value: 'per_kg', label: PRICE_BASIS_LABEL.per_kg },
-                      { value: 'per_head', label: PRICE_BASIS_LABEL.per_head },
+                      { value: 'per_kg', label: t(PRICE_BASIS_LABEL.per_kg) },
+                      { value: 'per_head', label: t(PRICE_BASIS_LABEL.per_head) },
                     ]}
                   />
                 </div>
                 <NumberInput
-                  label={<RequiredLabel label={`Birim fiyat (${unitLabel})`} filled={unitPriceValid} />}
+                  label={<RequiredLabel label={t('Birim fiyat ({unit})', { unit: unitLabel })} filled={unitPriceValid} />}
                   required
                   withAsterisk={false}
                   min={0}
@@ -416,7 +423,7 @@ function AnimalIntakeForm({
               </SimpleGrid>
 
               <NumberInput
-                label="Nakliye (€, isteğe bağlı)"
+                label={t('Nakliye (€, isteğe bağlı)')}
                 min={0}
                 decimalScale={2}
                 hideControls
@@ -429,7 +436,7 @@ function AnimalIntakeForm({
             <>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                 <NumberInput
-                  label={<RequiredLabel label="Canlı ağırlık (kg)" filled={weightValid} />}
+                  label={<RequiredLabel label={t('Canlı ağırlık (kg)')} filled={weightValid} />}
                   required
                   withAsterisk={false}
                   min={0}
@@ -441,7 +448,7 @@ function AnimalIntakeForm({
                   onChange={(v) => setLiveWeightKg(String(v))}
                 />
                 <NumberInput
-                  label="Kesimhane ücreti (€, isteğe bağlı)"
+                  label={t('Kesimhane ücreti (€, isteğe bağlı)')}
                   min={0}
                   decimalScale={2}
                   hideControls
@@ -453,20 +460,20 @@ function AnimalIntakeForm({
 
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                 <div>
-                  <Text size="sm" fw={500} mb={4}>Fiyat esası</Text>
+                  <Text size="sm" fw={500} mb={4}>{t('Fiyat esası')}</Text>
                   <SegmentedControl
                     fullWidth
                     disabled={!canEditBase}
                     value={priceBasis}
                     onChange={(v) => setPriceBasis(v as PriceBasis)}
                     data={[
-                      { value: 'per_kg', label: PRICE_BASIS_LABEL.per_kg },
-                      { value: 'per_head', label: PRICE_BASIS_LABEL.per_head },
+                      { value: 'per_kg', label: t(PRICE_BASIS_LABEL.per_kg) },
+                      { value: 'per_head', label: t(PRICE_BASIS_LABEL.per_head) },
                     ]}
                   />
                 </div>
                 <NumberInput
-                  label={<RequiredLabel label={`Birim fiyat (${unitLabel})`} filled={unitPriceValid} />}
+                  label={<RequiredLabel label={t('Birim fiyat ({unit})', { unit: unitLabel })} filled={unitPriceValid} />}
                   required
                   withAsterisk={false}
                   min={0}
@@ -479,7 +486,7 @@ function AnimalIntakeForm({
               </SimpleGrid>
 
               <NumberInput
-                label="Nakliye (€, isteğe bağlı)"
+                label={t('Nakliye (€, isteğe bağlı)')}
                 min={0}
                 decimalScale={2}
                 hideControls
@@ -492,25 +499,25 @@ function AnimalIntakeForm({
         </div>
 
         <div className="modal-col modal-side">
-          <Text size="xs" fw={600} tt="uppercase" c="dimmed">Hayvana bakarak (isteğe bağlı)</Text>
+          <Text size="xs" fw={600} tt="uppercase" c="dimmed">{t('Hayvana bakarak (isteğe bağlı)')}</Text>
 
           <div>
-            <Text size="sm" fw={500} mb={4}>Cinsiyet</Text>
+            <Text size="sm" fw={500} mb={4}>{t('Cinsiyet')}</Text>
             <SegmentedControl
               fullWidth
               disabled={!canEditObs}
               value={sex}
               onChange={setSex}
               data={[
-                { value: 'male', label: SEX_LABEL.male },
-                { value: 'female', label: SEX_LABEL.female },
-                { value: '', label: 'Bilmiyorum' },
+                { value: 'male', label: t(SEX_LABEL.male) },
+                { value: 'female', label: t(SEX_LABEL.female) },
+                { value: '', label: t('Bilmiyorum') },
               ]}
             />
           </div>
 
           <div>
-            <Text size="sm" fw={500} mb={4}>Yaş sınıfı</Text>
+            <Text size="sm" fw={500} mb={4}>{t('Yaş sınıfı')}</Text>
             <SegmentedControl
               fullWidth
               orientation={narrow || species === 'beef' ? 'vertical' : 'horizontal'} // dana adları uzun, yan yana sığmaz
@@ -521,13 +528,13 @@ function AnimalIntakeForm({
                 { value: 'young', label: ageClassLabel(species, 'young', sex as AnimalSex | '') },
                 { value: 'yearling', label: ageClassLabel(species, 'yearling', sex as AnimalSex | '') },
                 { value: 'adult', label: ageClassLabel(species, 'adult', sex as AnimalSex | '') },
-                { value: '', label: 'Bilmiyorum' },
+                { value: '', label: t('Bilmiyorum') },
               ]}
             />
           </div>
 
           <div>
-            <Text size="sm" fw={500} mb={4}>Yağlılık</Text>
+            <Text size="sm" fw={500} mb={4}>{t('Yağlılık')}</Text>
             <SegmentedControl
               fullWidth
               orientation={narrow ? 'vertical' : 'horizontal'}
@@ -540,7 +547,7 @@ function AnimalIntakeForm({
                   label: (
                     <Group gap={4} justify="center" wrap="nowrap">
                       <InlineSvg svg={leanSvg} width={28} height={20} />
-                      <span>Az yağlı</span>
+                      <span>{t('Az yağlı')}</span>
                     </Group>
                   ),
                 },
@@ -549,7 +556,7 @@ function AnimalIntakeForm({
                   label: (
                     <Group gap={4} justify="center" wrap="nowrap">
                       <InlineSvg svg={mediumSvg} width={28} height={20} />
-                      <span>Orta</span>
+                      <span>{t('Orta')}</span>
                     </Group>
                   ),
                 },
@@ -558,17 +565,17 @@ function AnimalIntakeForm({
                   label: (
                     <Group gap={4} justify="center" wrap="nowrap">
                       <InlineSvg svg={fatSvg} width={28} height={20} />
-                      <span>Yağlı</span>
+                      <span>{t('Yağlı')}</span>
                     </Group>
                   ),
                 },
-                { value: '', label: 'Bilmiyorum' },
+                { value: '', label: t('Bilmiyorum') },
               ]}
             />
           </div>
 
           <Textarea
-            label="Not"
+            label={t('Not')}
             maxLength={500}
             minRows={2}
             autosize
@@ -580,10 +587,10 @@ function AnimalIntakeForm({
         </div>
       </div>
 
-      <ModalFoot summary={`Toplam alış: ${money(preview.totalPrice)} · Toplam maliyet: ${money(preview.totalCost)}`}>
-        <Button onClick={onClose}>Vazgeç</Button>
+      <ModalFoot summary={t('Toplam alış: {price} · Toplam maliyet: {cost}', { price: money(preview.totalPrice), cost: money(preview.totalCost) })}>
+        <Button onClick={onClose}>{t('Vazgeç')}</Button>
         <Button variant="filled" loading={save.isPending} disabled={!canSubmit} onClick={() => save.mutate()}>
-          Kaydet
+          {t('Kaydet')}
         </Button>
       </ModalFoot>
     </Stack>

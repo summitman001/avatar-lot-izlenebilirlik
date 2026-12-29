@@ -12,9 +12,10 @@ import { ApiError, apiGet, apiPatch, type AnomalyAlert, type AnomalySeverity, ty
 import { alertTypeLabel, humanizeMessage } from '../lib/messages'
 import { StatusText } from '../components/StatusText'
 import HerdLoader from '../components/HerdLoader'
+import { t, useI18n } from '../lib/i18n'
 
 function err(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 const REF_TYPE_LABEL: Record<string, string> = {
@@ -33,6 +34,7 @@ const REF_LINK: Record<string, (refID: string) => string> = {
 }
 
 export default function AnomalyAlerts() {
+  const { t, locale } = useI18n()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [severity, setSeverity] = useState<string | null>(null)
@@ -77,15 +79,15 @@ export default function AnomalyAlerts() {
 
   return (
     <>
-      <PageHeader eyebrow="Üretim ve parçalamadaki sapmalar; yalnızca bilgilendirir, işlemi durdurmaz" title="Uyarılar" />
+      <PageHeader eyebrow={t('Üretim ve parçalamadaki sapmalar; yalnızca bilgilendirir, işlemi durdurmaz')} title={t('Uyarılar')} />
       <Group justify="space-between" mb="md">
         <FilterChips value={severity} onChange={setSeverity}
-          options={(['critical', 'warning', 'info'] as AnomalySeverity[]).map((s) => ({ value: s, label: SEVERITY_LABEL[s], color: SEVERITY_COLOR[s] }))} />
+          options={(['critical', 'warning', 'info'] as AnomalySeverity[]).map((s) => ({ value: s, label: t(SEVERITY_LABEL[s]), color: SEVERITY_COLOR[s] }))} />
         <Group gap="xs">
-          <Select radius="xl" w={170} placeholder="Kaynak" clearable value={refType} onChange={setRefType}
-            data={Object.entries(REF_TYPE_LABEL).map(([value, label]) => ({ value, label }))} />
-          <Select radius="xl" w={140} placeholder="Durum" clearable value={acknowledged} onChange={setAcknowledged}
-            data={[{ value: 'false', label: 'Açık' }, { value: 'true', label: 'Okundu' }]} />
+          <Select radius="xl" w={170} placeholder={t('Kaynak')} clearable value={refType} onChange={setRefType}
+            data={Object.entries(REF_TYPE_LABEL).map(([value, label]) => ({ value, label: t(label) }))} />
+          <Select radius="xl" w={140} placeholder={t('Durum')} clearable value={acknowledged} onChange={setAcknowledged}
+            data={[{ value: 'false', label: t('Açık') }, { value: 'true', label: t('Okundu') }]} />
         </Group>
       </Group>
 
@@ -97,8 +99,8 @@ export default function AnomalyAlerts() {
         <Table striped highlightOnHover withTableBorder verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Önem</Table.Th><Table.Th>Tür</Table.Th><Table.Th>Kaynak</Table.Th>
-              <Table.Th>Mesaj</Table.Th><Table.Th>Tarih</Table.Th><Table.Th>Durum</Table.Th><Table.Th></Table.Th>
+              <Table.Th>{t('Önem')}</Table.Th><Table.Th>{t('Tür')}</Table.Th><Table.Th>{t('Kaynak')}</Table.Th>
+              <Table.Th>{t('Mesaj')}</Table.Th><Table.Th>{t('Tarih')}</Table.Th><Table.Th>{t('Durum')}</Table.Th><Table.Th></Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -109,24 +111,24 @@ export default function AnomalyAlerts() {
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><SeverityBadge severity={a.severity} /></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}><Badge variant="outline" color="gray" tt="none">{alertTypeLabel(a.alert_type)}</Badge></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    {REF_TYPE_LABEL[a.ref_type] ?? a.ref_type}
+                    {REF_TYPE_LABEL[a.ref_type] ? t(REF_TYPE_LABEL[a.ref_type]) : a.ref_type}
                     {link && a.ref_no ? <> — <Link to={link} onClick={(e) => e.stopPropagation()}>{a.ref_no}</Link></> : a.ref_no ? <> — {a.ref_no}</> : null}
                   </Table.Td>
-                  <Table.Td maw={300}><Text size="sm">{humanizeMessage(a.message)}</Text>{a.note && <Text size="xs" c="dimmed">Not: {a.note}</Text>}</Table.Td>
-                  <Table.Td style={{ whiteSpace: 'nowrap' }}><Text size="xs">{new Date(a.created_at).toLocaleString('tr-TR')}</Text></Table.Td>
+                  <Table.Td maw={300}><Text size="sm">{humanizeMessage(a.message)}</Text>{a.note && <Text size="xs" c="dimmed">{t('Not: {note}', { note: a.note })}</Text>}</Table.Td>
+                  <Table.Td style={{ whiteSpace: 'nowrap' }}><Text size="xs">{new Date(a.created_at).toLocaleString(locale)}</Text></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    {a.acknowledged ? <StatusText>Okundu</StatusText> : <StatusText color="red">Açık</StatusText>}
+                    {a.acknowledged ? <StatusText>{t('Okundu')}</StatusText> : <StatusText color="red">{t('Açık')}</StatusText>}
                   </Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>
                     {!a.acknowledged && (
-                      <Button size="compact-sm" variant="subtle" leftSection={<IconCheck size={14} />} onClick={(e) => { e.stopPropagation(); setNoteTarget(a); setNote('') }}>Okundu İşaretle</Button>
+                      <Button size="compact-sm" variant="subtle" leftSection={<IconCheck size={14} />} onClick={(e) => { e.stopPropagation(); setNoteTarget(a); setNote('') }}>{t('Okundu İşaretle')}</Button>
                     )}
                   </Table.Td>
                 </Table.Tr>
               )
             })}
             {data.items.length === 0 && (
-              <Table.Tr><Table.Td colSpan={7}><Text c="dimmed" size="sm">Uyarı yok</Text></Table.Td></Table.Tr>
+              <Table.Tr><Table.Td colSpan={7}><Text c="dimmed" size="sm">{t('Uyarı yok')}</Text></Table.Td></Table.Tr>
             )}
           </Table.Tbody>
         </Table>
@@ -134,12 +136,12 @@ export default function AnomalyAlerts() {
 
       {noteTarget && (
         <Stack gap="xs" p="md" mt="md" style={{ border: '1px solid var(--app-border)', borderRadius: 'var(--mantine-radius-lg)' }}>
-          <Text fw={500}>Okundu işaretle: {alertTypeLabel(noteTarget.alert_type)}</Text>
-          <Textarea placeholder="Not (opsiyonel)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} />
+          <Text fw={500}>{t('Okundu işaretle: {type}', { type: alertTypeLabel(noteTarget.alert_type) })}</Text>
+          <Textarea placeholder={t('Not (opsiyonel)')} value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} />
           <Group justify="flex-end" gap="xs">
-            <Button size="xs" onClick={() => setNoteTarget(null)}>Vazgeç</Button>
+            <Button size="xs" onClick={() => setNoteTarget(null)}>{t('Vazgeç')}</Button>
             <Button variant="filled" size="xs" loading={ack.isPending} onClick={() => ack.mutate({ id: noteTarget.id, note: note || undefined })}>
-              Onayla
+              {t('Onayla')}
             </Button>
           </Group>
         </Stack>

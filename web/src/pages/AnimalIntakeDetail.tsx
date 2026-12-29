@@ -26,9 +26,10 @@ import { money, qty, unitCost } from '../lib/format'
 import { StatusText } from '../components/StatusText'
 import HerdLoader from '../components/HerdLoader'
 import ChopScreen, { withChop } from '../components/ChopScreen'
+import { t, useI18n } from '../lib/i18n'
 
 function errMsg(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Bilinmeyen hata'
+  return e instanceof ApiError ? e.message : t('Bilinmeyen hata')
 }
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
@@ -41,6 +42,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function AnimalIntakeDetail() {
+  const { t, locale } = useI18n()
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -89,7 +91,7 @@ export default function AnimalIntakeDetail() {
   const canCreateCutting = a.lot_id != null && a.cutting_order_id == null
 
   const purchaseFormula = a.price_basis === 'per_head'
-    ? `1 baş × ${money(a.unit_price)}`
+    ? t('1 baş × {price}', { price: money(a.unit_price) })
     : `${qty(a.mode === 'live' ? a.live_weight_kg : a.carcass_weight_kg, 'kg')} × ${unitCost(a.unit_price)}`
 
   return (
@@ -99,43 +101,43 @@ export default function AnimalIntakeDetail() {
         <PageHeader
           mb="xs"
           title={a.intake_no}
-          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">Hayvan Alımı</Anchor> · {speciesText(a.species, a.carcass_kind)} — {a.supplier_name}</>}
+          eyebrow={<><Anchor component={Link} to="/hayvan-girisi" size="sm">{t('Hayvan Alımı')}</Anchor> · {speciesText(a.species, a.carcass_kind)} — {a.supplier_name}</>}
           badges={(
             <>
-              <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
-              <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
+              <StatusText>{t(INTAKE_MODE_LABEL[a.mode])}</StatusText>
+              <StatusText color={INTAKE_STATUS[a.status].color}>{t(INTAKE_STATUS[a.status].label)}</StatusText>
             </>
           )}
           actions={(
             <>
               <Button leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
-                Yazdır
+                {t('Yazdır')}
               </Button>
               {canEdit && (
-                <Button onClick={editHandlers.open}>Düzenle</Button>
+                <Button onClick={editHandlers.open}>{t('Düzenle')}</Button>
               )}
               {canReceive && (
                 <Button
                   loading={receiveLive.isPending}
                   onClick={() => (a.mode === 'carcass' ? receiveHandlers.open() : receiveLive.mutate())}
                 >
-                  Teslim al
+                  {t('Teslim al')}
                 </Button>
               )}
               {canSlaughter && (
-                <Button onClick={slaughterHandlers.open}>Kesimi kaydet</Button>
+                <Button onClick={slaughterHandlers.open}>{t('Kesimi kaydet')}</Button>
               )}
               {canCancel && (
-                <Button color="red" onClick={cancelHandlers.open}>İptal</Button>
+                <Button color="red" onClick={cancelHandlers.open}>{t('İptal')}</Button>
               )}
               {canCreateCutting && (
                 <Button loading={createCuttingOrder.isPending} onClick={() => createCuttingOrder.mutate()}>
-                  Parçalama emri oluştur
+                  {t('Parçalama emri oluştur')}
                 </Button>
               )}
               {a.cutting_order_id && (
                 <Button component={Link} to={`/parcalama/${a.cutting_order_id}`}>
-                  Parçalama emrini aç ({a.cutting_order_no})
+                  {t('Parçalama emrini aç ({no})', { no: a.cutting_order_no ?? '' })}
                 </Button>
               )}
             </>
@@ -152,104 +154,104 @@ export default function AnimalIntakeDetail() {
       <Card withBorder className="intake-print-card">
         <Group justify="space-between" align="flex-start" mb="md">
           <div>
-            <Text size="xs" c="dimmed">HAYVAN ALIM FİŞİ</Text>
+            <Text size="xs" c="dimmed">{t('HAYVAN ALIM FİŞİ')}</Text>
             <Text fz={22} fw={700}>{a.intake_no}</Text>
           </div>
           <Group gap="xs">
             <Badge variant="outline">{speciesText(a.species, a.carcass_kind)}</Badge>
-            <StatusText>{INTAKE_MODE_LABEL[a.mode]}</StatusText>
-            <StatusText color={INTAKE_STATUS[a.status].color}>{INTAKE_STATUS[a.status].label}</StatusText>
+            <StatusText>{t(INTAKE_MODE_LABEL[a.mode])}</StatusText>
+            <StatusText color={INTAKE_STATUS[a.status].color}>{t(INTAKE_STATUS[a.status].label)}</StatusText>
           </Group>
         </Group>
 
         <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
-          <Stat label="Tedarikçi" value={a.supplier_name} />
-          <Stat label="Fatura No" value={a.invoice_no ?? '—'} />
+          <Stat label={t('Tedarikçi')} value={a.supplier_name} />
+          <Stat label={t('Fatura No')} value={a.invoice_no ?? '—'} />
           <Stat
-            label="Lot No"
-            value={a.lot_no ? <LotLink lotId={a.lot_id} lotNo={a.lot_no} /> : a.manual_lot_no ?? 'Otomatik verilecek'}
+            label={t('Lot No')}
+            value={a.lot_no ? <LotLink lotId={a.lot_id} lotNo={a.lot_no} /> : a.manual_lot_no ?? t('Otomatik verilecek')}
           />
-          <Stat label="Tartım tarihi" value={new Date(a.weighed_at).toLocaleString('tr-TR')} />
+          <Stat label={t('Tartım tarihi')} value={new Date(a.weighed_at).toLocaleString(locale)} />
           <Stat
-            label="Kesim tarihi"
-            value={a.slaughtered_at ? new Date(a.slaughtered_at).toLocaleString('tr-TR') : '—'}
+            label={t('Kesim tarihi')}
+            value={a.slaughtered_at ? new Date(a.slaughtered_at).toLocaleString(locale) : '—'}
           />
           {a.mode === 'live' && (
-            <Stat label="Canlı ağırlık" value={qty(a.live_weight_kg, 'kg')} />
+            <Stat label={t('Canlı ağırlık')} value={qty(a.live_weight_kg, 'kg')} />
           )}
           <Stat
-            label="Karkas ağırlığı"
+            label={t('Karkas ağırlığı')}
             value={a.carcass_weight_kg
-              ? `${qty(a.carcass_weight_kg, 'kg')}${a.carcass_state ? ` (${CARCASS_STATE_LABEL[a.carcass_state]})` : ''}`
+              ? `${qty(a.carcass_weight_kg, 'kg')}${a.carcass_state ? ` (${t(CARCASS_STATE_LABEL[a.carcass_state])})` : ''}`
               : '—'}
           />
-          <Stat label="Fiyat esası" value={PRICE_BASIS_LABEL[a.price_basis]} />
+          <Stat label={t('Fiyat esası')} value={t(PRICE_BASIS_LABEL[a.price_basis])} />
           <Stat
-            label="Birim fiyat"
+            label={t('Birim fiyat')}
             value={a.price_basis === 'per_head'
-              ? `${money(a.unit_price)} / baş`
-              : `${unitCost(a.unit_price)} / kg`}
+              ? t('{price} / baş', { price: money(a.unit_price) })
+              : t('{price} / kg', { price: unitCost(a.unit_price) })}
           />
         </SimpleGrid>
 
-        <Divider label="Maliyet Dökümü" labelPosition="left" mb="sm" />
+        <Divider label={t('Maliyet Dökümü')} labelPosition="left" mb="sm" />
 
         <Table withTableBorder mb="md">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Kalem</Table.Th>
-              <Table.Th>Hesap</Table.Th>
-              <Table.Th ta="right">Tutar</Table.Th>
+              <Table.Th>{t('Kalem')}</Table.Th>
+              <Table.Th>{t('Hesap')}</Table.Th>
+              <Table.Th ta="right">{t('Tutar')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             <Table.Tr>
-              <Table.Td>Alış</Table.Td>
+              <Table.Td>{t('Alış')}</Table.Td>
               <Table.Td>{purchaseFormula}</Table.Td>
               <Table.Td ta="right">{money(a.total_price)}</Table.Td>
             </Table.Tr>
             <Table.Tr>
-              <Table.Td>Nakliye</Table.Td>
+              <Table.Td>{t('Nakliye')}</Table.Td>
               <Table.Td>—</Table.Td>
               <Table.Td ta="right">{a.transport_cost != null ? money(a.transport_cost) : '—'}</Table.Td>
             </Table.Tr>
             {(a.mode === 'live' || a.slaughter_cost != null) && (
               <Table.Tr>
-                <Table.Td>Kesimhane</Table.Td>
+                <Table.Td>{t('Kesimhane')}</Table.Td>
                 <Table.Td>—</Table.Td>
                 <Table.Td ta="right">{a.slaughter_cost != null ? money(a.slaughter_cost) : '—'}</Table.Td>
               </Table.Tr>
             )}
             <Table.Tr>
-              <Table.Td fw={700} colSpan={2}>Toplam maliyet</Table.Td>
+              <Table.Td fw={700} colSpan={2}>{t('Toplam maliyet')}</Table.Td>
               <Table.Td ta="right" fw={700}>{money(a.total_cost)}</Table.Td>
             </Table.Tr>
           </Table.Tbody>
         </Table>
 
         <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
-          <Stat label="Cinsiyet" value={a.sex ? SEX_LABEL[a.sex] : '—'} />
-          <Stat label="Yaş sınıfı" value={a.age_class ? ageClassLabel(a.species, a.age_class, a.sex) : '—'} />
-          <Stat label="Yağlılık" value={a.fat_class ? FAT_CLASS_LABEL[a.fat_class] : '—'} />
-          <Stat label="Not" value={a.note ?? '—'} />
+          <Stat label={t('Cinsiyet')} value={a.sex ? t(SEX_LABEL[a.sex]) : '—'} />
+          <Stat label={t('Yaş sınıfı')} value={a.age_class ? ageClassLabel(a.species, a.age_class, a.sex) : '—'} />
+          <Stat label={t('Yağlılık')} value={a.fat_class ? t(FAT_CLASS_LABEL[a.fat_class]) : '—'} />
+          <Stat label={t('Not')} value={a.note ?? '—'} />
         </SimpleGrid>
 
         {a.status !== 'cancelled' && <IntakePrintForecast intake={a} />}
 
         {(a.lot_id || a.purchase_receipt_id || a.cutting_order_id) && (
           <>
-            <Divider label="Bağlantılar" labelPosition="left" mb="sm" />
+            <Divider label={t('Bağlantılar')} labelPosition="left" mb="sm" />
             <SimpleGrid cols={{ base: 1, md: 3 }}>
               <Stat
-                label="Karkas Lotu"
+                label={t('Karkas Lotu')}
                 value={a.lot_no ? <LotLink lotId={a.lot_id} lotNo={a.lot_no} /> : '—'}
               />
               <Stat
-                label="Alış Fişi"
+                label={t('Alış Fişi')}
                 value={a.purchase_receipt_id ? <Link to={`/alislar/${a.purchase_receipt_id}`}>{a.purchase_doc_no}</Link> : '—'}
               />
               <Stat
-                label="Parçalama Emri"
+                label={t('Parçalama Emri')}
                 value={a.cutting_order_id ? <Link to={`/parcalama/${a.cutting_order_id}`}>{a.cutting_order_no}</Link> : '—'}
               />
             </SimpleGrid>
@@ -282,6 +284,7 @@ function ReceiveModal({
   intake: AnimalIntake
   onDone: () => void
 }) {
+  const { t } = useI18n()
   const [warehouseId, setWarehouseId] = useState<string | null>(null)
   const [lotNo, setLotNo] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -316,16 +319,16 @@ function ReceiveModal({
   })
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Kesilmiş Fişi Teslim Al" size={640}>
+    <Modal opened={opened} onClose={onClose} title={t('Kesilmiş Fişi Teslim Al')} size={640}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
         <Text size="xs" c="dimmed">
-          Teslim alınınca seçilen depoda {qty(intake.carcass_weight_kg, 'kg')} karkas lotu ve alış fişi oluşturulur.
+          {t('Teslim alınınca seçilen depoda {weight} karkas lotu ve alış fişi oluşturulur.', { weight: qty(intake.carcass_weight_kg, 'kg') })}
         </Text>
         <FieldRow>
           <Select
-            {...required('Depo', !!warehouseId)}
-            placeholder="Depo seçin"
+            {...required(t('Depo'), !!warehouseId)}
+            placeholder={t('Depo seçin')}
             data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
             value={warehouseId}
             onChange={setWarehouseId}
@@ -333,9 +336,9 @@ function ReceiveModal({
           <LotNoInput value={lotNo} onChange={setLotNo} />
         </FieldRow>
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
           <Button variant="filled" disabled={!warehouseId} loading={submit.isPending} onClick={() => submit.mutate()}>
-            Teslim al
+            {t('Teslim al')}
           </Button>
         </ModalFoot>
       </Stack>
@@ -354,6 +357,7 @@ function SlaughterModal({
   intake: AnimalIntake
   onDone: () => void
 }) {
+  const { t } = useI18n()
   const [carcassWeightKg, setCarcassWeightKg] = useState('')
   const [carcassState, setCarcassState] = useState<CarcassState>('cold')
   const [slaughteredAt, setSlaughteredAt] = useState(() => toLocalDateTimeInput())
@@ -406,12 +410,12 @@ function SlaughterModal({
 
   return (
     // Temadaki 'pop' ölçeklemesi SegmentedControl göstergesini kaydırır.
-    <Modal opened={opened} onClose={onClose} title="Kesimi Kaydet" size={720} transitionProps={{ transition: 'fade' }}>
+    <Modal opened={opened} onClose={onClose} title={t('Kesimi Kaydet')} size={720} transitionProps={{ transition: 'fade' }}>
       <Stack gap="sm">
         {formError && <Alert color="red">{formError}</Alert>}
         <FieldRow>
           <NumberInput
-            {...required('Karkas ağırlığı (kg)', weightValid)}
+            {...required(t('Karkas ağırlığı (kg)'), weightValid)}
             min={0}
             max={2000}
             decimalScale={3}
@@ -421,27 +425,27 @@ function SlaughterModal({
           />
           <div>
             <Group justify="space-between" mb={4} gap="xs" wrap="nowrap">
-              <Text size="sm" fw={500}>Karkas durumu</Text>
-              {carcassState === 'hot' && <Text size="xs" c="dimmed">%2 soğuma firesi</Text>}
+              <Text size="sm" fw={500}>{t('Karkas durumu')}</Text>
+              {carcassState === 'hot' && <Text size="xs" c="dimmed">{t('%2 soğuma firesi')}</Text>}
             </Group>
             <SegmentedControl
               fullWidth
               value={carcassState}
               onChange={(v) => setCarcassState(v as CarcassState)}
               data={[
-                { value: 'cold', label: CARCASS_STATE_LABEL.cold },
-                { value: 'hot', label: CARCASS_STATE_LABEL.hot },
+                { value: 'cold', label: t(CARCASS_STATE_LABEL.cold) },
+                { value: 'hot', label: t(CARCASS_STATE_LABEL.hot) },
               ]}
             />
           </div>
           <TextInput
-            {...required('Kesim zamanı', !!slaughteredAt)}
+            {...required(t('Kesim zamanı'), !!slaughteredAt)}
             type="datetime-local"
             value={slaughteredAt}
             onChange={(e) => setSlaughteredAt(e.currentTarget.value)}
           />
           <NumberInput
-            label="Kesimhane ücreti (€, isteğe bağlı)"
+            label={t('Kesimhane ücreti (€, isteğe bağlı)')}
             min={0}
             decimalScale={2}
             hideControls
@@ -449,8 +453,8 @@ function SlaughterModal({
             onChange={(v) => setSlaughterCost(String(v))}
           />
           <Select
-            {...required('Depo', !!warehouseId)}
-            placeholder="Depo seçin"
+            {...required(t('Depo'), !!warehouseId)}
+            placeholder={t('Depo seçin')}
             data={warehouses.data?.items.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` })) ?? []}
             value={warehouseId}
             onChange={setWarehouseId}
@@ -458,9 +462,9 @@ function SlaughterModal({
           <LotNoInput value={lotNo} onChange={setLotNo} />
         </FieldRow>
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
           <Button variant="filled" disabled={!valid} loading={submit.isPending} onClick={() => submit.mutate()}>
-            Kesimi kaydet
+            {t('Kesimi kaydet')}
           </Button>
         </ModalFoot>
       </Stack>
@@ -470,10 +474,11 @@ function SlaughterModal({
 
 // Faturadaki lot no; boşsa sunucu KZ-/DN-YYYY-NNN üretir, var olan bir numara 409 döner.
 function LotNoInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useI18n()
   return (
     <TextInput
-      label="Faturadaki Lot No"
-      placeholder="Boşsa otomatik"
+      label={t('Faturadaki Lot No')}
+      placeholder={t('Boşsa otomatik')}
       maxLength={40}
       value={value}
       onChange={(e) => onChange(e.currentTarget.value)}
@@ -492,6 +497,7 @@ function CancelModal({
   intake: AnimalIntake
   onDone: () => void
 }) {
+  const { t } = useI18n()
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -504,16 +510,16 @@ function CancelModal({
     onError: (e) => setFormError(errMsg(e)),
   })
   return (
-    <Modal opened={opened} onClose={onClose} title={`Fişi İptal Et (${intake.intake_no})`}>
+    <Modal opened={opened} onClose={onClose} title={t('Fişi İptal Et ({no})', { no: intake.intake_no })}>
       <Stack>
         {formError && <Alert color="red">{formError}</Alert>}
         <Text size="sm">
-          Bu hayvan alım fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.
+          {t('Bu hayvan alım fişi iptal edilecek. İptal edilen fiş tekrar açılamaz ve tahmin hesaplanmaz.')}
         </Text>
         <ModalFoot>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t('Vazgeç')}</Button>
           <Button variant="filled" color="red" loading={submit.isPending} onClick={() => submit.mutate()}>
-            İptal et
+            {t('İptal et')}
           </Button>
         </ModalFoot>
       </Stack>
